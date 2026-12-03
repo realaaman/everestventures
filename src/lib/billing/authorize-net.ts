@@ -37,6 +37,8 @@ async function call<T>(name: string, body: Record<string, unknown>): Promise<T &
 }
 
 const money = (n: number) => n.toFixed(2);
+/** Plain text only: Authorize.net's hosted page breaks on quotes and other special characters. */
+const plain = (t: string, max: number) => t.normalize("NFKD").replace(/[^A-Za-z0-9 .,()\-]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** Token for the Accept Hosted payment page. Charges the first period and saves the card as a profile. */
 export async function hostedPaymentToken(o: { amount: number; invoice: string; description: string; email: string | null; returnUrl: string; cancelUrl: string; saveCard?: boolean; button?: string }) {
@@ -46,14 +48,14 @@ export async function hostedPaymentToken(o: { amount: number; invoice: string; d
     { settingName: "hostedPaymentOrderOptions", settingValue: JSON.stringify({ show: true, merchantName: "Visibloom" }) },
     { settingName: "hostedPaymentPaymentOptions", settingValue: JSON.stringify({ cardCodeRequired: true, showCreditCard: true, showBankAccount: false }) },
     { settingName: "hostedPaymentBillingAddressOptions", settingValue: JSON.stringify({ show: true, required: false }) },
-    { settingName: "hostedPaymentCustomerOptions", settingValue: JSON.stringify({ showEmail: true, requiredEmail: true, addPaymentProfile: o.saveCard !== false }) },
+    { settingName: "hostedPaymentCustomerOptions", settingValue: JSON.stringify(o.saveCard === false ? { showEmail: true, requiredEmail: true } : { showEmail: true, requiredEmail: true, addPaymentProfile: true }) },
   ];
   const r = await call<{ token: string }>("getHostedPaymentPageRequest", {
     transactionRequest: {
       transactionType: "authCaptureTransaction",
       amount: money(o.amount),
       ...(o.saveCard === false ? {} : { profile: { createProfile: true } }),
-      order: { invoiceNumber: o.invoice, description: o.description.slice(0, 255) },
+      order: { invoiceNumber: o.invoice, description: plain(o.description, 255) },
       ...(o.email ? { customer: { email: o.email } } : {}),
     },
     hostedPaymentSettings: { setting: settings },
@@ -88,10 +90,10 @@ export async function recentTransactions() {
 export async function createSubscription(o: { name: string; months: 1 | 12; startDate: string; amount: number; invoice: string; description: string; customerProfileId: string; customerPaymentProfileId: string }) {
   const r = await call<{ subscriptionId: string }>("ARBCreateSubscriptionRequest", {
     subscription: {
-      name: o.name.slice(0, 50),
+      name: plain(o.name, 50),
       paymentSchedule: { interval: { length: String(o.months), unit: "months" }, startDate: o.startDate, totalOccurrences: "9999" },
       amount: money(o.amount),
-      order: { invoiceNumber: o.invoice, description: o.description.slice(0, 255) },
+      order: { invoiceNumber: o.invoice, description: plain(o.description, 255) },
       profile: { customerProfileId: o.customerProfileId, customerPaymentProfileId: o.customerPaymentProfileId },
     },
   });

@@ -22,13 +22,13 @@ export async function startCheckout(o: { orgId: string; locationId: string; loca
   const invoice = `VB${randomBytes(8).toString("hex").toUpperCase()}`; // 18 chars (max 20)
   const amount = chargeFor(o.plan, o.interval);
   await db.from("billing_checkouts").insert({ invoice, org_id: o.orgId, location_id: o.locationId, user_id: o.userId, plan: o.plan, billing_interval: o.interval, amount });
-  const back = `${siteUrl()}/dashboard?view=billing&loc=${o.locationId}`;
+  const back = `${siteUrl()}/billing/cancel`;
   const token = await hostedPaymentToken({
     amount,
     invoice,
-    description: `Visibloom ${PLANS[o.plan].name} (${o.interval === "month" ? "monthly" : "yearly"}) · ${o.locationName}`,
+    description: `Visibloom ${PLANS[o.plan].name} ${o.interval === "month" ? "monthly" : "yearly"} - ${o.locationName}`,
     email: o.email,
-    returnUrl: `${back}&checkout=${invoice}`,
+    returnUrl: `${siteUrl()}/billing/return/${invoice}`,
     cancelUrl: back,
   });
   return { token, url: hostedPageUrl() } as const;
@@ -40,13 +40,13 @@ export async function startPackCheckout(o: { orgId: string; userId: string; emai
   if (!pack) return { error: "Unknown pack." } as const;
   const invoice = `VB${randomBytes(8).toString("hex").toUpperCase()}`;
   await supabaseAdmin().from("billing_checkouts").insert({ invoice, kind: "credits", credits: pack.credits, org_id: o.orgId, user_id: o.userId, amount: pack.price });
-  const back = `${siteUrl()}/dashboard?view=billing`;
+  const back = `${siteUrl()}/billing/cancel`;
   const token = await hostedPaymentToken({
     amount: pack.price,
     invoice,
     description: `Visibloom ${pack.credits} credits`,
     email: o.email,
-    returnUrl: `${back}&checkout=${invoice}`,
+    returnUrl: `${siteUrl()}/billing/return/${invoice}`,
     cancelUrl: back,
     saveCard: false,
     button: "Pay",
@@ -110,12 +110,12 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
   try {
     const { data: loc } = await db.from("locations").select("name").eq("id", co.location_id).maybeSingle();
     const subscriptionId = await createSubscription({
-      name: `Visibloom ${PLANS[plan].name} · ${loc?.name ?? "Business"}`,
+      name: `Visibloom ${PLANS[plan].name} - ${loc?.name ?? "Business"}`,
       months,
       startDate: next,
       amount: Number(co.amount),
       invoice,
-      description: `Visibloom ${PLANS[plan].name} (${interval === "month" ? "monthly" : "yearly"})`,
+      description: `Visibloom ${PLANS[plan].name} ${interval === "month" ? "monthly" : "yearly"}`,
       customerProfileId: profileId,
       customerPaymentProfileId: paymentProfileId,
     });
