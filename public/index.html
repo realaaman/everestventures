@@ -730,7 +730,7 @@ function ensureAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webk
   master=AC.createGain();master.gain.value=0;master.connect(AC.destination);
   musicBus=AC.createGain();musicBus.gain.value=MUSIC_VOL;musicBus.connect(master);
   sfxBus=AC.createGain();sfxBus.gain.value=SFX_VOL;sfxBus.connect(master);
-  loadBuf('ambient','/audio/ambient.mp3').then(startMusic);loadBuf('win','/audio/win.mp3');
+  loadBuf('ambient','audio/ambient.mp3').then(startMusic);loadBuf('win','audio/win.mp3');
 }catch(e){}}
 function loadBuf(name,url){
   if(buffers[name])return Promise.resolve(buffers[name]);
