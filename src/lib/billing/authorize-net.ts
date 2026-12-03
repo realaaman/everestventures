@@ -41,11 +41,13 @@ const money = (n: number) => n.toFixed(2);
 const plain = (t: string, max: number) => t.normalize("NFKD").replace(/[^A-Za-z0-9 .,()\-]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** Token for the Accept Hosted payment page. Charges the first period and saves the card as a profile. */
-export async function hostedPaymentToken(o: { amount: number; invoice: string; description: string; email: string | null; returnUrl: string; cancelUrl: string; saveCard?: boolean; button?: string }) {
+export async function hostedPaymentToken(o: { amount: number; invoice: string; description: string; email: string | null; returnUrl: string; cancelUrl: string; saveCard?: boolean; button?: string; communicatorUrl?: string }) {
   const settings = [
     { settingName: "hostedPaymentReturnOptions", settingValue: JSON.stringify({ showReceipt: false, url: o.returnUrl, urlText: "Continue", cancelUrl: o.cancelUrl, cancelUrlText: "Cancel" }) },
     { settingName: "hostedPaymentButtonOptions", settingValue: JSON.stringify({ text: o.button ?? "Subscribe" }) },
     { settingName: "hostedPaymentStyleOptions", settingValue: JSON.stringify({ bgColor: "#F2641E" }) },
+    // Embedded (iframe) mode: the form reports back through our communicator page.
+    ...(o.communicatorUrl ? [{ settingName: "hostedPaymentIFrameCommunicatorUrl", settingValue: JSON.stringify({ url: o.communicatorUrl }) }] : []),
     { settingName: "hostedPaymentOrderOptions", settingValue: JSON.stringify({ show: true, merchantName: "Visibloom" }) },
     { settingName: "hostedPaymentPaymentOptions", settingValue: JSON.stringify({ cardCodeRequired: true, showCreditCard: true, showBankAccount: false }) },
     { settingName: "hostedPaymentBillingAddressOptions", settingValue: JSON.stringify({ show: true, required: false }) },

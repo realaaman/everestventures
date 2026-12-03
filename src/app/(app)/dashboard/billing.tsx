@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LogoMark } from "@/components/app/logo";
 import { confetti, Reveal } from "@/components/app/motion";
 import { CREDIT_COSTS, CREDIT_PACKS, PLANS, type Interval, type PackId, type PaidPlan } from "@/lib/billing/plans";
 import { card } from "./executive";
 import type { Client } from "./types";
 
+type Sheet = { url: string; token: string; invoice: string; title: string; subtitle: string; amount: number; period: string; lines: readonly string[] };
 export type Credits = { balance: number; history: { delta: number; reason: string; created_at: string }[] };
 export type Sub = { location_id: string | null; plan: string; billing_interval: string | null; status: string; current_period_end: string | null; amount: number | null };
 
@@ -22,55 +24,74 @@ export function BillingView({ clients, subs, selectedId, checkout, ready, credit
   const [interval, setInterval_] = useState<Interval>("month");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "good" | "bad" | "info"; text: string } | null>(checkout ? { tone: "info", text: "Confirming your payment…" } : null);
-  const form = useRef<HTMLFormElement>(null);
-  const [hosted, setHosted] = useState<{ url: string; token: string } | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
 
   const liveSub = (id: string) => subs.find((s) => s.location_id === id && STATUS[s.status]);
   const current = clients.find((c) => c.id === loc);
   const sub = current ? liveSub(current.id) : undefined;
 
-  // Back from the payment page: confirm (the payment can take a few seconds to show up).
+  // Confirm a payment on our side (it can take a few seconds to show up at Authorize.net).
+  const confirmPayment = async (invoice: string, isStale: () => boolean = () => false) => {
+    for (let i = 0; i < 12 && !isStale(); i++) {
+      const r = await fetch("/api/billing/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ invoice }) })
+        .then((x) => x.json() as Promise<{ status?: string }>)
+        .catch(() => ({ status: "waiting" }));
+      if (r.status === "subscribed" || r.status === "completed") {
+        setMsg({ tone: "good", text: r.status === "completed" ? "Payment received. Your credits are added." : "You’re all set. Your plan is active and its credits are added." });
+        confetti();
+        router.replace(`/dashboard?view=billing&loc=${loc}`);
+        router.refresh();
+        return true;
+      }
+      if (r.status === "failed") {
+        setMsg({ tone: "bad", text: "The payment didn’t go through, so nothing was added. Please try again." });
+        return false;
+      }
+      await new Promise((ok) => setTimeout(ok, 3000));
+    }
+    if (!isStale()) setMsg({ tone: "info", text: "Your payment is still processing. It will show up here within a few minutes." });
+    return false;
+  };
+
+  // Back from the full-page payment form (fallback flow).
   useEffect(() => {
     if (!checkout) return;
-    let stop = false;
-    (async () => {
-      for (let i = 0; i < 12 && !stop; i++) {
-        const r = await fetch("/api/billing/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ invoice: checkout }) })
-          .then((x) => x.json() as Promise<{ status?: string }>)
-          .catch(() => ({ status: "waiting" }));
-        if (r.status === "subscribed" || r.status === "completed") {
-          setMsg({ tone: "good", text: r.status === "completed" ? "Payment received. Your credits are added." : "You’re all set. Your plan is active and its credits are added." });
-          confetti();
-          router.replace(`/dashboard?view=billing&loc=${loc}`);
-          router.refresh();
-          return;
-        }
-        if (r.status === "failed") return setMsg({ tone: "bad", text: "The payment didn’t go through, so nothing was charged for a plan. Please try again." });
-        await new Promise((ok) => setTimeout(ok, 3000));
-      }
-      if (!stop) setMsg({ tone: "info", text: "Your payment is still processing. Your plan will switch on within a few minutes." });
-    })();
+    let stale = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is only set after awaited network calls
+    void confirmPayment(checkout, () => stale);
     return () => {
-      stop = true;
+      stale = true;
     };
   }, [checkout]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (hosted) form.current?.submit();
-  }, [hosted]);
-
-  const choose = (plan: PaidPlan) => pay(plan, { locationId: loc, plan, interval });
-  const buy = (pack: PackId) => pay(pack, { pack });
-  const pay = async (key: string, body: object) => {
+  const choose = (plan: PaidPlan) =>
+    pay(plan, { locationId: loc, plan, interval, embedded: true }, {
+      title: `${PLANS[plan].name} plan`,
+      subtitle: current?.name ?? "",
+      amount: interval === "month" ? PLANS[plan].month : PLANS[plan].year * 12,
+      period: interval === "month" ? "per month" : "per year",
+      lines: PLANS[plan].features,
+    });
+  const buy = (pack: PackId) => {
+    const p = CREDIT_PACKS.find((x) => x.id === pack)!;
+    return pay(pack, { pack, embedded: true }, {
+      title: `${p.credits.toLocaleString("en-US")} credits`,
+      subtitle: "One-off top up",
+      amount: p.price,
+      period: "one time",
+      lines: ["Credits never expire", `About ${Math.floor(p.credits / CREDIT_COSTS.rescan)} re-scans`, "Use them on any of your businesses"],
+    });
+  };
+  const pay = async (key: string, body: object, summary: Omit<Sheet, "url" | "token" | "invoice">) => {
     setBusy(key);
     setMsg(null);
     try {
       const res = await fetch("/api/billing/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const d = (await res.json()) as { token?: string; url?: string; error?: string };
-      if (d.token && d.url) return setHosted({ url: d.url, token: d.token });
-      setMsg({ tone: "bad", text: d.error ?? "Couldn’t open the payment page." });
+      const d = (await res.json()) as { token?: string; url?: string; invoice?: string; error?: string };
+      if (d.token && d.url && d.invoice) setSheet({ ...summary, url: d.url, token: d.token, invoice: d.invoice });
+      else setMsg({ tone: "bad", text: d.error ?? "Couldn’t open checkout." });
     } catch {
-      setMsg({ tone: "bad", text: "Couldn’t open the payment page." });
+      setMsg({ tone: "bad", text: "Couldn’t open checkout." });
     }
     setBusy(null);
   };
@@ -92,10 +113,17 @@ export function BillingView({ clients, subs, selectedId, checkout, ready, credit
 
   return (
     <div className="space-y-6">
-      {hosted && (
-        <form ref={form} method="post" action={hosted.url} className="hidden">
-          <input type="hidden" name="token" value={hosted.token} />
-        </form>
+      {sheet && (
+        <CheckoutSheet
+          sheet={sheet}
+          onClose={() => setSheet(null)}
+          onPaid={async () => {
+            const inv = sheet.invoice;
+            setMsg({ tone: "info", text: "Confirming your payment…" });
+            await confirmPayment(inv);
+            setSheet(null);
+          }}
+        />
       )}
       {msg && (
         <p className={`rounded-2xl px-5 py-4 text-[15px] font-medium ${msg.tone === "good" ? "bg-good/10 text-good" : msg.tone === "bad" ? "bg-bad/10 text-bad" : "bg-accent/10 text-accent"}`}>
@@ -269,5 +297,138 @@ function CreditsCard({ credits, ready, busy, onBuy }: { credits: Credits; ready:
         </div>
       </div>
     </Reveal>
+  );
+}
+
+/* --------------------------------------------------------- checkout sheet */
+
+declare global {
+  interface Window {
+    AuthorizeNetIFrame?: { onReceiveCommunication: (q: string) => void };
+  }
+}
+
+/**
+ * Our branded checkout around Authorize.net's secure card form (an iframe).
+ * Card details are typed into Authorize.net's page, never ours.
+ */
+function CheckoutSheet({ sheet, onClose, onPaid }: { sheet: Sheet; onClose: () => void; onPaid: () => Promise<void> }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [height, setHeight] = useState(560);
+  const [state, setState] = useState<"loading" | "ready" | "paid" | "declined">("loading");
+
+  useEffect(() => {
+    window.AuthorizeNetIFrame = {
+      onReceiveCommunication: (q: string) => {
+        const action = /(?:^|&)action=([^&]+)/.exec(q)?.[1];
+        if (action === "resizeWindow") {
+          const h = Number(/(?:^|&)height=(\d+)/.exec(q)?.[1]);
+          if (h) setHeight(Math.min(Math.max(h + 24, 420), 1200));
+        } else if (action === "cancel") {
+          onClose();
+        } else if (action === "transactResponse") {
+          const raw = q.slice(q.indexOf("response=") + 9);
+          let r: { responseCode?: string } = {};
+          try {
+            r = JSON.parse(raw);
+          } catch {
+            try {
+              r = JSON.parse(decodeURIComponent(raw));
+            } catch {}
+          }
+          if (r.responseCode === "1") {
+            setState("paid");
+            void onPaid();
+          } else setState("declined");
+        }
+      },
+    };
+    form.current?.submit();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      delete window.AuthorizeNetIFrame;
+      document.body.style.overflow = prev;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Checkout">
+      <div className="flex min-h-full items-start justify-center p-3 sm:items-center sm:p-6">
+        <div className="pop relative w-full max-w-[980px] overflow-hidden rounded-[28px] bg-white shadow-2xl">
+          <button onClick={onClose} className="absolute top-4 right-4 z-10 grid size-10 place-items-center rounded-full bg-cream2 text-lg text-muted hover:text-ink" aria-label="Close checkout">
+            ✕
+          </button>
+          <div className="grid md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
+            {/* Our side: what they're buying */}
+            <aside className="relative overflow-hidden bg-gradient-to-br from-[#FFF1E6] via-[#FFE8D6] to-[#FFD9BD] p-7 sm:p-9">
+              <div aria-hidden className="absolute -right-16 -bottom-16 size-56 rounded-full bg-white/40 blur-2xl" />
+              <div className="relative flex items-center gap-2 font-display text-lg font-bold">
+                <LogoMark className="h-6 w-7" /> Visibloom
+              </div>
+              <p className="relative mt-8 text-sm font-semibold text-muted">{sheet.subtitle}</p>
+              <h2 className="relative mt-1 font-display text-[28px] leading-tight font-bold">{sheet.title}</h2>
+              <p className="relative mt-4 font-display text-[44px] leading-none font-bold">
+                ${sheet.amount.toLocaleString("en-US")}
+                <span className="ml-2 text-base font-medium text-muted">{sheet.period}</span>
+              </p>
+              <ul className="relative mt-6 space-y-2.5 text-[15px]">
+                {sheet.lines.map((l) => (
+                  <li key={l} className="flex gap-2.5">
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-white text-xs text-good">✓</span>
+                    {l}
+                  </li>
+                ))}
+              </ul>
+              <div className="relative mt-8 space-y-2 border-t border-black/10 pt-5 text-xs text-muted">
+                <p className="flex items-center gap-2">
+                  <svg viewBox="0 0 24 24" className="size-4 text-good" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+                    <rect x="5" y="11" width="14" height="9" rx="2" />
+                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                  </svg>
+                  Secure payment processed by Authorize.net, a Visa solution
+                </p>
+                <p>Your card details go straight to Authorize.net. Visibloom never sees or stores them.</p>
+                <p>Invoice {sheet.invoice}</p>
+              </div>
+            </aside>
+
+            {/* Authorize.net's secure form */}
+            <section className="relative p-3 sm:p-5">
+              <p className="px-3 pt-3 font-display text-lg font-bold sm:px-4">Payment details</p>
+              {state === "loading" && (
+                <div className="absolute inset-x-0 top-24 flex flex-col items-center gap-3 text-sm text-muted">
+                  <span className="size-8 animate-spin rounded-full border-[3px] border-accent/25 border-t-accent" />
+                  Loading secure payment form…
+                </div>
+              )}
+              {state === "paid" ? (
+                <div className="grid min-h-[420px] place-items-center text-center">
+                  <div>
+                    <span className="mx-auto grid size-16 place-items-center rounded-full bg-good/10 text-3xl text-good">✓</span>
+                    <p className="mt-4 font-display text-2xl font-bold">Payment approved</p>
+                    <p className="mt-1 text-muted">Adding it to your account…</p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {state === "declined" && <p className="mx-3 mt-3 rounded-xl bg-bad/10 px-4 py-3 text-sm font-medium text-bad">That card was declined. Please check the details or try another card.</p>}
+                  <form ref={form} method="post" action={sheet.url} target="anet-frame" className="hidden">
+                    <input type="hidden" name="token" value={sheet.token} />
+                  </form>
+                  <iframe
+                    name="anet-frame"
+                    title="Secure payment form"
+                    onLoad={() => setState((s) => (s === "loading" ? "ready" : s))}
+                    className="w-full border-0 transition-[height]"
+                    style={{ height }}
+                  />
+                </>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

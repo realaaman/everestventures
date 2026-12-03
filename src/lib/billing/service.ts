@@ -15,7 +15,7 @@ const addMonths = (d: Date, n: number) => {
 };
 
 /** Open a hosted payment page for one location's plan. */
-export async function startCheckout(o: { orgId: string; locationId: string; locationName: string; userId: string; email: string | null; plan: PaidPlan; interval: Interval }) {
+export async function startCheckout(o: { orgId: string; locationId: string; locationName: string; userId: string; email: string | null; plan: PaidPlan; interval: Interval; embedded?: boolean }) {
   const db = supabaseAdmin();
   const { data: live } = await db.from("subscriptions").select("id").eq("location_id", o.locationId).in("status", LIVE).limit(1).maybeSingle();
   if (live) return { error: "This business already has a paid plan. Cancel it first to switch plans." } as const;
@@ -30,12 +30,13 @@ export async function startCheckout(o: { orgId: string; locationId: string; loca
     email: o.email,
     returnUrl: `${siteUrl()}/billing/return/${invoice}`,
     cancelUrl: back,
+    communicatorUrl: o.embedded ? `${siteUrl()}/anet/communicator.html` : undefined,
   });
-  return { token, url: hostedPageUrl() } as const;
+  return { token, url: hostedPageUrl(), invoice } as const;
 }
 
 /** One-off credit pack: a single charge, no saved card. */
-export async function startPackCheckout(o: { orgId: string; userId: string; email: string | null; pack: PackId }) {
+export async function startPackCheckout(o: { orgId: string; userId: string; email: string | null; pack: PackId; embedded?: boolean }) {
   const pack = CREDIT_PACKS.find((p) => p.id === o.pack);
   if (!pack) return { error: "Unknown pack." } as const;
   const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`;
@@ -50,8 +51,9 @@ export async function startPackCheckout(o: { orgId: string; userId: string; emai
     cancelUrl: back,
     saveCard: false,
     button: "Pay now",
+    communicatorUrl: o.embedded ? `${siteUrl()}/anet/communicator.html` : undefined,
   });
-  return { token, url: hostedPageUrl() } as const;
+  return { token, url: hostedPageUrl(), invoice } as const;
 }
 
 /**
