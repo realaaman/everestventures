@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { businessProvider, placesConfigured, queryFromInput, type BusinessMatch } from "@/lib/scan/business";
-import { readIdentity } from "@/lib/scan/website";
+import { normalize } from "@/lib/scan/names";
+import { phoneDigits, readIdentity } from "@/lib/scan/website";
 
 // Find a business from a name, a Google Maps or Yelp link, or its website.
 // For a website we read the site itself (name, city, phone from its markup or
@@ -25,9 +26,20 @@ export async function GET(req: NextRequest) {
       id.name,
       query,
     ].filter((q, i, a): q is string => Boolean(q) && a.indexOf(q) === i);
+    // Only listings that are plausibly this business: most of the site's name
+    // words appear in the listing's name (Google search is fuzzy).
+    const words = (n: string) => normalize(n).split(" ").filter((w) => w.length > 2);
+    const siteWords = words(id.name ?? query);
+    const plausible = (m: BusinessMatch) => {
+      const mw = new Set(words(m.name));
+      const hit = siteWords.filter((w) => mw.has(w)).length;
+      return siteWords.length > 0 && hit / siteWords.length >= 0.6;
+    };
     let matches: BusinessMatch[] = [];
     for (const q of tries) {
-      matches = await provider.search(q);
+      const found = await provider.search(q);
+      // A phone search pins the business even if the names differ.
+      matches = q === id.phone && phoneDigits(q).length === 10 ? found.slice(0, 2) : found.filter(plausible);
       if (matches.length) break;
     }
     return NextResponse.json({
