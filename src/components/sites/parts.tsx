@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
-import { isHidden, sectionOrder } from "@/lib/sites/sections";
+import { isHidden, lookOf, sectionOrder } from "@/lib/sites/sections";
+import { CustomBlockView } from "./blocks";
 import type { SectionId, SiteContent, SiteRow, TemplateId, TopicPage } from "@/lib/sites/types";
 import { hoursRows, mapEmbed, mapsUrl, telHref } from "@/lib/sites/view";
 
@@ -72,13 +73,13 @@ export function HoursTable({ hours, className = "vb-hours" }: { hours?: string[]
   );
 }
 
-export function Faq({ items, className = "vb-faq" }: { items: { q: string; a: string }[]; className?: string }) {
+export function Faq({ items, className = "vb-faq", path }: { items: { q: string; a: string }[]; className?: string; path?: string }) {
   return (
     <div className={className}>
       {items.map((f, i) => (
         <details key={i} open={i === 0}>
-          <summary><span>{f.q}</span><i aria-hidden><Icon name="plus" /></i></summary>
-          <p>{f.a}</p>
+          <summary><span {...(path ? ed(`${path}.${i}.q`) : {})}>{f.q}</span><i aria-hidden><Icon name="plus" /></i></summary>
+          <p {...(path ? ed(`${path}.${i}.a`) : {})}>{f.a}</p>
         </details>
       ))}
     </div>
@@ -155,9 +156,11 @@ export function TopicArticle({ site, base, page }: { site: SiteRow; base: string
 }
 
 /**
- * The home page's sections in the client's order, minus hidden ones. Each block
- * gets its position (1-based, counting only what's shown) for numbered labels.
- * The wrapper has no box of its own; the studio uses it to find a section.
+ * The home page's sections in the client's order, minus hidden ones, plus the
+ * blocks the client added. Each built-in block gets its position (1-based,
+ * counting only what's shown) for numbered labels. The wrapper has no box of
+ * its own unless the client gave the section a look; the studio uses it to
+ * find a section.
  */
 export function Sections({ site, template, blocks }: { site: SiteRow; template: TemplateId; blocks: Partial<Record<SectionId, (n: number) => React.ReactNode>> }) {
   const c = site.content;
@@ -166,16 +169,35 @@ export function Sections({ site, template, blocks }: { site: SiteRow; template: 
     <>
       {sectionOrder(template, c).map((id) => {
         if (isHidden(c, id)) return null;
-        const node = blocks[id]?.(n + 1);
+        let node: React.ReactNode;
+        if (id.startsWith("b:")) {
+          const i = (c.blocks ?? []).findIndex((b) => `b:${b.id}` === id);
+          if (i < 0) return null;
+          node = <CustomBlockView b={c.blocks![i]} path={`blocks.${i}`} cta={<CallButton c={c} className="vb-btn" label={c.cta} />} />;
+        } else {
+          node = blocks[id as SectionId]?.(n + 1);
+        }
         if (!node) return null;
         n++;
-        return (
+        const look = lookOf(c, id);
+        const styled = (look.bg && look.bg !== "default") || (look.space && look.space !== "normal");
+        return styled ? (
+          <div key={id} data-vb-section={id} className={`vb-look vb-bg-${look.bg ?? "default"} vb-space-${look.space ?? "normal"}`}>{node}</div>
+        ) : (
           <div key={id} data-vb-section={id} style={{ display: "contents" }}>{node}</div>
         );
       })}
     </>
   );
 }
+
+/** The client's logo, or the design's own mark. */
+export function BrandMark({ c, children }: { c: SiteContent; children: React.ReactNode }) {
+  return c.media?.logo ? <img className="vb-logo" src={c.media.logo} alt={c.name} data-vb-media="media.logo" /> : <>{children}</>;
+}
+
+/** Edit handle for a text field in the studio (ignored on the live site). */
+export const ed = (path: string, multiline?: boolean) => (multiline ? { "data-vb-edit": path, "data-vb-multiline": "" } : { "data-vb-edit": path });
 
 /** Marks the hero so the studio can select it. */
 export const heroMark = { "data-vb-section": "hero" } as const;

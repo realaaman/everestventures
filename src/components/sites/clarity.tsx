@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { mapsUrl } from "@/lib/sites/view";
 import { isHidden, titleOf } from "@/lib/sites/sections";
-import { CallButton, Sections, heroMark, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
+import { BrandMark, CallButton, Sections, ed, heroMark, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
 
 export function Clarity({ site, base, photos, page, badge }: SiteProps) {
   const c = site.content;
@@ -11,7 +11,7 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
     <>
       <header className="cl-head">
         <div className="vb-wrap">
-          <a className="cl-brand" href={home(base)}><span className="cl-mark">{initials(c.name)}</span>{c.name}</a>
+          <a className="cl-brand" href={home(base)}><BrandMark c={c}><span className="cl-mark">{initials(c.name)}</span>{c.name}</BrandMark></a>
           <nav className="cl-nav">
             {!isHidden(c, "services") && <a href={home(base, "#services")}>Services</a>}
             {!isHidden(c, "reviews") && <a href={home(base, "#reviews")}>Reviews</a>}
@@ -29,8 +29,8 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
           <section className="cl-hero vb-wrap" {...heroMark}>
             <div className="cl-hero-copy">
               {c.rating ? <p className="cl-pill"><Stars rating={c.rating} size={13} /> <b>{c.rating}</b> from {c.reviewCount} Google reviews</p> : <p className="cl-pill">{c.tagline}</p>}
-              <h1>{c.headline}</h1>
-              <p className="cl-lede">{c.subheadline}</p>
+              <h1 {...ed("headline")}>{c.headline}</h1>
+              <p className="cl-lede" {...ed("subheadline")}>{c.subheadline}</p>
               <div className="cl-ctas">
                 <CallButton c={c} className="cl-btn cl-btn-lg" label={c.cta} />
                 <a className="cl-btn cl-btn-ghost cl-btn-lg" href={mapsUrl(c)} target="_blank" rel="noopener"><Icon name="pin" /> Directions</a>
@@ -38,8 +38,8 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
               {c.areas.length > 0 && <p className="cl-areas">Serving {c.areas.join(" · ")}</p>}
             </div>
             <div className="cl-visual">
-              {photos[0] ? <img src={photos[0]} alt={c.name} /> : (
-                <div className="cl-mesh">
+              {photos[0] ? <img data-vb-media="media.hero" src={photos[0]} alt={c.name} /> : (
+                <div className="cl-mesh" data-vb-media="media.hero">
                   <ul>{c.services.slice(0, 4).map((s, i) => <li key={i}><Icon name="check" size={16} /> {s.name}</li>)}</ul>
                 </div>
               )}
@@ -67,10 +67,10 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
               ),
               services: () => (
                 <section className="cl-section vb-wrap rv" id="services">
-                  <div className="cl-head2"><p className="cl-eyebrow">Services</p><h2>{t("services", "What we can help with")}</h2></div>
+                  <div className="cl-head2"><p className="cl-eyebrow">Services</p><h2 {...ed("titles.services")}>{t("services", "What we can help with")}</h2></div>
                   <div className="cl-cards">
                     {c.services.map((s, i) => (
-                      <article key={i} className="cl-card"><span className="cl-ico"><Icon name="check" /></span><h3>{s.name}</h3><p>{s.description}</p></article>
+                      <article key={i} className="cl-card"><span className="cl-ico"><Icon name="check" /></span><h3 {...ed(`services.${i}.name`)}>{s.name}</h3><p {...ed(`services.${i}.description`)}>{s.description}</p></article>
                     ))}
                   </div>
                 </section>
@@ -80,12 +80,12 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
                   <div className="cl-split">
                     <div>
                       <p className="cl-eyebrow">About</p>
-                      <h2>{t("about", c.tagline)}</h2>
-                      {c.about.map((p, i) => <p key={i} className="cl-body">{p}</p>)}
+                      <h2 {...ed("titles.about")}>{t("about", c.tagline)}</h2>
+                      {c.about.map((p, i) => <p key={i} className="cl-body" {...ed(`about.${i}`)}>{p}</p>)}
                     </div>
                     <ul className="cl-highs">
                       {c.highlights.map((h, i) => (
-                        <li key={i}><span className="cl-ico"><Icon name="spark" /></span><div><h3>{h.title}</h3><p>{h.body}</p></div></li>
+                        <li key={i}><span className="cl-ico"><Icon name="spark" /></span><div><h3 {...ed(`highlights.${i}.title`)}>{h.title}</h3><p {...ed(`highlights.${i}.body`)}>{h.body}</p></div></li>
                       ))}
                     </ul>
                   </div>
@@ -94,7 +94,7 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
               reviews: () =>
                 c.reviews.length > 0 && (
                   <section className="cl-section vb-wrap rv" id="reviews">
-                    <div className="cl-head2"><p className="cl-eyebrow">Reviews</p><h2>{t("reviews", "What customers say on Google")}</h2></div>
+                    <div className="cl-head2"><p className="cl-eyebrow">Reviews</p><h2 {...ed("titles.reviews")}>{t("reviews", "What customers say on Google")}</h2></div>
                     <div className="cl-reviews">
                       {c.reviews.map((r, i) => (
                         <figure key={i} className="cl-card">
@@ -111,11 +111,11 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
                   <div className="cl-faqgrid">
                     <div>
                       <p className="cl-eyebrow">FAQ</p>
-                      <h2>{t("faq", "Questions, answered")}</h2>
+                      <h2 {...ed("titles.faq")}>{t("faq", "Questions, answered")}</h2>
                       <p className="cl-body">Can&rsquo;t find what you need? Talk to us directly.</p>
                       <CallButton c={c} className="cl-btn" />
                     </div>
-                    <Faq items={c.faqs} className="vb-faq cl-faq" />
+                    <Faq items={c.faqs} path="faqs" className="vb-faq cl-faq" />
                   </div>
                 </section>
               ),
@@ -123,7 +123,7 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
                 <section className="cl-section vb-wrap rv" id="contact">
                   <div className="cl-contact">
                     <div className="cl-contact-info">
-                      <h2>{t("contact", `Visit ${c.name}`)}</h2>
+                      <h2 {...ed("titles.contact")}>{t("contact", `Visit ${c.name}`)}</h2>
                       {c.address && <p><Icon name="pin" /> <a href={mapsUrl(c)} target="_blank" rel="noopener">{c.address}</a></p>}
                       {c.phone && <p><Icon name="phone" /> {c.phone}</p>}
                       {c.hours?.length ? <><h3><Icon name="clock" /> Opening hours</h3><HoursTable hours={c.hours} /></> : null}
@@ -135,7 +135,7 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
               cta: () => (
                 <section className="cl-band rv">
                   <div className="vb-wrap">
-                    <h2>{t("cta", c.headline)}</h2>
+                    <h2 {...ed("titles.cta")}>{t("cta", c.headline)}</h2>
                     <CallButton c={c} className="cl-btn cl-btn-lg cl-btn-invert" label={c.cta} />
                   </div>
                 </section>
@@ -148,7 +148,7 @@ export function Clarity({ site, base, photos, page, badge }: SiteProps) {
       <footer className="cl-foot">
         <div className="vb-wrap">
           <div className="cl-foot-top">
-            <a className="cl-brand" href={home(base)}><span className="cl-mark">{initials(c.name)}</span>{c.name}</a>
+            <a className="cl-brand" href={home(base)}><BrandMark c={c}><span className="cl-mark">{initials(c.name)}</span>{c.name}</BrandMark></a>
             <span>{[c.address, c.phone].filter(Boolean).join(" · ")}</span>
           </div>
           <PageLinks site={site} base={base} />

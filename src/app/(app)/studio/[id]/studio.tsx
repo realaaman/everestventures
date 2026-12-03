@@ -1,19 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogoMark } from "@/components/app/logo";
-import { SECTION_LABELS, TEMPLATE_SECTIONS, isHidden, sectionOrder } from "@/lib/sites/sections";
+import { FONTS, SECTION_LABELS, TEMPLATE_SECTIONS, isHidden, lookOf, sectionOrder } from "@/lib/sites/sections";
 import { TEMPLATES, TEMPLATE_IDS, paletteOf } from "@/lib/sites/themes";
-import type { SectionId, SiteContent, SiteRow, TemplateId, TopicPage } from "@/lib/sites/types";
-import type { CanvasIn, CanvasOut } from "@/app/(sites)/preview/site/[id]/studio-canvas/live-site";
+import type { BlockKey, CustomBlock, FontPair, SectionId, SectionLook, SiteContent, SiteRow, SiteStyle, TemplateId, TopicPage } from "@/lib/sites/types";
+import { labelOf, type CanvasIn, type CanvasOut } from "@/app/(sites)/preview/site/[id]/studio-canvas/live-site";
+import { AddSection, BlockEditor, LookControls, MediaPicker, PhotoButton, QuickStart, getPath, newId, setPath, starterBlock } from "./kit";
 import { Chips, Hint, IconBtn, Label, Pairs, Paragraphs, Text, Toggle, input } from "./fields";
 
 // Visibloom Studio: the website, full screen. Click anything on the page to edit
 // it, drag sections into place, restyle in a click, or tell the AI what to change.
 
 type Doc = { template: TemplateId; palette: string; content: SiteContent };
-type Sel = SectionId | "hero" | null;
+type Sel = BlockKey | "hero" | null;
 type Device = "desktop" | "tablet" | "mobile";
 type Panel = "sections" | "design" | "pages" | "settings";
 
@@ -34,9 +36,14 @@ const editable = (c: SiteContent) => ({
   seo: c.seo,
   showPhotos: c.showPhotos,
   reviews: c.reviews.map((r) => ({ quote: r.quote })),
-  layout: { order: c.layout?.order ?? [], hidden: c.layout?.hidden ?? [], titles: c.layout?.titles ?? {} },
-  style: { accent: c.style?.accent ?? null },
+  layout: { order: c.layout?.order ?? [], hidden: c.layout?.hidden ?? [], titles: c.layout?.titles ?? {}, looks: c.layout?.looks ?? {} },
+  style: { accent: c.style?.accent ?? null, font: c.style?.font ?? null, buttons: c.style?.buttons ?? null },
+  media: c.media ?? {},
+  blocks: c.blocks ?? [],
 });
+
+/** Every photo this site uses or has uploaded, newest first. */
+const photosIn = (c: SiteContent) => [c.media?.logo, c.media?.hero, ...(c.media?.gallery ?? []), ...(c.blocks ?? []).flatMap((b) => (b.type === "imageText" ? [b.image] : b.type === "gallery" ? b.images : []))].filter((u): u is string => Boolean(u));
 
 async function api<T>(url: string, method: string, body?: unknown): Promise<T & { error?: string; needCredits?: boolean; upgrade?: boolean }> {
   const res = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -44,6 +51,7 @@ async function api<T>(url: string, method: string, body?: unknown): Promise<T & 
 }
 
 export function Studio({ initial, url, canPublish, credits: startCredits, aiCost }: { initial: SiteRow; url: string; canPublish: boolean; credits: number | null; aiCost: number }) {
+  const router = useRouter();
   const [doc, setDoc] = useState<Doc>({ template: initial.template, palette: initial.palette, content: initial.content });
   const [pages, setPages] = useState<TopicPage[]>(initial.content.pages);
   const [past, setPast] = useState<Doc[]>([]);
@@ -59,6 +67,9 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
   const [siteUrl, setSiteUrl] = useState(url);
   const [credits, setCredits] = useState(startCredits);
   const [toast, setToast] = useState<{ text: string; tone: "good" | "bad" | "ai"; undo?: boolean; billing?: boolean } | null>(null);
+  const [picker, setPicker] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [uploaded, setUploaded] = useState<string[]>([]);
   const removedReviews = useRef<SiteContent["reviews"]>([]);
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
@@ -111,11 +122,52 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
         send({ site: canvasSite, page, selected: sel });
       } else if (e.data?.type === "vb:select") {
         setSel(e.data.id as Sel);
+      } else if (e.data?.type === "vb:text") {
+        const { path, value } = e.data;
+        commit((d) => (getPath(d.content, path) === value ? d : { ...d, content: setPath(d.content, path, value) }), `inline-${path}`);
+      } else if (e.data?.type === "vb:media") {
+        setPicker(e.data.path);
       }
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
-  }, [canvasSite, page, sel, send]);
+  }, [canvasSite, page, sel, send, commit]);
+  // ---- photos, added sections, looks
+  const library = useMemo(() => [...new Set([...uploaded, ...photosIn(doc.content)])], [uploaded, doc.content]);
+  const setMedia = (path: string, v: string | string[] | undefined) => commit((d) => ({ ...d, content: setPath(d.content, path, v) }));
+  const setLayout = (fn: (l: NonNullable<SiteContent["layout"]>) => SiteContent["layout"]) => commit((d) => ({ ...d, content: { ...d.content, layout: fn(d.content.layout ?? {}) } }));
+  const setStyle = (patch: Partial<SiteStyle>, key?: string) => commit((d) => ({ ...d, content: { ...d.content, style: { ...d.content.style, ...patch } } }), key);
+  const addBlock = (type: CustomBlock["type"]) => {
+    const b = starterBlock(type, docRef.current.content);
+    const key: BlockKey = `b:${b.id}`;
+    const full = sectionOrder(docRef.current.template, docRef.current.content);
+    const at = sel === "hero" ? 0 : sel && full.includes(sel) ? full.indexOf(sel) + 1 : full.length;
+    const order = [...full.slice(0, at), key, ...full.slice(at)];
+    commit((d) => ({ ...d, content: { ...d.content, blocks: [...(d.content.blocks ?? []), b], layout: { ...d.content.layout, order } } }));
+    setAdding(false);
+    setPanel("sections");
+    setTimeout(() => select(key), 80);
+  };
+  const updateBlock = (b: CustomBlock) => commit((d) => ({ ...d, content: { ...d.content, blocks: (d.content.blocks ?? []).map((x) => (x.id === b.id ? b : x)) } }), `block-${b.id}`);
+  const removeBlock = (key: BlockKey) => {
+    const id = key.slice(2);
+    commit((d) => ({ ...d, content: { ...d.content, blocks: (d.content.blocks ?? []).filter((x) => x.id !== id), layout: { ...d.content.layout, order: (d.content.layout?.order ?? []).filter((k) => k !== key), hidden: (d.content.layout?.hidden ?? []).filter((k) => k !== key) } } }));
+    select(null);
+    setToast({ text: "Section deleted.", tone: "good", undo: true });
+  };
+  const duplicateBlock = (key: BlockKey) => {
+    const src = docRef.current.content.blocks?.find((x) => `b:${x.id}` === key);
+    if (!src) return;
+    const copy = { ...structuredClone(src), id: newId() };
+    const nk: BlockKey = `b:${copy.id}`;
+    const full = sectionOrder(docRef.current.template, docRef.current.content);
+    const at = full.indexOf(key) + 1;
+    commit((d) => ({ ...d, content: { ...d.content, blocks: [...(d.content.blocks ?? []), copy], layout: { ...d.content.layout, order: [...full.slice(0, at), nk, ...full.slice(at)] } } }));
+    setTimeout(() => select(nk), 80);
+  };
+  const setHidden = (id: BlockKey, hide: boolean) => setLayout((l) => ({ ...l, hidden: hide ? [...(l.hidden ?? []), id] : (l.hidden ?? []).filter((x) => x !== id) }));
+  const setLook = (id: BlockKey, look: SectionLook) => commit((d) => ({ ...d, content: { ...d.content, layout: { ...d.content.layout, looks: { ...d.content.layout?.looks, [id]: look } } } }), `look-${id}`);
+
   const select = (id: Sel) => {
     setSel(id);
     setPage(null);
@@ -204,6 +256,14 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
   const order = sectionOrder(doc.template, doc.content);
   const c = doc.content;
   const live = published && canPublish;
+  const hiddenKeys = order.filter((k) => isHidden(c, k));
+  const quick = [
+    { done: Boolean(c.media?.logo), title: "Add your logo", hint: "Upload it once. It shows at the top of every page.", action: () => setPicker("media.logo") },
+    { done: Boolean(c.media?.hero), title: "Add your main photo", hint: "The big picture people see first.", action: () => setPicker("media.hero") },
+    { done: Boolean(c.style?.accent || c.style?.font || doc.palette !== initial.palette || doc.template !== initial.template), title: "Pick your colours and fonts", hint: "One click changes the whole look.", action: () => setPanel("design") },
+    { done: Boolean(c.blocks?.length), title: "Add a section", hint: "Prices, photos, a video, how it works…", action: () => setAdding(true) },
+    { done: live, title: "Publish your website", hint: canPublish ? "Put it online for everyone to see." : "Upgrade your plan to put it online.", action: () => (canPublish ? publish(true) : router.push("/plans")) },
+  ];
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[#efebe3] text-ink">
@@ -286,7 +346,8 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
               selected={sel}
               onSelect={select}
               onOrder={(next) => commit((d) => ({ ...d, content: { ...d.content, layout: { ...d.content.layout, order: next } } }))}
-              onHide={(id, hide) => commit((d) => ({ ...d, content: { ...d.content, layout: { ...d.content.layout, hidden: hide ? [...(d.content.layout?.hidden ?? []), id] : (d.content.layout?.hidden ?? []).filter((x) => x !== id) } } }))}
+              onHide={setHidden}
+              onAdd={() => setAdding(true)}
             />
           )}
           {panel === "design" && (
@@ -295,6 +356,10 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
               onTemplate={(t) => commit((d) => ({ ...d, template: t, palette: TEMPLATES[t].palettes.some((p) => p.id === d.palette) ? d.palette : "a" }))}
               onPalette={(p) => commit((d) => ({ ...d, palette: p, content: { ...d.content, style: { ...d.content.style, accent: undefined } } }))}
               onAccent={(a) => edit({ style: { ...c.style, accent: a } }, "accent")}
+              onStyle={setStyle}
+              onLogo={() => setPicker("media.logo")}
+              onHero={() => setPicker("media.hero")}
+              onGallery={() => setPicker("media.gallery")}
             />
           )}
           {panel === "pages" && (
@@ -325,6 +390,7 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
           <Viewport device={device}>
             <iframe ref={frame} src={`/preview/site/${initial.id}/studio-canvas`} title="Your website" className="block size-full border-0" />
           </Viewport>
+          <CanvasHint />
           <AiBar busy={aiBusy} section={sel} onAsk={(t) => askAI(t, null)} credits={credits} cost={aiCost} />
           {toast && (
             <div className={`absolute top-5 left-1/2 z-30 flex max-w-[min(560px,90%)] -translate-x-1/2 items-center gap-3 rounded-2xl px-4 py-3 text-[13.5px] font-medium shadow-[0_20px_50px_-20px_rgba(21,19,15,.6)] ${toast.tone === "bad" ? "bg-bad text-white" : toast.tone === "ai" ? "bg-ink text-white" : "bg-good text-white"}`} role="status">
@@ -338,6 +404,20 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
             </div>
           )}
         </main>
+        {picker && (
+          <MediaPicker
+            key={picker}
+            siteId={initial.id}
+            path={picker}
+            content={c}
+            library={library}
+            onLibrary={(urls) => setUploaded((u) => [...urls, ...u])}
+            onPick={(v) => setMedia(picker, v)}
+            onGoogle={(on) => edit({ showPhotos: on })}
+            onClose={() => setPicker(null)}
+          />
+        )}
+        {adding && <AddSection hidden={hiddenKeys} labelOf={(k) => labelOf(k, c)} onAdd={addBlock} onRestore={(k) => (setHidden(k, false), setAdding(false), select(k))} onClose={() => setAdding(false)} />}
 
         {/* ------------------------------------------------ inspector */}
         <aside className={`w-[340px] shrink-0 overflow-y-auto border-l border-line bg-[#fbfaf7] ${sel ? "block" : "hidden xl:block"}`}>
@@ -350,12 +430,20 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
               edit={edit}
               setTitle={(id, v) => commit((d) => ({ ...d, content: { ...d.content, layout: { ...d.content.layout, titles: { ...d.content.layout?.titles, [id]: v } } } }), `title-${id}`)}
               removed={removedReviews}
+              look={sel === "hero" ? null : lookOf(c, sel)}
+              onLook={(l) => sel !== "hero" && setLook(sel, l)}
+              hidden={sel !== "hero" && isHidden(c, sel)}
+              onHide={(h) => sel !== "hero" && setHidden(sel, h)}
+              onBlock={updateBlock}
+              onRemove={() => sel.startsWith("b:") && removeBlock(sel as BlockKey)}
+              onDuplicate={() => duplicateBlock(sel as BlockKey)}
+              onPhoto={setPicker}
               onClose={() => select(null)}
               onAsk={(t) => askAI(t, sel)}
               aiBusy={aiBusy}
             />
           ) : (
-            <EmptyInspector />
+            <QuickStart steps={quick} />
           )}
         </aside>
       </div>
@@ -374,16 +462,16 @@ function PanelHead({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function SectionsPanel({ template, order, content, selected, onSelect, onOrder, onHide }: { template: TemplateId; order: SectionId[]; content: SiteContent; selected: Sel; onSelect: (id: Sel) => void; onOrder: (o: SectionId[]) => void; onHide: (id: SectionId, hide: boolean) => void }) {
-  const [drag, setDrag] = useState<SectionId | null>(null);
-  const [over, setOver] = useState<SectionId | null>(null);
-  const drop = (target: SectionId) => {
+function SectionsPanel({ template, order, content, selected, onSelect, onOrder, onHide, onAdd }: { template: TemplateId; order: BlockKey[]; content: SiteContent; selected: Sel; onSelect: (id: Sel) => void; onOrder: (o: BlockKey[]) => void; onHide: (id: BlockKey, hide: boolean) => void; onAdd: () => void }) {
+  const [drag, setDrag] = useState<BlockKey | null>(null);
+  const [over, setOver] = useState<BlockKey | null>(null);
+  const drop = (target: BlockKey) => {
     if (!drag || drag === target) return;
     const next = order.filter((x) => x !== drag);
     next.splice(next.indexOf(target), 0, drag);
     onOrder(next);
   };
-  const move = (id: SectionId, d: number) => {
+  const move = (id: BlockKey, d: number) => {
     const i = order.indexOf(id);
     const j = i + d;
     if (j < 0 || j >= order.length) return;
@@ -393,11 +481,16 @@ function SectionsPanel({ template, order, content, selected, onSelect, onOrder, 
   };
   return (
     <>
-      <PanelHead title="Sections" sub={`Drag to reorder. Hide what you don't need. ${TEMPLATES[template].name} design.`} />
+      <PanelHead title="Your page" sub={`Top to bottom. Drag to move. ${TEMPLATES[template].name} design.`} />
+      <button onClick={onAdd} className="mb-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[14.5px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] transition hover:bg-accent2">
+        <span className="text-[20px] leading-none" aria-hidden>+</span> Add a section
+      </button>
       <ul className="space-y-1.5">
         <Row id="hero" label={SECTION_LABELS.hero.name} active={selected === "hero"} onClick={() => onSelect("hero")} fixed />
         {order.map((id) => {
           const hidden = isHidden(content, id);
+          const custom = id.startsWith("b:");
+          const title = custom ? content.blocks?.find((b) => `b:${b.id}` === id)?.title : content.layout?.titles?.[id as SectionId];
           return (
             <li
               key={id}
@@ -409,8 +502,9 @@ function SectionsPanel({ template, order, content, selected, onSelect, onOrder, 
               className={`group flex items-center gap-1 rounded-xl border bg-white pr-1 transition ${selected === id ? "border-accent shadow-[0_6px_18px_-12px_rgba(242,100,30,.9)]" : "border-line hover:border-ink/25"} ${over === id && drag !== id ? "ring-2 ring-accent/50" : ""} ${drag === id ? "opacity-40" : ""}`}
             >
               <span className="cursor-grab px-2 text-faint active:cursor-grabbing" aria-hidden>⋮⋮</span>
-              <button onClick={() => onSelect(id)} className={`min-w-0 flex-1 truncate py-2.5 text-left text-[13.5px] font-semibold ${hidden ? "text-faint line-through" : ""}`}>
-                {content.layout?.titles?.[id] ? `${SECTION_LABELS[id].name} · ${content.layout.titles[id]}` : SECTION_LABELS[id].name}
+              <button onClick={() => onSelect(id)} className={`min-w-0 flex-1 py-2 text-left ${hidden ? "text-faint line-through" : ""}`}>
+                <span className="block truncate text-[13.5px] font-semibold">{labelOf(id, content)}{custom && <span className="ml-1.5 rounded-full bg-accent/10 px-1.5 py-px text-[10px] font-bold text-accent no-underline">NEW</span>}</span>
+                {title && <span className="block truncate text-[11.5px] text-muted">{title}</span>}
               </button>
               <span className="hidden group-hover:flex">
                 <IconBtn label="Move up" onClick={() => move(id, -1)}>↑</IconBtn>
@@ -438,12 +532,50 @@ function Row({ label, active, onClick, fixed }: { id: string; label: string; act
   );
 }
 
-function DesignPanel({ doc, onTemplate, onPalette, onAccent }: { doc: Doc; onTemplate: (t: TemplateId) => void; onPalette: (p: string) => void; onAccent: (a: string | undefined) => void }) {
+function DesignPanel({ doc, onTemplate, onPalette, onAccent, onStyle, onLogo, onHero, onGallery }: { doc: Doc; onTemplate: (t: TemplateId) => void; onPalette: (p: string) => void; onAccent: (a: string | undefined) => void; onStyle: (s: Partial<SiteStyle>) => void; onLogo: () => void; onHero: () => void; onGallery: () => void }) {
   const accent = doc.content.style?.accent;
   const base = paletteOf(doc.template, doc.palette).vars.accent;
+  const m = doc.content.media;
+  const font = doc.content.style?.font;
+  const buttons = doc.content.style?.buttons ?? "pill";
   return (
     <>
       <PanelHead title="Design" sub="Change the whole look in one click. Your words stay the same." />
+
+      <Label>Your photos</Label>
+      <div className="space-y-2">
+        <PhotoButton src={m?.logo} contain label={m?.logo ? "Change logo" : "Add your logo"} onClick={onLogo} />
+        <PhotoButton src={m?.hero} label={m?.hero ? "Change main photo" : "Add a main photo"} onClick={onHero} />
+        <PhotoButton src={m?.gallery?.[0]} label={m?.gallery?.length ? `Gallery · ${m.gallery.length} photos` : "Add gallery photos"} onClick={onGallery} />
+      </div>
+
+      <div className="mt-6">
+        <Label>Fonts</Label>
+        <div className="grid grid-cols-2 gap-2">
+          {(Object.keys(FONTS) as FontPair[]).map((f) => (
+            <button key={f} onClick={() => onStyle({ font: font === f ? undefined : f })} className={`rounded-xl border bg-white p-2.5 text-left transition ${font === f ? "border-accent ring-2 ring-accent/20" : "border-line hover:border-ink/25"}`}>
+              <span className="block truncate text-[19px] leading-tight font-bold" style={{ fontFamily: FONTS[f].sample }}>Aa Bb</span>
+              <span className="mt-0.5 block text-[11.5px] font-semibold text-muted">{FONTS[f].name}</span>
+            </button>
+          ))}
+        </div>
+        {font && <button onClick={() => onStyle({ font: undefined })} className="mt-1.5 text-[12px] font-semibold text-muted hover:text-accent">Use the design&rsquo;s fonts</button>}
+      </div>
+
+      <div className="mt-6">
+        <Label>Button shape</Label>
+        <div className="grid grid-cols-3 gap-2">
+          {(["pill", "rounded", "square"] as const).map((b) => (
+            <button key={b} onClick={() => onStyle({ buttons: b })} className={`grid place-items-center gap-1.5 rounded-xl border bg-white py-2.5 transition ${buttons === b ? "border-accent ring-2 ring-accent/20" : "border-line hover:border-ink/25"}`}>
+              <span className="h-6 w-14 bg-accent" style={{ borderRadius: b === "pill" ? 999 : b === "rounded" ? 7 : 0 }} />
+              <span className="text-[11.5px] font-semibold capitalize">{b === "pill" ? "Round" : b === "rounded" ? "Soft" : "Square"}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-6">
+      <Label>Layout style</Label>
       <div className="space-y-2">
         {TEMPLATE_IDS.map((t) => {
           const T = TEMPLATES[t];
@@ -464,6 +596,8 @@ function DesignPanel({ doc, onTemplate, onPalette, onAccent }: { doc: Doc; onTem
             </button>
           );
         })}
+      </div>
+
       </div>
 
       <div className="mt-6">
@@ -603,10 +737,18 @@ const SUGGEST: Record<string, string[]> = {
   reviews: ["Retitle this section"],
 };
 
-function Inspector({ id, doc, hasHighlights, edit, setTitle, removed, onClose, onAsk, aiBusy }: { id: Exclude<Sel, null>; doc: Doc; hasHighlights: boolean; edit: (p: Partial<SiteContent>, key?: string) => void; setTitle: (id: SectionId, v: string) => void; removed: React.RefObject<SiteContent["reviews"]>; onClose: () => void; onAsk: (t: string) => Promise<boolean>; aiBusy: boolean }) {
+function Inspector({ id, doc, hasHighlights, edit, setTitle, removed, look, onLook, hidden, onHide, onBlock, onRemove, onDuplicate, onPhoto, onClose, onAsk, aiBusy }: { id: Exclude<Sel, null>; doc: Doc; hasHighlights: boolean; edit: (p: Partial<SiteContent>, key?: string) => void; setTitle: (id: SectionId, v: string) => void; removed: React.RefObject<SiteContent["reviews"]>; look: SectionLook | null; onLook: (l: SectionLook) => void; hidden: boolean; onHide: (h: boolean) => void; onBlock: (b: CustomBlock) => void; onRemove: () => void; onDuplicate: () => void; onPhoto: (path: string) => void; onClose: () => void; onAsk: (t: string) => Promise<boolean>; aiBusy: boolean }) {
   const c = doc.content;
-  const info = SECTION_LABELS[id];
-  const titled = id !== "hero" && id !== "intro" && id !== "gallery";
+  const blockIndex = id.startsWith("b:") ? (c.blocks ?? []).findIndex((b) => `b:${b.id}` === id) : -1;
+  const block = blockIndex >= 0 ? c.blocks![blockIndex] : null;
+  const info = block ? { name: labelOf(id, c), hint: "A section you added. Type on the page or here." } : (SECTION_LABELS[id as SectionId | "hero"] ?? { name: "Section", hint: "" });
+  const titled = !block && id !== "hero" && id !== "intro" && id !== "gallery";
+  const lookBox = look && (
+    <div>
+      <p className="mb-2 text-[12px] font-bold tracking-wider text-muted uppercase">Style this section</p>
+      <LookControls look={look} template={doc.template} palette={doc.palette} accent={c.style?.accent} onChange={onLook} />
+    </div>
+  );
   const highlightsEditor = (
     <Pairs title="Reasons" items={c.highlights} max={4} addLabel="Add a reason" empty={{ title: "", body: "" }} fields={[{ key: "title", label: "Title", max: 60 }, { key: "body", label: "Text", max: 300, rows: 3 }]} onChange={(v) => edit({ highlights: v }, "highlights")} />
   );
@@ -621,9 +763,12 @@ function Inspector({ id, doc, hasHighlights, edit, setTitle, removed, onClose, o
         <IconBtn label="Close" onClick={onClose}>✕</IconBtn>
       </div>
 
-      <SectionAI key={id} suggestions={SUGGEST[id] ?? []} onAsk={onAsk} busy={aiBusy} />
+      {!block && <SectionAI key={id} suggestions={SUGGEST[id] ?? []} onAsk={onAsk} busy={aiBusy} />}
 
       <div className="mt-5 space-y-4">
+        {block && <BlockEditor b={block} onChange={onBlock} onPhoto={(k) => onPhoto(`blocks.${blockIndex}.${k}`)} />}
+        {id === "hero" && <PhotoButton src={c.media?.hero} label={c.media?.hero ? "Change main photo" : "Add a main photo"} onClick={() => onPhoto("media.hero")} />}
+        {id === "gallery" && <PhotoButton src={c.media?.gallery?.[0]} label={c.media?.gallery?.length ? `Change photos (${c.media.gallery.length})` : "Add your own photos"} onClick={() => onPhoto("media.gallery")} />}
         {titled && <Text label="Section heading" value={c.layout?.titles?.[id as SectionId] ?? ""} max={90} placeholder="The design's own heading" hint="Leave empty to use the design's heading." onChange={(v) => setTitle(id as SectionId, v)} />}
 
         {id === "hero" && (
@@ -655,8 +800,21 @@ function Inspector({ id, doc, hasHighlights, edit, setTitle, removed, onClose, o
           </>
         )}
         {id === "cta" && <Text label="Button" value={c.cta} max={30} onChange={(v) => edit({ cta: v }, "cta")} />}
-        {id === "gallery" && <Toggle on={c.showPhotos} onChange={(v) => edit({ showPhotos: v })} label="Show Google photos" hint="This section appears when your Google profile has at least 3 photos." />}
+        {id === "gallery" && <Toggle on={c.showPhotos} onChange={(v) => edit({ showPhotos: v })} label="Also show Google photos" hint="Your own photos come first. Google photos fill in after them." />}
         {id === "intro" && <Hint>This strip is built from your details: {doc.template === "atelier" ? "your top review, featured large" : doc.template === "clarity" ? "your rating, reviews and services as numbers" : "your services and areas, scrolling"}. Hide it in Sections if you don&rsquo;t want it.</Hint>}
+        {lookBox}
+        {id !== "hero" && (
+          <div className="flex gap-2 border-t border-line pt-4">
+            {block ? (
+              <>
+                <button onClick={onDuplicate} className="h-10 flex-1 rounded-xl border border-line bg-white text-[13px] font-semibold hover:border-ink/30">⧉ Duplicate</button>
+                <button onClick={() => confirm("Delete this section?") && onRemove()} className="h-10 flex-1 rounded-xl border border-bad/30 bg-white text-[13px] font-semibold text-bad hover:bg-bad/5">🗑 Delete</button>
+              </>
+            ) : (
+              <button onClick={() => onHide(!hidden)} className="h-10 flex-1 rounded-xl border border-line bg-white text-[13px] font-semibold hover:border-ink/30">{hidden ? "◉ Show this section" : "◌ Hide this section"}</button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -730,17 +888,17 @@ function SectionAI({ suggestions, onAsk, busy }: { suggestions: string[]; onAsk:
   );
 }
 
-function EmptyInspector() {
+function CanvasHint() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShow(localStorage.getItem("vb-studio-hint") !== "off"), 0);
+    return () => clearTimeout(t);
+  }, []);
+  if (!show) return null;
   return (
-    <div className="flex h-full flex-col justify-center p-6 text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-accent/10 text-2xl text-accent" aria-hidden>✎</div>
-      <h2 className="mt-4 font-display text-lg font-bold">Click anything on your page</h2>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">Select a section to edit its words, or ask the AI below to change anything, anywhere.</p>
-      <ul className="mx-auto mt-5 space-y-2 text-left text-[12.5px] text-muted">
-        <li><b className="text-ink">Drag</b> sections in the left panel to reorder</li>
-        <li><b className="text-ink">⌘Z</b> undoes anything, including AI edits</li>
-        <li>Everything <b className="text-ink">saves as you go</b></li>
-      </ul>
+    <div className="absolute top-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink py-2 pr-2 pl-4 text-[13px] font-medium whitespace-nowrap text-white shadow-[0_14px_40px_-16px_rgba(21,19,15,.8)]">
+      <span>👆 <b>Click any words</b> to type · <b>Click any photo</b> to change it</span>
+      <button onClick={() => (localStorage.setItem("vb-studio-hint", "off"), setShow(false))} className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold hover:bg-white/25">Got it</button>
     </div>
   );
 }

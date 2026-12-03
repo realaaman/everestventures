@@ -23,15 +23,45 @@ export type TopicPage = {
 /** Blocks of the home page a client can reorder, hide and retitle in the studio. */
 export type SectionId = "intro" | "highlights" | "about" | "services" | "gallery" | "reviews" | "faq" | "contact" | "cta";
 
-export type SiteLayout = {
-  order?: SectionId[];
-  hidden?: SectionId[];
-  titles?: Partial<Record<SectionId, string>>;
+/** A built-in section, or a block the client added ("b:<id>"). */
+export type BlockKey = SectionId | `b:${string}`;
+
+export type SectionLook = {
+  bg?: "default" | "soft" | "accent" | "dark";
+  space?: "compact" | "normal" | "roomy";
 };
+
+export type SiteLayout = {
+  order?: BlockKey[];
+  hidden?: BlockKey[];
+  titles?: Partial<Record<SectionId, string>>;
+  looks?: Partial<Record<BlockKey, SectionLook>>;
+};
+
+export type FontPair = "classic" | "modern" | "bold" | "friendly";
 
 export type SiteStyle = {
   accent?: string;                       // #rrggbb, overrides the palette's accent
+  font?: FontPair;                       // overrides the design's fonts
+  buttons?: "pill" | "rounded" | "square";
 };
+
+/** Photos the client uploaded (public URLs in our storage). */
+export type SiteMedia = {
+  logo?: string;
+  hero?: string;
+  gallery?: string[];
+};
+
+/** Sections a client adds from the library. Text is theirs; nothing here is a review. */
+export type CustomBlock =
+  | { id: string; type: "text"; title: string; body: string }
+  | { id: string; type: "imageText"; title: string; body: string; image?: string; flip?: boolean }
+  | { id: string; type: "gallery"; title: string; images: string[] }
+  | { id: string; type: "video"; title: string; url: string }
+  | { id: string; type: "banner"; title: string; body: string; button: string; link?: string }
+  | { id: string; type: "list"; title: string; items: { name: string; detail: string; price: string }[] }
+  | { id: string; type: "steps"; title: string; items: { name: string; detail: string }[] };
 
 export type SiteContent = {
   name: string;
@@ -66,6 +96,8 @@ export type SiteContent = {
   pages: TopicPage[];
   layout?: SiteLayout;
   style?: SiteStyle;
+  media?: SiteMedia;
+  blocks?: CustomBlock[];
   generatedBy: "ai" | "basic";
   generatedAt: string;
 };

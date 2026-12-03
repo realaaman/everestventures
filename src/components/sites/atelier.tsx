@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { mapsUrl } from "@/lib/sites/view";
 import { isHidden, titleOf } from "@/lib/sites/sections";
-import { CallButton, Sections, heroMark, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Photo, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
+import { BrandMark, CallButton, Sections, ed, heroMark, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Photo, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
 const num = (n: number) => String(n).padStart(2, "0");
@@ -22,7 +22,7 @@ export function Atelier({ site, base, photos, page, badge }: SiteProps) {
       ) : null}
       <header className="at-head">
         <div className="vb-wrap">
-          <a className="at-brand" href={home(base)}>{c.name}</a>
+          <a className="at-brand" href={home(base)}><BrandMark c={c}>{c.name}</BrandMark></a>
           <nav className="at-nav">
             {!isHidden(c, "services") && <a href={home(base, "#services")}>Services</a>}
             {!isHidden(c, "reviews") && <a href={home(base, "#reviews")}>Reviews</a>}
@@ -39,16 +39,16 @@ export function Atelier({ site, base, photos, page, badge }: SiteProps) {
         <main>
           <section className="at-hero vb-wrap" {...heroMark}>
             <div className="at-hero-copy">
-              <p className="at-kicker">{c.tagline}</p>
-              <h1>{c.headline}</h1>
-              <p className="at-lede">{c.subheadline}</p>
+              <p className="at-kicker" {...ed("tagline")}>{c.tagline}</p>
+              <h1 {...ed("headline")}>{c.headline}</h1>
+              <p className="at-lede" {...ed("subheadline")}>{c.subheadline}</p>
               <div className="at-ctas">
                 <CallButton c={c} className="at-btn" label={c.cta} />
                 <a className="at-link" href={mapsUrl(c)} target="_blank" rel="noopener">Find us <Icon name="arrow" size={16} /></a>
               </div>
             </div>
             <div className="at-arch">
-              {photos[0] ? <img src={photos[0]} alt={`${c.name}`} /> : <div className="at-arch-art"><span>{initials(c.name)}</span></div>}
+              {photos[0] ? <img data-vb-media="media.hero" src={photos[0]} alt={`${c.name}`} /> : <div className="at-arch-art" data-vb-media="media.hero"><span>{initials(c.name)}</span></div>}
               {c.rating ? <div className="at-seal"><b>{c.rating}</b><span>Google<br />rating</span></div> : null}
             </div>
           </section>
@@ -71,7 +71,7 @@ export function Atelier({ site, base, photos, page, badge }: SiteProps) {
                   <p className="at-label">{num(n)} — {t("about", "About")}</p>
                   <div className="at-about">
                     <h2>{c.tagline}</h2>
-                    <div>{c.about.map((p, i) => <p key={i}>{p}</p>)}</div>
+                    <div>{c.about.map((p, i) => <p key={i} {...ed(`about.${i}`)}>{p}</p>)}</div>
                   </div>
                 </section>
               ),
@@ -81,7 +81,7 @@ export function Atelier({ site, base, photos, page, badge }: SiteProps) {
                     <p className="at-label">{num(n)} — {t("highlights", "Why people choose us")}</p>
                     <div className="at-highs">
                       {c.highlights.map((h, i) => (
-                        <div key={i}><span className="at-num">{ROMAN[i]}</span><h3>{h.title}</h3><p>{h.body}</p></div>
+                        <div key={i}><span className="at-num">{ROMAN[i]}</span><h3 {...ed(`highlights.${i}.title`)}>{h.title}</h3><p {...ed(`highlights.${i}.body`)}>{h.body}</p></div>
                       ))}
                     </div>
                   </section>
@@ -91,14 +91,14 @@ export function Atelier({ site, base, photos, page, badge }: SiteProps) {
                   <p className="at-label">{num(n)} — {t("services", "Services")}</p>
                   <ul className="at-services">
                     {c.services.map((s, i) => (
-                      <li key={i}><h3>{s.name}</h3><p>{s.description}</p><Icon name="arrow" /></li>
+                      <li key={i}><h3 {...ed(`services.${i}.name`)}>{s.name}</h3><p {...ed(`services.${i}.description`)}>{s.description}</p><Icon name="arrow" /></li>
                     ))}
                   </ul>
                 </section>
               ),
               gallery: () =>
                 photos.length > 2 && (
-                  <section className="at-gallery vb-wrap rv" aria-label="Photos">
+                  <section className="at-gallery vb-wrap rv" aria-label="Photos" data-vb-media="media.gallery">
                     {photos.slice(1, 4).map((p, i) => <Photo key={i} src={p} alt={`${c.name} photo ${i + 2}`} />)}
                   </section>
                 ),
@@ -121,8 +121,8 @@ export function Atelier({ site, base, photos, page, badge }: SiteProps) {
                 <section className="at-section vb-wrap rv" id="faq">
                   <p className="at-label">{num(n)} — Questions</p>
                   <div className="at-faqwrap">
-                    <h2>{t("faq", "Good to know before you come in.")}</h2>
-                    <Faq items={c.faqs} className="vb-faq at-faq" />
+                    <h2 {...ed("titles.faq")}>{t("faq", "Good to know before you come in.")}</h2>
+                    <Faq items={c.faqs} path="faqs" className="vb-faq at-faq" />
                   </div>
                 </section>
               ),

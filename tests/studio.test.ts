@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyContentEdit } from "@/lib/sites/edit";
 import { inkOn, sectionOrder } from "@/lib/sites/sections";
 import type { SiteContent } from "@/lib/sites/types";
+import { videoEmbed } from "@/components/sites/blocks";
 
 const base = {
   name: "A", category: "Dentist", tagline: "t", headline: "h", subheadline: "s", cta: "Call", about: ["a"], highlights: [], services: [], faqs: [], areas: [],
@@ -37,5 +38,38 @@ describe("studio edits", () => {
   });
   it("leaves Google facts alone", () => {
     expect(applyContentEdit(base, { phone: "555", city: "Paris" } as Record<string, unknown>).city).toBe("Austin");
+  });
+});
+
+describe("studio blocks and photos", () => {
+  const media = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/site-media/o/s/abc.jpg`;
+  it("only keeps photos from our own storage", () => {
+    const next = applyContentEdit(base, { media: { hero: "https://evil.example/x.jpg", logo: media, gallery: [media, "javascript:alert(1)"] } });
+    expect(next.media?.hero).toBeUndefined();
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      expect(next.media?.logo).toBe(media);
+      expect(next.media?.gallery).toEqual([media]);
+    }
+  });
+  it("cleans added sections and keeps them in the order", () => {
+    const next = applyContentEdit(base, {
+      blocks: [
+        { id: "abcd1234", type: "video", title: "Watch", url: "https://evil.example/v" },
+        { id: "efgh5678", type: "banner", title: "Hi", body: "b", button: "Go", link: "javascript:alert(1)" },
+        { id: "bad id!", type: "text", title: "x", body: "y" },
+        { id: "ijkl9012", type: "nope" },
+      ],
+      layout: { order: ["faq", "b:abcd1234", "b:efgh5678"] },
+    });
+    expect(next.blocks?.map((b) => b.id)).toEqual(["abcd1234", "efgh5678"]);
+    expect((next.blocks?.[0] as { url: string }).url).toBe("");
+    expect((next.blocks?.[1] as { link?: string }).link).toBeUndefined();
+    expect(sectionOrder("clarity", next)).toContain("b:abcd1234");
+  });
+  it("embeds YouTube and Vimeo only", () => {
+    expect(videoEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toContain("youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(videoEmbed("https://youtu.be/dQw4w9WgXcQ")).toContain("dQw4w9WgXcQ");
+    expect(videoEmbed("https://vimeo.com/76979871")).toContain("player.vimeo.com/video/76979871");
+    expect(videoEmbed("https://evil.example/v")).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
-import { isHex, isSectionId } from "./sections";
-import type { SectionId, SiteContent } from "./types";
+import { BLOCK_TYPES, FONTS, isBlockKey, isHex, isSectionId } from "./sections";
+import type { BlockKey, CustomBlock, SectionId, SectionLook, SiteContent } from "./types";
 
 // What a client (or the AI, on their behalf) may change in a site's content.
 // Facts synced from Google and the review quotes themselves are never rewritten.
@@ -39,7 +39,7 @@ export function applyContentEdit(current: SiteContent, c: Record<string, unknown
 
   const layout = c.layout as Record<string, unknown> | undefined;
   if (layout && typeof layout === "object") {
-    const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(isSectionId))] : undefined);
+    const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(isBlockKey))].slice(0, 60) : undefined);
     const titles: Partial<Record<SectionId, string>> = {};
     if (layout.titles && typeof layout.titles === "object") {
       for (const [k, v] of Object.entries(layout.titles as Record<string, unknown>)) {
@@ -47,15 +47,73 @@ export function applyContentEdit(current: SiteContent, c: Record<string, unknown
         if (isSectionId(k) && t) titles[k] = t;
       }
     }
+    const looks: Partial<Record<BlockKey, SectionLook>> = {};
+    if (layout.looks && typeof layout.looks === "object") {
+      for (const [k, v] of Object.entries(layout.looks as Record<string, Record<string, unknown>>)) {
+        if (!isBlockKey(k) || !v || typeof v !== "object") continue;
+        const bg = ["default", "soft", "accent", "dark"].includes(v.bg as string) ? (v.bg as SectionLook["bg"]) : undefined;
+        const space = ["compact", "normal", "roomy"].includes(v.space as string) ? (v.space as SectionLook["space"]) : undefined;
+        if (bg || space) looks[k] = { ...(bg ? { bg } : {}), ...(space ? { space } : {}) };
+      }
+    }
     next.layout = {
       order: ids(layout.order) ?? current.layout?.order,
       hidden: ids(layout.hidden) ?? current.layout?.hidden,
       titles: layout.titles !== undefined ? titles : current.layout?.titles,
+      looks: layout.looks !== undefined ? looks : current.layout?.looks,
     };
   }
   const style = c.style as Record<string, unknown> | undefined;
   if (style && typeof style === "object") {
-    next.style = { ...current.style, accent: isHex(style.accent) ? style.accent.toUpperCase() : undefined };
+    next.style = {
+      accent: isHex(style.accent) ? style.accent.toUpperCase() : undefined,
+      font: typeof style.font === "string" && style.font in FONTS ? (style.font as keyof typeof FONTS) : undefined,
+      buttons: ["pill", "rounded", "square"].includes(style.buttons as string) ? (style.buttons as "pill") : undefined,
+    };
   }
+  const media = c.media as Record<string, unknown> | undefined;
+  if (media && typeof media === "object") {
+    next.media = {
+      logo: isMediaUrl(media.logo) ? media.logo : undefined,
+      hero: isMediaUrl(media.hero) ? media.hero : undefined,
+      gallery: Array.isArray(media.gallery) ? media.gallery.filter(isMediaUrl).slice(0, 12) : current.media?.gallery,
+    };
+  }
+  if (Array.isArray(c.blocks)) next.blocks = c.blocks.slice(0, 24).map(cleanBlock).filter(Boolean) as CustomBlock[];
   return next;
+}
+
+/** Only images uploaded to our own storage go on a site. */
+export function isMediaUrl(v: unknown): v is string {
+  if (typeof v !== "string" || v.length > 400) return false;
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
+  return Boolean(base) && v.startsWith(`${base}/storage/v1/object/public/site-media/`) && /^[\w\-./:]+$/.test(v);
+}
+
+function cleanBlock(v: unknown): CustomBlock | null {
+  if (!v || typeof v !== "object") return null;
+  const b = v as Record<string, unknown>;
+  const id = typeof b.id === "string" && /^[a-z0-9]{4,16}$/.test(b.id) ? b.id : null;
+  if (!id || typeof b.type !== "string" || !(b.type in BLOCK_TYPES)) return null;
+  const title = s(b.title, 120) ?? "";
+  const body = s(b.body, 3000) ?? "";
+  const items = (max: number) => (Array.isArray(b.items) ? b.items.slice(0, max).filter((x) => x && typeof x === "object") as Record<string, unknown>[] : []);
+  switch (b.type as CustomBlock["type"]) {
+    case "text":
+      return { id, type: "text", title, body };
+    case "imageText":
+      return { id, type: "imageText", title, body, image: isMediaUrl(b.image) ? b.image : undefined, flip: b.flip === true };
+    case "gallery":
+      return { id, type: "gallery", title, images: Array.isArray(b.images) ? b.images.filter(isMediaUrl).slice(0, 12) : [] };
+    case "video":
+      return { id, type: "video", title, url: typeof b.url === "string" && /^https:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com)\//.test(b.url) ? b.url.slice(0, 200) : "" };
+    case "banner": {
+      const link = typeof b.link === "string" && /^(https:\/\/|mailto:|tel:)[^\s"'<>]{1,300}$/.test(b.link) ? b.link : undefined;
+      return { id, type: "banner", title, body: body.slice(0, 300), button: s(b.button, 30) || "Get in touch", link };
+    }
+    case "list":
+      return { id, type: "list", title, items: items(30).map((x) => ({ name: s(x.name, 80) ?? "", detail: s(x.detail, 200) ?? "", price: s(x.price, 30) ?? "" })) };
+    case "steps":
+      return { id, type: "steps", title, items: items(8).map((x) => ({ name: s(x.name, 80) ?? "", detail: s(x.detail, 300) ?? "" })) };
+  }
 }
