@@ -150,6 +150,9 @@ export async function queryFromInput(input: string): Promise<{ query: string; we
     const q = m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : target.searchParams.get("q") ?? "";
     return { query: q || raw };
   }
-  // A website: search by its title later; for now, the domain as words.
+  // Directory links: the business is in the path ("yelp.com/biz/joes-pizza-austin").
+  const yelp = host.endsWith("yelp.com") && url.pathname.match(/^\/biz\/([^/?]+)/);
+  if (yelp) return { query: yelp[1].replace(/-\d+$/, "").replace(/-/g, " ") };
+  // Anything else is their website: the search route reads it for name, city and phone.
   return { query: host.split(".")[0].replace(/[-_]/g, " "), website: url.origin };
 }

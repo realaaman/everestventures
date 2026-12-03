@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 type Match = { placeId: string; name: string; address: string; category?: string };
+type SiteBusiness = { name: string; category: string; city: string; region: string; reachable: boolean };
 
 export function FindBusiness() {
   const router = useRouter();
@@ -11,6 +12,7 @@ export function FindBusiness() {
   const [q, setQ] = useState(initial);
   const [matches, setMatches] = useState<Match[]>([]);
   const [website, setWebsite] = useState<string | undefined>();
+  const [siteBiz, setSiteBiz] = useState<SiteBusiness | null>(null);
   const [sample, setSample] = useState(false);
   const [searching, setSearching] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
@@ -30,6 +32,7 @@ export function FindBusiness() {
         if (!res.ok) throw new Error(data.error);
         setMatches(data.matches ?? []);
         setWebsite(data.website);
+        setSiteBiz(data.siteBusiness ?? null);
         setSample(Boolean(data.sample));
         setError(null);
       } catch (e) {
@@ -41,14 +44,14 @@ export function FindBusiness() {
     return () => clearTimeout(t);
   }, [q]);
 
-  async function start(m: Match) {
-    setStarting(m.placeId);
+  async function start(m: Match | null, site?: SiteBusiness) {
+    setStarting(m?.placeId ?? "website");
     setError(null);
     try {
       const res = await fetch("/api/scans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ placeId: m.placeId, website }),
+        body: JSON.stringify(m ? { placeId: m.placeId, website } : { website, name: site?.name, category: site?.category, city: site?.city, region: site?.region }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -114,7 +117,19 @@ export function FindBusiness() {
         ))}
       </ul>
 
-      {!searching && q.trim().length >= 2 && shown.length === 0 && !error && (
+      {website && siteBiz && q.trim().length >= 2 && (
+        <WebsiteOnly
+          key={website}
+          website={website}
+          initial={siteBiz}
+          hasMatches={shown.length > 0}
+          starting={starting === "website"}
+          disabled={Boolean(starting)}
+          onStart={(b) => start(null, b)}
+        />
+      )}
+
+      {!searching && q.trim().length >= 2 && shown.length === 0 && !website && !error && (
         <p className="mt-4 text-sm text-muted">No matching businesses. Try the name and city, e.g. &ldquo;Joe&rsquo;s Pizza Austin&rdquo;.</p>
       )}
       {error && (
@@ -123,5 +138,63 @@ export function FindBusiness() {
         </p>
       )}
     </div>
+  );
+}
+
+function WebsiteOnly({
+  website, initial, hasMatches, starting, disabled, onStart,
+}: {
+  website: string;
+  initial: SiteBusiness;
+  hasMatches: boolean;
+  starting: boolean;
+  disabled: boolean;
+  onStart: (b: SiteBusiness) => void;
+}) {
+  const [b, setB] = useState(initial);
+  const host = website.replace(/^https?:\/\/(www\.)?/, "");
+  const ready = b.name.trim() && b.city.trim();
+  const field = "h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+  return (
+    <form
+      className="mt-4 rounded-2xl border border-dashed border-line bg-card p-4 sm:p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) onStart(b);
+      }}
+    >
+      <p className="font-semibold">{hasMatches ? "Not on the list? Scan from your website" : `Scan ${host}`}</p>
+      <p className="mt-1 text-sm text-muted">
+        {initial.reachable
+          ? hasMatches
+            ? "Pick your Google listing above for the most complete report, or scan using your website alone."
+            : "We couldn't find a Google listing for this website. We'll read the whole site and ask AI about you. Check the details below."
+          : "We couldn't open this website right now. Fill in your details and we'll still ask AI about you."}
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-semibold text-muted">
+          Business name
+          <input className={`${field} mt-1`} value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="e.g. The Residential Address" required />
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          What you do
+          <input className={`${field} mt-1`} value={b.category} onChange={(e) => setB({ ...b, category: e.target.value })} placeholder="e.g. Real estate agent" />
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          City
+          <input className={`${field} mt-1`} value={b.city} onChange={(e) => setB({ ...b, city: e.target.value })} placeholder="e.g. Austin" required />
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          State
+          <input className={`${field} mt-1`} value={b.region} onChange={(e) => setB({ ...b, region: e.target.value })} placeholder="e.g. TX" />
+        </label>
+      </div>
+      <button
+        disabled={!ready || disabled}
+        className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-full bg-black px-5 text-sm font-semibold text-[#FBF7F0] hover:bg-accent disabled:opacity-50 sm:w-auto"
+      >
+        {starting ? "Starting…" : "Scan my website"}
+      </button>
+    </form>
   );
 }

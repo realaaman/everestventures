@@ -29,10 +29,27 @@ export type Business = {
   site?: {                   // what we found reading their website
     origin: string;
     pagesRead: number;
+    pages?: string[];        // paths we read
     blockedBots: string[];
     schemaTypes: string[];
+    checks?: SiteCheck[];    // full audit (scans from M2 on)
     error?: string;
   };
+};
+
+export type CheckId =
+  | "https" | "ai-crawlers" | "sitemap" | "llms-txt" | "js-only" | "speed"
+  | "titles" | "descriptions" | "h1" | "thin" | "viewport" | "alt-text" | "og"
+  | "schema-local" | "schema-complete" | "faq" | "nap" | "phone-visible" | "service-pages"
+  | "reviews-on-site" | "about" | "contact" | "areas";
+
+export type SiteCheck = {
+  id: CheckId;
+  ok: boolean;
+  title: string;             // what we checked, phrased as the good state
+  detail: string;            // what we found
+  weight: number;            // 1–10: how much it matters for AI visibility
+  pages?: string[];          // affected pages (paths)
 };
 
 export type Prompt = {

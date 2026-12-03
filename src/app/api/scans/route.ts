@@ -6,7 +6,8 @@ import { businessProvider } from "@/lib/scan/business";
 import { dispatchScan } from "@/lib/scan/dispatch";
 import { planScan } from "@/lib/scan/pipeline";
 import { createScan, recentScanCount, recentScanFor, requesterHash } from "@/lib/scan/store";
-import { scanWebsite } from "@/lib/scan/website";
+import type { Business } from "@/lib/scan/types";
+import { readIdentity, scanWebsite } from "@/lib/scan/website";
 
 // The scan itself may run in this function after the response (see dispatch),
 // so give it the time a real scan needs.
@@ -18,8 +19,19 @@ export async function POST(req: NextRequest) {
   if (!isSupabaseConfigured || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json({ error: "Scans aren't switched on yet (the server is missing its Supabase secret key)." }, { status: 503 });
   }
-  const body = (await req.json().catch(() => ({}))) as { placeId?: string; website?: string };
-  if (!body.placeId || typeof body.placeId !== "string" || body.placeId.length > 300) {
+  const body = (await req.json().catch(() => ({}))) as {
+    placeId?: string;
+    website?: string;
+    // Website-only scans (no Google profile): what the visitor confirmed.
+    name?: string;
+    category?: string;
+    city?: string;
+    region?: string;
+  };
+  const str = (v: unknown, max = 200) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : undefined);
+  const placeId = str(body.placeId, 300);
+  const websiteIn = str(body.website, 300);
+  if (!placeId && !websiteIn) {
     return NextResponse.json({ error: "Pick your business from the list first." }, { status: 400 });
   }
 
@@ -30,28 +42,44 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "You've reached today's free scan limit. Create an account or try again tomorrow." }, { status: 429 });
   }
 
-  // Reuse a fresh scan of the same place rather than re-asking every AI.
-  const cached = await recentScanFor(body.placeId, plan0.sample);
-  if (cached) return NextResponse.json({ token: cached, reused: true });
-
-  let business;
-  try {
-    business = await businessProvider().details(body.placeId);
-  } catch (e) {
-    console.error("place details failed", e);
-    return NextResponse.json({ error: "We couldn't load that business from Google. Please try again." }, { status: 502 });
+  let business: Business;
+  if (placeId) {
+    // Reuse a fresh scan of the same place rather than re-asking every AI.
+    const cached = await recentScanFor(placeId, plan0.sample);
+    if (cached) return NextResponse.json({ token: cached, reused: true });
+    try {
+      business = await businessProvider().details(placeId);
+    } catch (e) {
+      console.error("place details failed", e);
+      return NextResponse.json({ error: "We couldn't load that business from Google. Please try again." }, { status: 502 });
+    }
+  } else {
+    // No Google profile: the business as its website (and the visitor) describe it.
+    const id = await readIdentity(websiteIn!);
+    const name = str(body.name, 120) ?? id?.identity.name;
+    const city = str(body.city, 80) ?? id?.identity.city;
+    if (!name || !city) {
+      return NextResponse.json({ error: "Tell us your business name and city so we can ask local questions." }, { status: 422 });
+    }
+    business = {
+      name,
+      category: str(body.category, 80) ?? id?.identity.category ?? "Local business",
+      city,
+      region: str(body.region, 40) ?? id?.identity.region,
+      country: (id?.identity.country && id.identity.country.length === 2 ? id.identity.country : "US").toUpperCase(),
+      address: [id?.identity.street, city, id?.identity.region, id?.identity.postalCode].filter(Boolean).join(", ") || undefined,
+      phone: id?.identity.phone,
+      website: id?.origin ?? websiteIn,
+    };
   }
   if (!business.city) {
     return NextResponse.json({ error: "This listing has no city, so we can't ask local questions about it." }, { status: 422 });
   }
 
-  // Read their website (bounded in time) for services and AI-crawler access.
-  const site = body.website || business.website;
+  // Read their whole website (bounded in time): services, crawler access and the full audit.
+  const site = websiteIn || business.website;
   if (site) {
-    const w = await Promise.race([
-      scanWebsite(site, 4),
-      new Promise<null>((r) => setTimeout(() => r(null), 15_000)),
-    ]).catch(() => null);
+    const w = await scanWebsite(site, 15, { googlePhone: placeId ? business.phone : undefined, googleStreet: placeId ? business.address : undefined, deadlineMs: 18_000 }).catch(() => null);
     if (w) {
       business.website ??= w.origin;
       const seen = new Set<string>();
@@ -64,8 +92,10 @@ export async function POST(req: NextRequest) {
       business.site = {
         origin: w.origin,
         pagesRead: w.pages.length,
+        pages: w.pages.map((p) => new URL(p.url).pathname),
         blockedBots: w.blockedBots,
         schemaTypes: [...new Set(w.pages.flatMap((p) => p.schemaTypes))],
+        checks: w.checks,
         error: w.error,
       };
     }

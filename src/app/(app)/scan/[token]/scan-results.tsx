@@ -378,32 +378,85 @@ function ScoreRing({ score }: { score: number | null }) {
 }
 
 function WebsiteFindings({ site }: { site: NonNullable<Business["site"]> }) {
-  const hasLocalSchema = isLocalSchema(site.schemaTypes);
-  const items = [
-    site.error
-      ? { ok: false, text: site.error }
-      : { ok: true, text: `We read ${site.pagesRead} page${site.pagesRead === 1 ? "" : "s"} of ${site.origin.replace(/^https?:\/\//, "")}` },
-    site.blockedBots.length
-      ? { ok: false, text: `Your robots.txt blocks ${site.blockedBots.join(", ")}, so these AI search tools can't read your site` }
-      : { ok: true, text: "AI search crawlers are allowed to read your site" },
-    hasLocalSchema
-      ? { ok: true, text: "Your site has business details marked up for AI (schema.org)" }
-      : { ok: false, text: "Your site has no local-business markup (schema.org) that AI can quote" },
-  ];
+  const host = site.origin.replace(/^https?:\/\/(www\.)?/, "");
+  const checks = site.checks;
+  if (!checks?.length) {
+    // Scans from before the full audit (or a site we couldn't read).
+    const hasLocal = isLocalSchema(site.schemaTypes);
+    const items = [
+      site.error ? { ok: false, text: site.error } : { ok: true, text: `We read ${site.pagesRead} page${site.pagesRead === 1 ? "" : "s"} of ${host}` },
+      site.blockedBots.length
+        ? { ok: false, text: `Your robots.txt blocks ${site.blockedBots.join(", ")}, so these AI search tools can't read your site` }
+        : { ok: true, text: "AI search crawlers are allowed to read your site" },
+      ...(site.error ? [] : [hasLocal
+        ? { ok: true, text: "Your site has business details marked up for AI (schema.org)" }
+        : { ok: false, text: "Your site has no local-business markup (schema.org) that AI can quote" }]),
+    ];
+    return (
+      <section className="rounded-card border border-line bg-card p-6 sm:p-8">
+        <h2 className="text-xl font-bold">Your website, as AI sees it</h2>
+        <ul className="mt-4 space-y-2.5 text-sm">
+          {items.map((i) => (
+            <li key={i.text} className="flex gap-3">
+              <Dot ok={i.ok} />
+              {i.text}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  const failed = [...checks.filter((c) => !c.ok)].sort((a, z) => z.weight - a.weight);
+  const passed = checks.filter((c) => c.ok);
   return (
     <section className="rounded-card border border-line bg-card p-6 sm:p-8">
-      <h2 className="text-xl font-bold">Your website, as AI sees it</h2>
-      <ul className="mt-4 space-y-2.5 text-sm">
-        {items.map((i) => (
-          <li key={i.text} className="flex gap-3">
-            <span className={`mt-0.5 inline-grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${i.ok ? "bg-good/10 text-good" : "bg-bad/10 text-bad"}`}>
-              {i.ok ? "✓" : "!"}
-            </span>
-            {i.text}
-          </li>
-        ))}
-      </ul>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-xl font-bold">Your website, as AI sees it</h2>
+          <p className="mt-1 text-sm text-muted">
+            We read {site.pagesRead} page{site.pagesRead === 1 ? "" : "s"} of {host} and ran {checks.length} checks.
+          </p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-sm font-semibold ${failed.length ? "bg-warn/10 text-warn" : "bg-good/10 text-good"}`}>
+          {passed.length}/{checks.length} passed
+        </span>
+      </div>
+      {failed.length > 0 && (
+        <ul className="mt-5 space-y-2">
+          {failed.map((c) => (
+            <li key={c.id} className="flex gap-3 rounded-xl bg-cream2 p-3.5 text-sm">
+              <Dot ok={false} />
+              <div className="min-w-0">
+                <p className="font-semibold">{c.title}</p>
+                <p className="mt-0.5 text-muted">{c.detail}</p>
+                {c.pages?.length ? <p className="mt-1 truncate text-xs text-faint">Pages: {c.pages.join(", ")}</p> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {passed.length > 0 && (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-semibold text-muted">What&rsquo;s already good ({passed.length})</summary>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {passed.map((c) => (
+              <li key={c.id} className="flex gap-3">
+                <Dot ok />
+                {c.title}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
+  );
+}
+
+function Dot({ ok }: { ok: boolean }) {
+  return (
+    <span className={`mt-0.5 inline-grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${ok ? "bg-good/10 text-good" : "bg-bad/10 text-bad"}`}>
+      {ok ? "✓" : "!"}
+    </span>
   );
 }
 

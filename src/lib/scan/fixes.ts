@@ -1,4 +1,4 @@
-import type { Business, ScanReport } from "./types";
+import type { Business, CheckId, ScanReport } from "./types";
 
 // Turns a scan into a prioritised fix list. Every fix names the lever it pulls
 // (citations, reviews, listings, content, technical, profile), why we think it
@@ -43,9 +43,37 @@ const INTENT_CONTENT: Record<string, { title: (b: Business) => string; detail: s
 export const hasLocalSchema = (types: string[]) =>
   types.some((t) => /LocalBusiness|Dentist|Restaurant|Store|Service|Medical|Legal|Home|Auto|Beauty|Health/i.test(t));
 
+// What to do about each failed website check: the action, and how much work it is.
+const CHECK_FIX: Record<CheckId, { title: string; effort: Fix["effort"]; lever: FixLever }> = {
+  "ai-crawlers": { title: "Let AI search tools read your website", effort: "low", lever: "technical" },
+  "js-only": { title: "Make your content readable without JavaScript", effort: "high", lever: "technical" },
+  https: { title: "Move your site to https", effort: "low", lever: "technical" },
+  "schema-local": { title: "Add business markup (schema.org) to your site", effort: "low", lever: "technical" },
+  "schema-complete": { title: "Complete your business markup", effort: "low", lever: "technical" },
+  nap: { title: "Make your site's address and phone match Google", effort: "low", lever: "listings" },
+  faq: { title: "Add an FAQ answering your customers' real questions", effort: "medium", lever: "content" },
+  thin: { title: "Add real detail to thin pages", effort: "medium", lever: "content" },
+  "service-pages": { title: "Give each main service its own page", effort: "medium", lever: "content" },
+  areas: { title: "Say which areas you serve", effort: "low", lever: "content" },
+  "phone-visible": { title: "Show your phone number on every page", effort: "low", lever: "content" },
+  titles: { title: "Give every page a clear, unique title", effort: "low", lever: "technical" },
+  "reviews-on-site": { title: "Show real customer reviews on your site", effort: "low", lever: "reviews" },
+  viewport: { title: "Make your site mobile-friendly", effort: "medium", lever: "technical" },
+  descriptions: { title: "Write a summary (meta description) for each page", effort: "low", lever: "technical" },
+  h1: { title: "Give each page one main heading", effort: "low", lever: "technical" },
+  about: { title: "Add an about page", effort: "low", lever: "content" },
+  contact: { title: "Add a contact page", effort: "low", lever: "content" },
+  speed: { title: "Speed up your homepage", effort: "medium", lever: "technical" },
+  sitemap: { title: "Add a sitemap", effort: "low", lever: "technical" },
+  "alt-text": { title: "Describe your images (alt text)", effort: "low", lever: "technical" },
+  og: { title: "Add share previews (Open Graph)", effort: "low", lever: "technical" },
+  "llms-txt": { title: "Add an llms.txt summary for AI", effort: "low", lever: "technical" },
+};
+
 export function buildFixes(b: Business, r: ScanReport): Fix[] {
   const fixes: Fix[] = [];
   const allPrompts = r.prompts.map((_, i) => i);
+  const checks = b.site?.checks;
 
   // Which prompts did the business lose (named in under half the answers)?
   const lost = r.prompts
@@ -57,8 +85,25 @@ export function buildFixes(b: Business, r: ScanReport): Fix[] {
     })
     .filter((p) => p.rate < 0.5);
 
-  // ---- Technical: AI crawlers blocked (cheap, high impact).
-  const blocked = b.site?.blockedBots ?? [];
+  // ---- Website: the full audit, one fix per failed check.
+  for (const c of checks ?? []) {
+    if (c.ok) continue;
+    const f = CHECK_FIX[c.id];
+    if (!f) continue;
+    const where = c.pages?.length ? ` Pages: ${c.pages.slice(0, 5).join(", ")}${c.pages.length > 5 ? "…" : ""}.` : "";
+    fixes.push({
+      key: `site:${c.id}`,
+      lever: f.lever,
+      title: f.title,
+      detail: c.detail + where,
+      impact: Math.min(90, c.weight * 9 - (f.effort === "high" ? 5 : 0)),
+      effort: f.effort,
+      promptIndexes: allPrompts,
+    });
+  }
+
+  // ---- Technical: AI crawlers blocked (cheap, high impact). (Scans without the full audit.)
+  const blocked = checks ? [] : b.site?.blockedBots ?? [];
   const aiBlocked = blocked.filter((x) => /OAI-SearchBot|GPTBot|ChatGPT|PerplexityBot|Bingbot|Googlebot/i.test(x));
   if (aiBlocked.length) {
     fixes.push({
@@ -83,7 +128,7 @@ export function buildFixes(b: Business, r: ScanReport): Fix[] {
       effort: "low",
       promptIndexes: allPrompts,
     });
-  } else if (b.site?.error) {
+  } else if (b.site?.error && !checks?.length) {
     fixes.push({
       key: "technical:unreadable",
       lever: "technical",
@@ -96,7 +141,7 @@ export function buildFixes(b: Business, r: ScanReport): Fix[] {
   }
 
   // ---- Structured data.
-  if (b.website && b.site && !b.site.error) {
+  if (b.website && b.site && !b.site.error && !checks) {
     if (!hasLocalSchema(b.site.schemaTypes)) {
       fixes.push({
         key: "technical:schema",
@@ -142,6 +187,8 @@ export function buildFixes(b: Business, r: ScanReport): Fix[] {
   const byIntent = new Map<string, number[]>();
   for (const p of lost) {
     if (!INTENT_CONTENT[p.intent]) continue;
+    if (p.intent === "service" && checks?.some((c) => c.id === "service-pages" && !c.ok)) continue;
+    if (p.intent === "near" && checks?.some((c) => c.id === "areas" && !c.ok)) continue;
     byIntent.set(p.intent, [...(byIntent.get(p.intent) ?? []), p.i]);
   }
   for (const [intent, idx] of byIntent) {
