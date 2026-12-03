@@ -70,7 +70,7 @@ function humanType(t: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-const GENERIC_TYPES = /^(Organization|LocalBusiness|WebSite|WebPage|BreadcrumbList|ImageObject|Person|ListItem|SiteNavigationElement|SearchAction|ReadAction|EntryPoint|Place|PostalAddress|GeoCoordinates|ContactPoint|Offer|AggregateRating|Review|Rating|OpeningHoursSpecification|CollectionPage|ItemList|Article|BlogPosting|FAQPage|Question|Answer|VideoObject|Thing)$/;
+const GENERIC_TYPES = /^(Service|ProfessionalService|Organization|LocalBusiness|WebSite|WebPage|BreadcrumbList|ImageObject|Person|ListItem|SiteNavigationElement|SearchAction|ReadAction|EntryPoint|Place|PostalAddress|GeoCoordinates|ContactPoint|Offer|AggregateRating|Review|Rating|OpeningHoursSpecification|CollectionPage|ItemList|Article|BlogPosting|FAQPage|Question|Answer|VideoObject|Thing)$/;
 
 type Node = Record<string, unknown>;
 function nodesOf(data: unknown): Node[] {
@@ -147,6 +147,15 @@ export function parsePage(url: string, html: string) {
   if (!hasFaq) hasFaq = headings.some((h) => /\bfaqs?\b|frequently asked|questions/i.test(h)) && (text.match(/\?/g) ?? []).length >= 3;
 
   identity.name ??= ogSite;
+  // An address written on the page: "Austin, TX 78701".
+  if (!identity.city) {
+    const m = text.match(/\b([A-Z][a-zA-Z.'-]+(?: [A-Z][a-zA-Z.'-]+){0,2}),\s*([A-Z]{2})\s+(\d{5})(?:-\d{4})?\b/);
+    if (m) {
+      identity.city = m[1];
+      identity.region ??= m[2];
+      identity.postalCode ??= m[3];
+    }
+  }
   identity.phone ??= tel ?? text.match(PHONE)?.[0];
 
   const links = $("a[href]")

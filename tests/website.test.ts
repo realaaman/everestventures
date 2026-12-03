@@ -62,3 +62,10 @@ describe("website reader", () => {
     expect(fixes.filter((f) => f.key === "technical:robots")).toHaveLength(0);
   });
 });
+
+describe("identity from page text", () => {
+  it("finds the city from an address on the page", () => {
+    const { identity } = parsePage("https://x.example/", "<html><head><title>Acme Homes</title></head><body><footer>Acme Homes · 500 Main St, Round Rock, TX 78664</footer></body></html>");
+    expect(identity).toMatchObject({ city: "Round Rock", region: "TX", postalCode: "78664" });
+  });
+});
