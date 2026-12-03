@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { scanByToken } from "@/lib/scan/store";
-import type { EngineId } from "@/lib/scan/types";
+import { buildFixes } from "@/lib/scan/fixes";
+import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 
 // Live progress + result for the results page (polled every ~1.5s while running).
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
@@ -35,6 +36,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
     ),
   }));
 
+  // Reports saved before fix lists existed get theirs computed on read.
+  let report = scan.status === "done" ? (scan.report as ScanReport | null) : null;
+  if (report && !report.fixes) report = { ...report, fixes: buildFixes(scan.business as Business, report) };
+
   const loc = scan.locations as unknown as { org_id: string | null } | null;
   return NextResponse.json(
     {
@@ -45,7 +50,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
       done: answers.length,
       total: scan.total_answers,
       grid,
-      report: scan.status === "done" ? scan.report : null,
+      report,
       error: scan.status === "failed" ? scan.error : null,
       claimed: Boolean(loc?.org_id),
       createdAt: scan.created_at,
