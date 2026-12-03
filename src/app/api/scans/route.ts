@@ -5,7 +5,9 @@ import { clientIp } from "@/lib/request";
 import { businessProvider } from "@/lib/scan/business";
 import { dispatchScan } from "@/lib/scan/dispatch";
 import { planScan } from "@/lib/scan/pipeline";
-import { createScan, recentScanCount, recentScanFor, requesterHash } from "@/lib/scan/store";
+import { InsufficientCredits, creditBalance, spendCredits } from "@/lib/billing/credits";
+import { CREDIT_COSTS } from "@/lib/billing/plans";
+import { createScan, failScan, findOrgLocation, orgLocationCount, recentScanCount, recentScanFor, requesterHash } from "@/lib/scan/store";
 import type { Business } from "@/lib/scan/types";
 import { readIdentity, scanWebsite } from "@/lib/scan/website";
 
@@ -38,14 +40,28 @@ export async function POST(req: NextRequest) {
   const hash = requesterHash(clientIp(req));
   const plan0 = planScan({ name: "x", category: "x", city: "x", country: "US" });
   const limit = plan0.sample ? LIMIT_PER_DAY.sample : LIMIT_PER_DAY.real;
-  if ((await recentScanCount(hash)) >= limit) {
+
+  // Signed-in visitors' scans go straight into their own org and are paid with credits.
+  let userId: string | undefined;
+  let orgId: string | undefined;
+  const { data } = await (await supabaseServer()).auth.getClaims();
+  if (data?.claims?.sub) {
+    userId = data.claims.sub;
+    const { data: m } = await supabaseAdmin().from("org_members").select("org_id").eq("user_id", userId).eq("role", "owner").limit(1).maybeSingle();
+    orgId = m?.org_id;
+  }
+  const balance = orgId ? await creditBalance(orgId) : null;
+  const paying = balance !== null; // members with credits set up: credits are the limit, not the daily cap
+  if (paying && balance < CREDIT_COSTS.rescan) return noCredits(CREDIT_COSTS.rescan, balance);
+
+  if (!paying && (await recentScanCount(hash)) >= limit) {
     return NextResponse.json({ error: "You've reached today's free scan limit. Create an account or try again tomorrow." }, { status: 429 });
   }
 
   let business: Business;
   if (placeId) {
     // Reuse a fresh scan of the same place rather than re-asking every AI.
-    const cached = await recentScanFor(placeId, plan0.sample);
+    const cached = paying ? null : await recentScanFor(placeId, plan0.sample);
     if (cached) return NextResponse.json({ token: cached, reused: true });
     try {
       business = await businessProvider().details(placeId);
@@ -101,23 +117,42 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Signed-in visitors' scans go straight into their own org.
-  let userId: string | undefined;
-  let orgId: string | undefined;
-  const { data } = await (await supabaseServer()).auth.getClaims();
-  if (data?.claims?.sub) {
-    userId = data.claims.sub;
-    const { data: m } = await supabaseAdmin().from("org_members").select("org_id").eq("user_id", userId).eq("role", "owner").limit(1).maybeSingle();
-    orgId = m?.org_id;
+  // What this scan costs: re-scanning a tracked business, adding another one, or free for the first.
+  let locationId: string | undefined;
+  let cost = 0;
+  let reason = "scan";
+  if (orgId && paying) {
+    locationId = await findOrgLocation(orgId, { placeId: business.placeId ?? placeId, name: business.name, city: business.city });
+    if (locationId) [cost, reason] = [CREDIT_COSTS.rescan, "rescan"];
+    else if ((await orgLocationCount(orgId)) > 0) [cost, reason] = [CREDIT_COSTS.newBusiness, "new_business"];
+    if (cost > balance!) return noCredits(cost, balance!);
   }
 
   const plan = planScan(business, { runs: 2, maxPrompts: 10 });
   try {
-    const { scanId, token } = await createScan({ business, plan, requesterHash: hash, userId, orgId });
+    const { scanId, token } = await createScan({ business, plan, requesterHash: hash, userId, orgId, locationId });
+    if (cost > 0 && orgId) {
+      try {
+        await spendCredits(orgId, cost, reason, `scan:${scanId}`);
+      } catch (e) {
+        if (e instanceof InsufficientCredits) {
+          await failScan(scanId, "Not enough credits.");
+          return noCredits(e.need, e.have);
+        }
+        throw e;
+      }
+    }
     await dispatchScan(scanId);
     return NextResponse.json({ token });
   } catch (e) {
     console.error("create scan failed", e);
     return NextResponse.json({ error: "We couldn't start the scan. Please try again." }, { status: 500 });
   }
+}
+
+function noCredits(need: number, have: number) {
+  return NextResponse.json(
+    { error: `This scan needs ${need} credits and you have ${have}. Top up in Billing to keep scanning.`, needCredits: true, buyUrl: "/dashboard?view=billing" },
+    { status: 402 },
+  );
 }

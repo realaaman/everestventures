@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { refundScan } from "@/lib/billing/credits";
 import { sendReportToLeads } from "@/lib/email/leads";
 import { buildFixes } from "./fixes";
 import type { ScanPlan } from "./pipeline";
@@ -46,10 +47,14 @@ export async function createScan(input: {
   requesterHash: string;
   userId?: string;
   orgId?: string;
+  /** Re-scan: the org's existing location for this business. */
+  locationId?: string;
 }) {
   const db = supabaseAdmin();
   const b = input.business;
-  const { data: loc, error: locErr } = await db
+  const { data: loc, error: locErr } = input.locationId
+    ? { data: { id: input.locationId }, error: null }
+    : await db
     .from("locations")
     .insert({
       org_id: input.orgId ?? null,
@@ -232,6 +237,8 @@ export async function failScan(scanId: string, message: string) {
     .from("scans")
     .update({ status: "failed", error: message.slice(0, 500), finished_at: new Date().toISOString() })
     .eq("id", scanId);
+  // A scan that couldn't finish shouldn't cost credits.
+  await refundScan(scanId).catch((e) => console.error("refund failed", e));
 }
 
 /** Everything the results page needs, looked up by share token. */
@@ -372,4 +379,20 @@ export async function isKnownLead(leadId: string | undefined) {
   // Until the leads table exists (migration not run yet), don't lock anyone out.
   if (error && /42P01|PGRST205|does not exist|could not find the table/i.test(`${error.code} ${error.message}`)) return true;
   return valid && Boolean(data);
+}
+
+/** The org's existing location for this business (same Google place, or same name + city). */
+export async function findOrgLocation(orgId: string, b: { placeId?: string; name: string; city?: string }) {
+  const db = supabaseAdmin();
+  if (b.placeId) {
+    const { data } = await db.from("locations").select("id").eq("org_id", orgId).eq("google_place_id", b.placeId).limit(1).maybeSingle();
+    if (data) return data.id as string;
+  }
+  const { data } = await db.from("locations").select("id, city").eq("org_id", orgId).ilike("name", b.name.replace(/[%_]/g, "")).limit(5);
+  return (data ?? []).find((l) => !b.city || (l.city ?? "").toLowerCase() === b.city.toLowerCase())?.id as string | undefined;
+}
+
+export async function orgLocationCount(orgId: string) {
+  const { count } = await supabaseAdmin().from("locations").select("id", { count: "exact", head: true }).eq("org_id", orgId);
+  return count ?? 0;
 }

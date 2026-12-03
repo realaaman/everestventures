@@ -7,6 +7,7 @@ import { exampleAnswer } from "@/lib/scan/store";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import { supabaseServer } from "@/lib/supabase/server";
 import { isBillingConfigured } from "@/lib/billing/authorize-net";
+import { creditBalance, creditHistory, ensureStarterCredits } from "@/lib/billing/credits";
 import { setFixStatus } from "./actions";
 import type { Sub } from "./billing";
 import { DashboardShell } from "./dashboard-shell";
@@ -76,6 +77,14 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
 
   const { data: subs } = await supabase.from("subscriptions").select("location_id, plan, billing_interval, status, current_period_end, amount").order("created_at", { ascending: false });
 
+  // Credits (starter credits are granted once per org).
+  let credits: { balance: number; history: { delta: number; reason: string; created_at: string }[] } | null = null;
+  if (org?.id) {
+    await ensureStarterCredits(org.id);
+    const balance = await creditBalance(org.id).catch(() => null);
+    if (balance !== null) credits = { balance, history: await creditHistory(org.id) };
+  }
+
   const fullName = meta.full_name || meta.name || "";
   return (
     <DashboardShell
@@ -99,6 +108,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
       subs={(subs ?? []) as Sub[]}
       checkout={checkout && /^VB[0-9A-F]{16}$/.test(checkout) ? checkout : null}
       billingReady={isBillingConfigured()}
+      credits={credits}
     />
   );
 }

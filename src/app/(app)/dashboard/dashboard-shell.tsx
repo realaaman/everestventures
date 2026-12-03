@@ -8,7 +8,7 @@ import { BloomMascot, type ExampleAnswer, type HistoryPoint } from "@/components
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import type { FixStatus } from "./actions";
 import { ClientsView, CompetitorsView, ExecutiveOverview, RANGES, RecentReports, TasksView, card, type RangeId } from "./executive";
-import { BillingView, type Sub } from "./billing";
+import { BillingView, type Credits, type Sub } from "./billing";
 import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view";
 import type { Client, DashFix, DashScan } from "./types";
 
@@ -35,6 +35,7 @@ type Props = {
   subs: Sub[];
   checkout: string | null;
   billingReady: boolean;
+  credits: Credits | null;
 };
 
 type NavItem = { id: string; label: string; icon: ReactNode; badge?: number; tone?: "accent"; soon?: boolean };
@@ -178,7 +179,7 @@ export function DashboardShell(p: Props) {
               <HistoryCard scans={p.scans} />
             </>
           ) : view === "billing" ? (
-            <BillingView clients={p.clients} subs={p.subs} selectedId={p.selected?.id ?? null} checkout={p.checkout} ready={p.billingReady} />
+            <BillingView clients={p.clients} subs={p.subs} selectedId={p.selected?.id ?? null} checkout={p.checkout} ready={p.billingReady} credits={p.credits} />
           ) : (
             <TasksView clients={p.clients} />
           )}
@@ -286,7 +287,7 @@ function LocationPicker({ locations, selected, view }: Props) {
 
 /* ----------------------------------------------------------------- top bar */
 
-function TopBar({ name, email, role, clients, selected, scans, view, onMenu, onSearch }: Props & { onMenu: () => void; onSearch: () => void }) {
+function TopBar({ name, email, role, clients, selected, scans, view, credits, onMenu, onSearch }: Props & { onMenu: () => void; onSearch: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState<"bell" | "me" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -313,8 +314,9 @@ function TopBar({ name, email, role, clients, selected, scans, view, onMenu, onS
     setErr(null);
     try {
       const res = await fetch("/api/scans", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ placeId: selected.placeId }) });
-      const d = (await res.json()) as { token?: string; error?: string };
+      const d = (await res.json()) as { token?: string; error?: string; needCredits?: boolean };
       if (d.token) router.push(`/scan/${d.token}`);
+      else if (d.needCredits) router.push("/dashboard?view=billing&need=credits");
       else setErr(d.error ?? "Couldn’t start a scan.");
     } catch {
       setErr("Couldn’t start a scan.");
@@ -352,6 +354,15 @@ function TopBar({ name, email, role, clients, selected, scans, view, onMenu, onS
             </button>
           )}
 
+          {credits && (
+            <Link href="/dashboard?view=billing" className={`${card} flex h-12 items-center gap-2 rounded-2xl px-3.5 text-sm font-semibold hover:border-accent/40`} title="Credits">
+              <svg viewBox="0 0 24 24" className="size-5 text-accent" fill="currentColor" aria-hidden>
+                <path d="M13 2 4.5 13.2h6.3L9.6 22 19.5 9.8h-6.6Z" />
+              </svg>
+              <span className="tabular-nums">{credits.balance.toLocaleString("en-US")}</span>
+              <span className="hidden font-normal text-muted sm:inline">credits</span>
+            </Link>
+          )}
           <div className="relative">
             <button onClick={() => setOpen(open === "bell" ? null : "bell")} className={`${card} relative grid size-12 place-items-center rounded-2xl`} aria-label="Notifications">
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

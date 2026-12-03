@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { siteUrl } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { cancelSubscription, createSubscription, hostedPageUrl, hostedPaymentToken, recentTransactions, transactionDetails, type TxDetails } from "./authorize-net";
-import { PLANS, chargeFor, type Interval, type PaidPlan } from "./plans";
+import { grantCredits } from "./credits";
+import { CREDIT_PACKS, PLAN_CREDITS, PLANS, chargeFor, type Interval, type PackId, type PaidPlan } from "./plans";
 
 const LIVE = ["active", "canceling", "suspended"]; // statuses that still hold a paid plan (suspended = card retrying)
 const PAID_TX = new Set(["capturedPendingSettlement", "settledSuccessfully"]);
@@ -29,6 +30,26 @@ export async function startCheckout(o: { orgId: string; locationId: string; loca
     email: o.email,
     returnUrl: `${back}&checkout=${invoice}`,
     cancelUrl: back,
+  });
+  return { token, url: hostedPageUrl() } as const;
+}
+
+/** One-off credit pack: a single charge, no saved card. */
+export async function startPackCheckout(o: { orgId: string; userId: string; email: string | null; pack: PackId }) {
+  const pack = CREDIT_PACKS.find((p) => p.id === o.pack);
+  if (!pack) return { error: "Unknown pack." } as const;
+  const invoice = `VB${randomBytes(8).toString("hex").toUpperCase()}`;
+  await supabaseAdmin().from("billing_checkouts").insert({ invoice, kind: "credits", credits: pack.credits, org_id: o.orgId, user_id: o.userId, amount: pack.price });
+  const back = `${siteUrl()}/dashboard?view=billing`;
+  const token = await hostedPaymentToken({
+    amount: pack.price,
+    invoice,
+    description: `Visibloom ${pack.credits} credits`,
+    email: o.email,
+    returnUrl: `${back}&checkout=${invoice}`,
+    cancelUrl: back,
+    saveCard: false,
+    button: "Pay",
   });
   return { token, url: hostedPageUrl() } as const;
 }
@@ -62,6 +83,14 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
     await db.from("billing_checkouts").update({ status: "failed", trans_id: tx.transId, error: `amount ${tx.authAmount}` }).eq("id", co.id);
     return { status: "failed" as const };
   }
+  if (co.kind === "credits") {
+    const { data: claimed } = await db.from("billing_checkouts").update({ status: "processing", trans_id: tx.transId }).eq("id", co.id).eq("status", "pending").select("id");
+    if (!claimed?.length) return { status: "processing" as const };
+    await grantCredits(co.org_id as string, co.credits as number, "pack", `pack:${invoice}`);
+    await db.from("billing_checkouts").update({ status: "completed", completed_at: new Date().toISOString() }).eq("id", co.id);
+    return { status: "completed" as const };
+  }
+
   const profileId = tx.profile?.customerProfileId;
   const paymentProfileId = tx.profile?.customerPaymentProfileId;
   if (!profileId || !paymentProfileId) {
@@ -103,12 +132,14 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
       current_period_end: `${next}T00:00:00Z`,
     });
     await db.from("locations").update({ plan }).eq("id", co.location_id);
+    await grantCredits(co.org_id as string, PLAN_CREDITS[plan] * months, "plan", `plan:${invoice}`);
     await db.from("billing_checkouts").update({ status: "subscribed", subscription_ref: subscriptionId, completed_at: new Date().toISOString() }).eq("id", co.id);
     return { status: "subscribed" as const };
   } catch (e) {
     console.error(`checkout ${invoice}: subscription create failed`, e);
     // The first period is paid: give the plan now and flag for follow-up.
     await db.from("locations").update({ plan }).eq("id", co.location_id);
+    await grantCredits(co.org_id as string, PLAN_CREDITS[plan] * months, "plan", `plan:${invoice}`).catch(() => {});
     await db.from("billing_checkouts").update({ status: "needs_attention", error: String(e).slice(0, 500) }).eq("id", co.id);
     return { status: "subscribed" as const };
   }
@@ -119,8 +150,10 @@ export async function recordRenewal(tx: TxDetails) {
   const id = tx.subscription?.id;
   if (!id) return;
   const db = supabaseAdmin();
-  const { data: sub } = await db.from("subscriptions").select("id, billing_interval, status").eq("subscription_ref", String(id)).maybeSingle();
+  const { data: sub } = await db.from("subscriptions").select("id, org_id, plan, billing_interval, status").eq("subscription_ref", String(id)).maybeSingle();
   if (!sub) return;
+  const months = sub.billing_interval === "year" ? 12 : 1;
+  await grantCredits(sub.org_id as string, (PLAN_CREDITS[sub.plan as PaidPlan] ?? 0) * months, "renewal", `renew:${tx.transId}`);
   await db
     .from("subscriptions")
     .update({ current_period_end: `${addMonths(new Date(), sub.billing_interval === "year" ? 12 : 1)}T00:00:00Z`, status: sub.status === "suspended" ? "active" : sub.status, updated_at: new Date().toISOString() })

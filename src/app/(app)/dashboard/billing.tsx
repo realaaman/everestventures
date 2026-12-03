@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { confetti, Reveal } from "@/components/app/motion";
-import { PLANS, type Interval, type PaidPlan } from "@/lib/billing/plans";
+import { CREDIT_COSTS, CREDIT_PACKS, PLANS, type Interval, type PackId, type PaidPlan } from "@/lib/billing/plans";
 import { card } from "./executive";
 import type { Client } from "./types";
 
+export type Credits = { balance: number; history: { delta: number; reason: string; created_at: string }[] };
 export type Sub = { location_id: string | null; plan: string; billing_interval: string | null; status: string; current_period_end: string | null; amount: number | null };
 
 const STATUS: Record<string, [string, string]> = {
@@ -15,7 +16,7 @@ const STATUS: Record<string, [string, string]> = {
   suspended: ["Payment problem", "bg-bad/10 text-bad"],
 };
 
-export function BillingView({ clients, subs, selectedId, checkout, ready }: { clients: Client[]; subs: Sub[]; selectedId: string | null; checkout: string | null; ready: boolean }) {
+export function BillingView({ clients, subs, selectedId, checkout, ready, credits }: { clients: Client[]; subs: Sub[]; selectedId: string | null; checkout: string | null; ready: boolean; credits: Credits | null }) {
   const router = useRouter();
   const [loc, setLoc] = useState(selectedId ?? clients[0]?.id ?? "");
   const [interval, setInterval_] = useState<Interval>("month");
@@ -37,8 +38,8 @@ export function BillingView({ clients, subs, selectedId, checkout, ready }: { cl
         const r = await fetch("/api/billing/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ invoice: checkout }) })
           .then((x) => x.json() as Promise<{ status?: string }>)
           .catch(() => ({ status: "waiting" }));
-        if (r.status === "subscribed") {
-          setMsg({ tone: "good", text: "You’re all set. Your plan is active." });
+        if (r.status === "subscribed" || r.status === "completed") {
+          setMsg({ tone: "good", text: r.status === "completed" ? "Payment received. Your credits are added." : "You’re all set. Your plan is active and its credits are added." });
           confetti();
           router.replace(`/dashboard?view=billing&loc=${loc}`);
           router.refresh();
@@ -58,11 +59,13 @@ export function BillingView({ clients, subs, selectedId, checkout, ready }: { cl
     if (hosted) form.current?.submit();
   }, [hosted]);
 
-  const choose = async (plan: PaidPlan) => {
-    setBusy(plan);
+  const choose = (plan: PaidPlan) => pay(plan, { locationId: loc, plan, interval });
+  const buy = (pack: PackId) => pay(pack, { pack });
+  const pay = async (key: string, body: object) => {
+    setBusy(key);
     setMsg(null);
     try {
-      const res = await fetch("/api/billing/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ locationId: loc, plan, interval }) });
+      const res = await fetch("/api/billing/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const d = (await res.json()) as { token?: string; url?: string; error?: string };
       if (d.token && d.url) return setHosted({ url: d.url, token: d.token });
       setMsg({ tone: "bad", text: d.error ?? "Couldn’t open the payment page." });
@@ -101,6 +104,8 @@ export function BillingView({ clients, subs, selectedId, checkout, ready }: { cl
         </p>
       )}
       {!ready && <p className="rounded-2xl bg-cream2 px-5 py-4 text-sm text-muted">Payments aren&rsquo;t switched on yet. Plans can be chosen once Authorize.net is connected.</p>}
+
+      {credits && <CreditsCard credits={credits} ready={ready} busy={busy} onBuy={buy} />}
 
       {/* Current plan per business */}
       <Reveal className={`${card} p-6 sm:p-7`}>
@@ -190,5 +195,79 @@ export function BillingView({ clients, subs, selectedId, checkout, ready }: { cl
         </Reveal>
       )}
     </div>
+  );
+}
+
+const REASON: Record<string, string> = {
+  starter: "Welcome credits",
+  plan: "Plan credits",
+  renewal: "Monthly plan credits",
+  pack: "Credit pack",
+  scan: "AI visibility scan",
+  rescan: "Re-scan",
+  new_business: "Added a business",
+  refund: "Refund (scan didn’t finish)",
+  content: "AI content",
+};
+
+function CreditsCard({ credits, ready, busy, onBuy }: { credits: Credits; ready: boolean; busy: string | null; onBuy: (p: PackId) => void }) {
+  return (
+    <Reveal className={`${card} overflow-hidden`}>
+      <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <div className="relative bg-gradient-to-br from-[#FFF1E6] to-[#FFE2CC] p-6 sm:p-7">
+          <p className="text-xs font-bold tracking-[.16em] text-accent uppercase">Credits</p>
+          <p className="mt-2 flex items-center gap-2 font-display text-[52px] leading-none font-bold tabular-nums">
+            <svg viewBox="0 0 24 24" className="size-9 text-accent" fill="currentColor" aria-hidden>
+              <path d="M13 2 4.5 13.2h6.3L9.6 22 19.5 9.8h-6.6Z" />
+            </svg>
+            {credits.balance.toLocaleString("en-US")}
+          </p>
+          <p className="mt-2 text-sm text-muted">available to spend</p>
+          <ul className="mt-5 space-y-1.5 text-sm">
+            <li className="flex justify-between gap-3"><span>Re-scan a business</span><b>{CREDIT_COSTS.rescan} credits</b></li>
+            <li className="flex justify-between gap-3"><span>Add a new business (incl. its scan)</span><b>{CREDIT_COSTS.newBusiness} credits</b></li>
+            <li className="flex justify-between gap-3"><span>AI content &amp; fixes</span><b>from {CREDIT_COSTS.content} credits</b></li>
+            <li className="flex justify-between gap-3 text-muted"><span>Your first business &amp; scan</span><b className="text-good">free</b></li>
+          </ul>
+        </div>
+        <div className="p-6 sm:p-7">
+          <h2 className="font-display text-[22px] font-bold">Top up</h2>
+          <p className="mt-1 text-sm text-muted">One-off purchase. Credits never expire.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {CREDIT_PACKS.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => onBuy(p.id)}
+                disabled={!ready || !!busy}
+                className={`relative rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:hover:translate-y-0 ${"popular" in p && p.popular ? "border-accent/50 bg-[#FFF7F1]" : "border-line bg-white"}`}
+              >
+                {"popular" in p && p.popular && <span className="absolute -top-2.5 right-3 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-white">Best value</span>}
+                <b className="block font-display text-2xl tabular-nums">{p.credits.toLocaleString("en-US")}</b>
+                <span className="text-xs text-muted">credits</span>
+                <span className="mt-3 block font-display text-lg font-bold">${p.price}</span>
+                <span className="text-xs text-faint">{((p.price / p.credits) * 100).toFixed(0)}¢ per credit</span>
+                <span className="mt-3 block text-sm font-semibold text-accent">{busy === p.id ? "Opening…" : "Buy →"}</span>
+              </button>
+            ))}
+          </div>
+          {credits.history.length > 0 && (
+            <>
+              <p className="mt-6 text-xs font-bold tracking-wider text-muted uppercase">Recent activity</p>
+              <ul className="mt-2 divide-y divide-line/70 text-sm">
+                {credits.history.slice(0, 6).map((h, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 py-2">
+                    <span className="truncate">{REASON[h.reason] ?? h.reason}</span>
+                    <span className="flex shrink-0 items-center gap-3">
+                      <span className="text-xs text-faint">{new Date(h.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                      <b className={`tabular-nums ${h.delta > 0 ? "text-good" : "text-ink"}`}>{h.delta > 0 ? `+${h.delta}` : h.delta}</b>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+    </Reveal>
   );
 }

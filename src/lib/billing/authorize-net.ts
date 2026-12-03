@@ -39,20 +39,20 @@ async function call<T>(name: string, body: Record<string, unknown>): Promise<T &
 const money = (n: number) => n.toFixed(2);
 
 /** Token for the Accept Hosted payment page. Charges the first period and saves the card as a profile. */
-export async function hostedPaymentToken(o: { amount: number; invoice: string; description: string; email: string | null; returnUrl: string; cancelUrl: string }) {
+export async function hostedPaymentToken(o: { amount: number; invoice: string; description: string; email: string | null; returnUrl: string; cancelUrl: string; saveCard?: boolean; button?: string }) {
   const settings = [
     { settingName: "hostedPaymentReturnOptions", settingValue: JSON.stringify({ showReceipt: false, url: o.returnUrl, urlText: "Continue", cancelUrl: o.cancelUrl, cancelUrlText: "Cancel" }) },
-    { settingName: "hostedPaymentButtonOptions", settingValue: JSON.stringify({ text: "Subscribe" }) },
+    { settingName: "hostedPaymentButtonOptions", settingValue: JSON.stringify({ text: o.button ?? "Subscribe" }) },
     { settingName: "hostedPaymentOrderOptions", settingValue: JSON.stringify({ show: true, merchantName: "Visibloom" }) },
     { settingName: "hostedPaymentPaymentOptions", settingValue: JSON.stringify({ cardCodeRequired: true, showCreditCard: true, showBankAccount: false }) },
     { settingName: "hostedPaymentBillingAddressOptions", settingValue: JSON.stringify({ show: true, required: false }) },
-    { settingName: "hostedPaymentCustomerOptions", settingValue: JSON.stringify({ showEmail: true, requiredEmail: true, addPaymentProfile: true }) },
+    { settingName: "hostedPaymentCustomerOptions", settingValue: JSON.stringify({ showEmail: true, requiredEmail: true, addPaymentProfile: o.saveCard !== false }) },
   ];
   const r = await call<{ token: string }>("getHostedPaymentPageRequest", {
     transactionRequest: {
       transactionType: "authCaptureTransaction",
       amount: money(o.amount),
-      profile: { createProfile: true },
+      ...(o.saveCard === false ? {} : { profile: { createProfile: true } }),
       order: { invoiceNumber: o.invoice, description: o.description.slice(0, 255) },
       ...(o.email ? { customer: { email: o.email } } : {}),
     },

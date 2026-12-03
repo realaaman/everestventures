@@ -54,6 +54,7 @@ export function FindBusiness() {
         body: JSON.stringify(m ? { placeId: m.placeId, website } : { website, name: site?.name, category: site?.category, city: site?.city, region: site?.region }),
       });
       const data = await res.json();
+      if (res.status === 402 && data.needCredits) return router.push("/dashboard?view=billing");
       if (!res.ok) throw new Error(data.error);
       router.push(`/scan/${data.token}`);
     } catch (e) {
