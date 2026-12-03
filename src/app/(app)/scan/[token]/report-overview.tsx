@@ -375,7 +375,7 @@ export function RecommendationsCard({ fixes }: { fixes: Fix[] }) {
       <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-white/15 blur-2xl glow" />
       <h2 className="relative flex items-center gap-2.5 font-display text-xl font-bold">
         <TargetIcon className="size-6" />
-        Top recommendations
+        Recommended actions
       </h2>
       <ul className="relative mt-4 space-y-4">
         {fixes.slice(0, 3).map((f, i) => (
@@ -392,44 +392,6 @@ export function RecommendationsCard({ fixes }: { fixes: Fix[] }) {
           </li>
         ))}
         {fixes.length === 0 && <li className="text-sm text-white/90">Nothing urgent. Keep collecting reviews and re-scan monthly.</li>}
-      </ul>
-    </Reveal>
-  );
-}
-
-/* ------------------------------------------------------------------- CTA */
-
-export function CtaBar({ href, full }: { href: string; full: boolean }) {
-  return (
-    <Reveal as="section" className={`${card} flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center`}>
-      <div className="flex flex-1 items-center gap-4">
-        <BloomMark className="size-12 shrink-0 text-accent" />
-        <div>
-          <h2 className="font-display text-xl font-bold sm:text-2xl">{full ? "Let’s get AI recommending you" : "Ready to improve your AI visibility?"}</h2>
-          <p className="mt-0.5 text-sm text-muted">
-            {full ? "Work through your fixes and track your score from your dashboard." : "Save this report (free) to unlock every question, every fix and a step-by-step plan."}
-          </p>
-        </div>
-      </div>
-      <Link
-        href={href}
-        className="inline-flex h-13 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-accent to-accent2 px-7 py-3.5 font-semibold text-white shadow-[0_14px_30px_-12px_rgba(242,100,30,.9)] transition hover:brightness-105 pulse-ring"
-      >
-        {full ? "Open my dashboard" : "Get your action plan"}
-        <span aria-hidden>→</span>
-      </Link>
-      <ul className="flex flex-wrap gap-x-6 gap-y-2 border-line text-sm font-medium lg:border-l lg:pl-6">
-        <li className="flex items-center gap-2">
-          <span className="text-accent">⚡</span>More AI mentions
-        </li>
-        <li className="flex items-center gap-2">
-          <BarsIcon />
-          Higher local reach
-        </li>
-        <li className="flex items-center gap-2">
-          <PeopleIcon />
-          More customers
-        </li>
       </ul>
     </Reveal>
   );
@@ -575,6 +537,226 @@ function PeopleIcon() {
       <circle cx="17" cy="9" r="2.8" />
       <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6Z" />
       <path d="M15.5 14.2c3.5-.6 6 1.6 6 5.8h-4.6c0-2.4-.5-4.3-1.4-5.8Z" />
+    </svg>
+  );
+}
+
+/* ---------------------------------------------------------------- trend */
+
+export type HistoryPoint = { date: string; score: number };
+
+export function TrendCard({ history, score }: { history: HistoryPoint[]; score: number }) {
+  const pts = history.length ? history : [{ date: new Date().toISOString(), score }];
+  const W = 420, H = 170, L = 34, R = 14, T = 14, B = 26;
+  const x = (i: number) => (pts.length === 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (pts.length - 1));
+  const y = (v: number) => T + ((100 - v) * (H - T - B)) / 100;
+  const sameMonth = new Set(pts.map((p) => p.date.slice(0, 7))).size < pts.length;
+  const fmt = (d: string) => new Date(d).toLocaleDateString("en-US", sameMonth ? { month: "short", day: "numeric" } : { month: "short" });
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(" ");
+  const area = `${line} L${x(pts.length - 1).toFixed(1)},${H - B} L${x(0).toFixed(1)},${H - B} Z`;
+  const last = pts[pts.length - 1];
+  return (
+    <Reveal as="section" className={`${card} p-6 sm:p-7`}>
+      <CardTitle>Visibility trend</CardTitle>
+      <p className="mt-1 text-sm text-muted">
+        {pts.length > 1 ? "Your AI visibility score across your scans." : "Your trend starts today. We re-check every month so you can watch it move."}
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={`Visibility score over time, latest ${last.score}`}>
+        <defs>
+          <linearGradient id="vb-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F2641E" stopOpacity=".22" />
+            <stop offset="1" stopColor="#F2641E" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 25, 50, 75, 100].map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#EDE6DB" />
+            <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="10" fill="#8A877E">
+              {v}
+            </text>
+          </g>
+        ))}
+        {pts.length > 1 && <path d={area} fill="url(#vb-area)" className="vb-fade" />}
+        {pts.length > 1 && <path d={line} fill="none" stroke="#F2641E" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="vb-draw" />}
+        {pts.map((p, i) => (
+          <circle key={i} cx={x(i)} cy={y(p.score)} r={i === pts.length - 1 ? 5.5 : 3.5} fill={i === pts.length - 1 ? "#F2641E" : "#fff"} stroke="#F2641E" strokeWidth="2" className="pop" style={{ ["--d" as string]: `${400 + i * 120}ms` }} />
+        ))}
+        {pts.map((p, i) => (
+          <text key={`t${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10.5" fill="#6C695F">
+            {fmt(p.date)}
+          </text>
+        ))}
+        <g className="pop" style={{ ["--d" as string]: "900ms" }}>
+          <rect x={Math.min(W - R - 40, x(pts.length - 1) - 20)} y={y(last.score) - 32} width="40" height="22" rx="8" fill="#FDEBDD" />
+          <text x={Math.min(W - R - 20, x(pts.length - 1))} y={y(last.score) - 16.5} textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#15130F">
+            {last.score}
+          </text>
+        </g>
+      </svg>
+    </Reveal>
+  );
+}
+
+/* ---------------------------------------------------------- stat tiles */
+
+export function StatTiles({ report, history, totalFixes }: { report: ScanReport; history: HistoryPoint[]; totalFixes: number }) {
+  const ahead = report.competitors.filter((c) => c.mentions > report.namedCount).length;
+  const first = history[0];
+  const delta = history.length > 1 ? report.score - first.score : null;
+  const tiles = [
+    { icon: <ChatIcon />, big: `${report.namedCount}`, small: `/${report.answeredCount}`, label: "AI answers mention you" },
+    delta === null
+      ? { icon: <BarsIcon />, big: "Day 1", small: "", label: "Your baseline score is set" }
+      : {
+          icon: <BarsIcon />,
+          big: `${delta > 0 ? "+" : ""}${delta}`,
+          small: " pts",
+          label: `Change since ${new Date(first.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+          tone: delta > 0 ? "text-good" : delta < 0 ? "text-bad" : "",
+        },
+    { icon: <PeopleIcon />, big: `${ahead}`, small: "", label: ahead === 1 ? "Competitor named more" : "Competitors named more" },
+    { icon: <TargetIcon className="size-6 text-accent" />, big: `${totalFixes || report.fixes?.length || 0}`, small: "", label: "Opportunities to improve" },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-5">
+      {tiles.map((t, i) => (
+        <Reveal key={t.label} delay={i * 90} className={`${card} flex flex-col p-5`}>
+          <span className="text-accent">{t.icon}</span>
+          <p className={`mt-auto pt-6 font-display text-[30px] leading-none font-bold ${"tone" in t ? t.tone : ""}`}>
+            {t.big}
+            {t.small && <span className="text-lg font-medium text-muted">{t.small}</span>}
+          </p>
+          <p className="mt-2 text-sm leading-snug text-muted">{t.label}</p>
+        </Reveal>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------- how AI sees you (example) */
+
+export type ExampleAnswer = { question: string; engine: string; excerpt: string; named: boolean; others: string[] };
+
+function escapeRe(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function ExampleCard({ example, business }: { example: ExampleAnswer; business: string }) {
+  const names = [business, ...example.others].filter((n) => n.length > 2);
+  const re = names.length ? new RegExp(`(${names.map(escapeRe).join("|")})`, "gi") : null;
+  const parts = re ? example.excerpt.split(re) : [example.excerpt];
+  const engine = (ENGINE_SHORT as Record<string, string>)[example.engine] ?? "AI";
+  return (
+    <Reveal as="section" delay={80} className={`${card} relative overflow-hidden p-6 sm:p-7`}>
+      <CardTitle>How AI sees your business</CardTitle>
+      <p className="mt-1 text-sm text-muted">A real answer from this scan, word for word.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_150px] sm:items-center">
+        <div className="min-w-0 space-y-3">
+          <p className="flex items-start gap-3 rounded-2xl bg-cream2 px-4 py-3 text-sm font-semibold">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-xs text-muted">Q</span>
+            <span>&ldquo;{example.question}&rdquo;</span>
+          </p>
+          <div className="flex items-start gap-3 px-1 text-sm">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white shadow-sm">
+              <EngineLogo engine={example.engine as EngineId} className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className={`font-semibold ${example.named ? "text-good" : "text-accent"}`}>
+                {example.named ? `${engine} named ${business} in this answer.` : `${engine} didn’t mention ${business} here.`}
+                {example.others.length > 0 && !example.named ? ` It recommended ${example.others.slice(0, 3).join(", ")} instead.` : ""}
+              </p>
+              <p className="mt-1.5 leading-relaxed text-muted">
+                {parts.map((p, i) =>
+                  names.some((n) => n.toLowerCase() === p.toLowerCase()) ? (
+                    <b key={i} className={p.toLowerCase() === business.toLowerCase() ? "text-good" : "text-ink"}>
+                      {p}
+                    </b>
+                  ) : (
+                    <span key={i}>{p}</span>
+                  ),
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+        <LensArt className="float hidden w-full sm:block" />
+      </div>
+    </Reveal>
+  );
+}
+
+function LensArt({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 160 150" className={className} aria-hidden>
+      <rect x="18" y="10" width="112" height="118" rx="14" fill="#fff" stroke="#F1E6DA" strokeWidth="2" transform="rotate(-6 74 69)" />
+      <g transform="rotate(-6 74 69)">
+        <circle cx="34" cy="26" r="3.5" fill="#F2641E" />
+        <circle cx="45" cy="26" r="3.5" fill="#FFB47E" />
+        <circle cx="56" cy="26" r="3.5" fill="#F6D9C3" />
+        <rect x="32" y="42" width="30" height="30" rx="8" fill="#FDEBDD" />
+        <path d="M41 52c0-3 2-4 4-4 1.6 0 2 1 3 1s1.4-1 3-1c2 0 4 1 4 4 0 2.5-1.3 3.6-1.8 6-.4 2-.8 5-2 5-1.4 0-1.4-3.6-3.2-3.6S46.6 63 45.2 63c-1.2 0-1.6-3-2-5-.5-2.4-2.2-3.5-2.2-6Z" fill="none" stroke="#F2641E" strokeWidth="1.8" />
+        <rect x="70" y="46" width="46" height="6" rx="3" fill="#EDE6DB" />
+        <rect x="70" y="58" width="34" height="6" rx="3" fill="#EDE6DB" />
+        <rect x="32" y="84" width="84" height="6" rx="3" fill="#EDE6DB" />
+        <rect x="32" y="96" width="64" height="6" rx="3" fill="#EDE6DB" />
+      </g>
+      <circle cx="112" cy="98" r="24" fill="#FFF6EE" fillOpacity=".7" stroke="#F2641E" strokeWidth="7" />
+      <path d="m129 116 18 18" stroke="#F2641E" strokeWidth="10" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* --------------------------------------------------------- closing CTA */
+
+export function GrowCta({ href, full }: { href: string; full: boolean }) {
+  return (
+    <Reveal as="section" className={`${card} relative grid items-center gap-6 overflow-hidden p-6 sm:p-8 md:grid-cols-[230px_1fr_auto] md:py-0 md:pl-0`}>
+      <div className="relative mx-auto h-[210px] w-[230px] md:h-[240px]">
+        <div aria-hidden className="absolute -bottom-28 left-1/2 size-[320px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,#FFB47E_0%,#FF9A57_45%,rgba(255,154,87,0)_70%)]" />
+        <div className="absolute inset-0">
+          <BloomMascot mood="high" openness={1} celebrate={0} className="size-full" />
+        </div>
+      </div>
+      <div className="min-w-0 md:py-8">
+        <p className="text-xs font-bold tracking-[.18em] text-accent uppercase">Ready to grow?</p>
+        <h2 className="mt-2 font-display text-[clamp(28px,3.6vw,42px)] leading-[1.05] font-bold">
+          Turn this insight into
+          <br className="hidden sm:block" /> real visibility
+        </h2>
+        <p className="mt-3 max-w-[32em] text-muted">
+          {full
+            ? "Your fixes are ready in your dashboard. Work through them and we’ll track your score every month."
+            : "Save this report (free) to unlock every question and fix, then let Visibloom help get your business recommended by AI."}
+        </p>
+      </div>
+      <div className="md:py-8 md:pr-8">
+        <Link
+          href={href}
+          className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-black px-8 text-[17px] font-semibold text-white shadow-[0_18px_34px_-16px_rgba(21,19,15,.7)] transition hover:bg-accent md:w-auto"
+        >
+          {full ? "Open my dashboard" : "Get your action plan"}
+          <span aria-hidden>→</span>
+        </Link>
+        <ul className="mt-4 space-y-2 text-sm">
+          {["Personalised strategy", "Priority fixes, ranked by impact", "Track your visibility growth"].map((t) => (
+            <li key={t} className="flex items-center gap-2.5">
+              <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Reveal>
+  );
+}
+
+function ChatIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5Z" />
+      <path d="M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { Reveal, confetti } from "@/components/app/motion";
 import { hasLocalSchema as isLocalSchema, type Fix } from "@/lib/scan/fixes";
-import { CompetitorCard, CtaBar, InsightsCard, PlatformCard, RecommendationsCard, ReportBar, ReportHero, ScoreCard } from "./report-overview";
+import { CompetitorCard, ExampleCard, GrowCta, InsightsCard, PlatformCard, RecommendationsCard, ReportBar, ReportHero, ScoreCard, StatTiles, TrendCard, type ExampleAnswer, type HistoryPoint } from "./report-overview";
 import { ENGINE_SHORT, type Business, type EngineId, type ScanReport } from "@/lib/scan/types";
 
 type Cell = { done: number; scored: number; named: number; best: number | null; failed: number };
@@ -23,6 +23,8 @@ type Data = {
   full: boolean;
   totalFixes: number;
   createdAt?: string;
+  history?: HistoryPoint[];
+  example?: ExampleAnswer | null;
 };
 
 export function ScanResults({ token, signedIn }: { token: string; signedIn: boolean }) {
@@ -167,14 +169,22 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
       </div>
 
       {done && (
-        <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr_1.05fr]">
-          <CompetitorCard report={report!} you={b.name} />
-          <InsightsCard report={report!} business={b} engines={data.engines} />
-          <RecommendationsCard fixes={report!.fixes ?? []} />
-        </div>
+        <>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]">
+            <TrendCard history={data.history ?? []} score={report!.score} />
+            <StatTiles report={report!} history={data.history ?? []} totalFixes={data.totalFixes} />
+          </div>
+          <div className={`grid gap-6 ${data.example ? "lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]" : ""}`}>
+            <CompetitorCard report={report!} you={b.name} />
+            {data.example && <ExampleCard example={data.example} business={b.name} />}
+          </div>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1fr)]">
+            <InsightsCard report={report!} business={b} engines={data.engines} />
+            <RecommendationsCard fixes={report!.fixes ?? []} />
+          </div>
+          <GrowCta href={actionHref} full={data.full} />
+        </>
       )}
-
-      {done && <CtaBar href={actionHref} full={data.full} />}
 
       {/* ---- The detail behind the summary ---- */}
 

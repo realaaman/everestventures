@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { failScan, isOwnerOf, scanByToken } from "@/lib/scan/store";
+import { exampleAnswer, failScan, isOwnerOf, scanByToken, scanHistory } from "@/lib/scan/store";
 import { FREE_QUESTIONS, redactBusiness, redactReport } from "@/lib/scan/redact";
 import { supabaseServer } from "@/lib/supabase/server";
 import { buildFixes } from "@/lib/scan/fixes";
@@ -73,6 +73,15 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
     });
     report = redactReport(report);
   }
+  // Trend and a real example answer, only once the scan is done.
+  const finished = scan.status === "done";
+  const [history, example] = finished
+    ? await Promise.all([
+        scan.is_sample ? Promise.resolve([]) : scanHistory(scan.location_id as string | null),
+        exampleAnswer(scan.id as string, full ? prompts : prompts.slice(0, FREE_QUESTIONS)),
+      ])
+    : [[], null];
+
   return NextResponse.json(
     {
       status: scan.status,
@@ -89,6 +98,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
       totalFixes: fullFixes,
       issues,
       createdAt: scan.created_at,
+      history,
+      example,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

@@ -266,3 +266,72 @@ export async function isOwnerOf(orgId: string | null | undefined, userId: string
   const { data } = await supabaseAdmin().from("org_members").select("org_id").eq("org_id", orgId).eq("user_id", userId).limit(1).maybeSingle();
   return Boolean(data);
 }
+
+/** Score history of a location: its finished, non-sample scans, oldest first. */
+export async function scanHistory(locationId: string | null | undefined) {
+  if (!locationId) return [];
+  const { data } = await supabaseAdmin()
+    .from("scans")
+    .select("score, finished_at, created_at")
+    .eq("location_id", locationId)
+    .eq("status", "done")
+    .eq("is_sample", false)
+    .not("score", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(12);
+  return (data ?? []).reverse().map((s) => ({ date: (s.finished_at ?? s.created_at) as string, score: s.score as number }));
+}
+
+export type ExampleAnswer = { question: string; engine: string; excerpt: string; named: boolean; others: string[] };
+
+/**
+ * One real AI answer to show as "how AI sees you". Picks from the given prompts
+ * (the free report only passes the questions it shows), preferring ChatGPT and
+ * an answer that names competitors, and trims it to a short excerpt.
+ */
+export async function exampleAnswer(scanId: string, prompts: { id: string; text: string }[]): Promise<ExampleAnswer | null> {
+  if (!prompts.length) return null;
+  const { data } = await supabaseAdmin()
+    .from("scan_answers")
+    .select("prompt_id, engine, raw_text, target_named, error, no_answer, answer_mentions(name, is_target)")
+    .eq("scan_id", scanId)
+    .in("prompt_id", prompts.map((p) => p.id))
+    .is("error", null)
+    .limit(200);
+  const engineRank: Record<string, number> = { chatgpt: 0, google_aio: 1, perplexity: 2, gemini: 3, google_ai_mode: 4, claude: 5, grok: 6 };
+  const usable = (data ?? [])
+    .filter((a) => !a.no_answer && typeof a.raw_text === "string" && a.raw_text.trim().length > 80)
+    .map((a) => {
+      const others = [...new Set(((a.answer_mentions ?? []) as { name: string; is_target: boolean }[]).filter((m) => !m.is_target).map((m) => m.name))];
+      return { a, others };
+    })
+    .sort(
+      (x, y) =>
+        Number(y.others.length > 0) - Number(x.others.length > 0) ||
+        (engineRank[x.a.engine] ?? 9) - (engineRank[y.a.engine] ?? 9) ||
+        prompts.findIndex((p) => p.id === x.a.prompt_id) - prompts.findIndex((p) => p.id === y.a.prompt_id),
+    );
+  const pick = usable[0];
+  if (!pick) return null;
+  const plain = (pick.a.raw_text as string)
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")      // markdown links -> text
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[*_#>`]+/g, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Start near the first business named, so the excerpt shows who AI picked.
+  const first = pick.others[0] ? plain.indexOf(pick.others[0]) : -1;
+  let start = first > 120 ? plain.lastIndexOf(". ", first - 1) + 2 : 0;
+  if (start < 0 || first - start > 200) start = Math.max(0, first - 60);
+  let excerpt = plain.slice(start, start + 420);
+  if (start + 420 < plain.length) excerpt = excerpt.replace(/\s+\S*$/, "") + "…";
+  if (start > 0) excerpt = "…" + excerpt;
+  return {
+    question: prompts.find((p) => p.id === pick.a.prompt_id)?.text ?? "",
+    engine: pick.a.engine,
+    excerpt,
+    named: Boolean(pick.a.target_named),
+    others: pick.others.slice(0, 6),
+  };
+}
