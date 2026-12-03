@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { Reveal, confetti } from "@/components/app/motion";
 import { hasLocalSchema as isLocalSchema, type Fix } from "@/lib/scan/fixes";
-import { CompetitorCard, ExampleCard, GrowCta, InsightsCard, PlatformCard, RecommendationsCard, ReportBar, ReportHero, ScoreCard, StatTiles, TrendCard, type ExampleAnswer, type HistoryPoint } from "@/components/report/overview";
+import { AuditSummary, CompetitorCard, DarkCta, EmailGate, ExampleCard, InsightsCard, PlatformCard, RecommendationsSection, ReportBar, ReportHero, ScoreCard, TrendCard, type ExampleAnswer, type HistoryPoint } from "@/components/report/overview";
 import { ENGINE_SHORT, type Business, type EngineId, type ScanReport } from "@/lib/scan/types";
 
 type Cell = { done: number; scored: number; named: number; best: number | null; failed: number };
@@ -23,6 +23,8 @@ type Data = {
   full: boolean;
   totalFixes: number;
   createdAt?: string;
+  gated?: boolean;
+  needsEmail?: boolean;
   history?: HistoryPoint[];
   example?: ExampleAnswer | null;
 };
@@ -31,6 +33,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
   const [data, setData] = useState<Data | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [tick, setTick] = useState(0);
+  const [nonce, setNonce] = useState(0); // bump to fetch again (after the email unlocks the report)
   const sound = useSyncExternalStore(subscribeSound, readSound, () => false);
   const celebrated = useRef(false);
   const ring = useRef<HTMLDivElement>(null);
@@ -56,7 +59,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
       stop = true;
       clearTimeout(timer);
     };
-  }, [token]);
+  }, [token, nonce]);
 
   // Rotates the mascot's speech bubble while the scan runs.
   const running = data?.status === "running" || data?.status === "queued";
@@ -109,7 +112,10 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
   const visibleQs = data.grid.map((g) => g.text).filter(Boolean);
   const askEngine = data.engines[tick % Math.max(1, data.engines.length)];
   const askQ = visibleQs.length ? visibleQs[tick % visibleQs.length] : "";
-  const bubble = !done
+  const gated = data.status === "done" && Boolean(data.gated);
+  const bubble = gated
+    ? "Your report is ready! Pop in your email to see it."
+    : !done
     ? data.status === "failed"
       ? "Oh no, something went wrong."
       : askEngine
@@ -142,8 +148,14 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         openness={score === null ? 0.3 : Math.max(0.08, score / 100)}
         celebrate={done && score! >= 40 ? 1 : 0}
         bubble={bubble}
-        scanning={!done && data.status !== "failed"}
+        scanning={!done && !gated && data.status !== "failed"}
+        full={data.full}
       />
+
+      {(gated || (data.needsEmail && (data.status === "running" || data.status === "queued"))) && (
+        <EmailGate token={token} business={b.name} done={gated} onUnlocked={() => setNonce((n) => n + 1)} />
+      )}
+      {gated && <LockedPreview />}
 
       {data.status === "failed" && (
         <div className="rounded-2xl border border-bad/30 bg-bad/5 px-5 py-4 text-sm text-bad">
@@ -154,6 +166,9 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         </div>
       )}
 
+      {done && <AuditSummary report={report!} />}
+
+      {!gated && (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,.62fr)_minmax(0,1fr)]">
         <ScoreCard
           score={score}
@@ -167,28 +182,29 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         />
         <PlatformCard engines={data.engines} scores={report ? report.engineScores : null} progress={progressOf} />
       </div>
+      )}
 
       {done && (
         <>
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]">
-            <TrendCard history={data.history ?? []} score={report!.score} />
-            <StatTiles report={report!} history={data.history ?? []} totalFixes={data.totalFixes} />
-          </div>
-          <div className={`grid gap-6 ${data.example ? "lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]" : ""}`}>
+          {data.full && (
+            <div className={`grid gap-6 ${data.example ? "lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]" : ""}`}>
+              <TrendCard history={data.history ?? []} score={report!.score} />
+              {data.example && <ExampleCard example={data.example} business={b.name} />}
+            </div>
+          )}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
             <CompetitorCard report={report!} you={b.name} />
-            {data.example && <ExampleCard example={data.example} business={b.name} />}
+            <InsightsCard report={report!} business={b} engines={data.engines} title="Search insights" />
           </div>
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1fr)]">
-            <InsightsCard report={report!} business={b} engines={data.engines} />
-            <RecommendationsCard fixes={report!.fixes ?? []} />
-          </div>
-          <GrowCta href={actionHref} full={data.full} />
+          <RecommendationsSection fixes={report!.fixes ?? []} hidden={Math.max(0, data.totalFixes - (report!.fixes?.length ?? 0))} href={actionHref} />
+          <DarkCta href={actionHref} full={data.full} />
         </>
       )}
 
       {/* ---- The detail behind the summary ---- */}
 
       {/* Prompt × engine grid */}
+      {!gated && (
       <Reveal as="section" className="rounded-card border border-line bg-card p-6 sm:p-8">
 
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -254,6 +270,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
           </table>
         </div>
       </Reveal>
+      )}
 
       {/* Full fix list */}
       {report?.fixes && report.fixes.length > 0 && (
@@ -576,6 +593,37 @@ function FixList({ fixes, total, prompts, full, saveHref, sample }: { fixes: Fix
         </div>
       )}
     </Reveal>
+  );
+}
+
+// What sits behind the email gate: the report's shape, blurred.
+function LockedPreview() {
+  return (
+    <div aria-hidden className="pointer-events-none relative select-none">
+      <div className="grid gap-6 blur-[6px] lg:grid-cols-[minmax(0,.62fr)_minmax(0,1fr)]">
+        <div className="h-56 rounded-[22px] bg-white/80 p-7">
+          <div className="h-5 w-40 rounded bg-line" />
+          <div className="mt-6 flex items-center gap-6">
+            <div className="size-32 rounded-full border-[10px] border-accent/70" />
+            <div className="space-y-2">
+              <div className="h-8 w-40 rounded-xl bg-accent/20" />
+              <div className="h-3 w-48 rounded bg-line" />
+              <div className="h-3 w-36 rounded bg-line" />
+            </div>
+          </div>
+        </div>
+        <div className="grid h-56 grid-cols-4 gap-4 rounded-[22px] bg-white/80 p-7">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="space-y-2">
+              <div className="h-4 w-20 rounded bg-line" />
+              <div className="h-6 w-14 rounded bg-ink/20" />
+              <div className="h-1.5 rounded-full bg-accent/40" style={{ width: `${30 + ((i * 17) % 60)}%` }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-6 h-64 rounded-[22px] bg-white/70 blur-[6px]" />
+    </div>
   );
 }
 

@@ -335,3 +335,31 @@ export async function exampleAnswer(scanId: string, prompts: { id: string; text:
     others: pick.others.slice(0, 6),
   };
 }
+
+export const CONSENT_TEXT = "Send me tips and updates to improve my AI visibility. Unsubscribe anytime.";
+
+/** Save the email a visitor gave to unlock a report. Returns the lead id (kept in a cookie). */
+export async function saveLead(input: { email: string; scanId: string; business?: { name?: string; city?: string }; consent: boolean; requesterHash: string }) {
+  const { data, error } = await supabaseAdmin()
+    .from("leads")
+    .insert({
+      email: input.email,
+      scan_id: input.scanId,
+      business_name: input.business?.name?.slice(0, 200),
+      city: input.business?.city?.slice(0, 120),
+      marketing_consent: input.consent,
+      consent_text: input.consent ? CONSENT_TEXT : null,
+      requester_hash: input.requesterHash,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+/** Has this browser already given us an email (cookie holds a lead id)? */
+export async function isKnownLead(leadId: string | undefined) {
+  if (!leadId || !/^[0-9a-f-]{36}$/i.test(leadId)) return false;
+  const { data } = await supabaseAdmin().from("leads").select("id").eq("id", leadId).maybeSingle();
+  return Boolean(data);
+}

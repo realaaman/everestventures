@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { exampleAnswer, failScan, isOwnerOf, scanByToken, scanHistory } from "@/lib/scan/store";
+import { exampleAnswer, failScan, isKnownLead, isOwnerOf, scanByToken, scanHistory } from "@/lib/scan/store";
 import { FREE_QUESTIONS, redactBusiness, redactReport } from "@/lib/scan/redact";
 import { supabaseServer } from "@/lib/supabase/server";
 import { buildFixes } from "@/lib/scan/fixes";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 
 // Live progress + result for the results page (polled every ~1.5s while running).
-export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
+export async function GET(req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
   if (!/^[a-f0-9]{64}$/.test(token)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const found = await scanByToken(token);
@@ -74,7 +74,15 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
     report = redactReport(report);
   }
   // Trend and a real example answer, only once the scan is done.
-  const finished = scan.status === "done";
+  // Free reports unlock once the visitor has given an email (or is signed in).
+  const signedIn = Boolean(auth?.claims?.sub);
+  const needsEmail = !full && !signedIn && !(await isKnownLead(req.cookies.get("vb_lead")?.value));
+  const gated = scan.status === "done" && needsEmail;
+  if (gated) {
+    report = null;
+    grid.forEach((g) => (g.cells = {} as typeof g.cells));
+  }
+  const finished = scan.status === "done" && !gated;
   const [history, example] = finished
     ? await Promise.all([
         scan.is_sample ? Promise.resolve([]) : scanHistory(scan.location_id as string | null),
@@ -100,6 +108,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
       createdAt: scan.created_at,
       history,
       example,
+      gated,
+      needsEmail,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

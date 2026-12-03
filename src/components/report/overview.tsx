@@ -66,7 +66,9 @@ export function ReportHero({
   celebrate,
   bubble,
   scanning,
+  full = false,
 }: {
+  full?: boolean;
   business: Business;
   engines: EngineId[];
   mood: Mood;
@@ -83,13 +85,13 @@ export function ReportHero({
       <div className="min-w-0">
         <span className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold tracking-wide uppercase">
           <span className={`size-2 rounded-full bg-accent ${scanning ? "pulse-ring" : ""}`} />
-          {scanning ? "Live AI scan" : "AI visibility report"}
+          {scanning ? "Live AI scan" : full ? "AI visibility report" : "Free AI visibility audit"}
         </span>
         <h1 className="mt-4 text-[clamp(34px,5.4vw,60px)] leading-[1.02] font-bold tracking-tight text-balance">
-          Your business&rsquo;s visibility across <span className="text-accent">AI</span>
+          Your business&rsquo;s AI visibility <span className="text-accent">report</span>
         </h1>
         <p className="mt-4 max-w-[34em] text-[clamp(15px,1.6vw,18px)] leading-relaxed text-muted">
-          A personalised analysis of how {b.name} appears across {enginesText}, with clear opportunities to grow.
+          A complete analysis of how {b.name} appears across {enginesText}, with actionable insights to grow your visibility and win more customers.
         </p>
         <div className="mt-5 inline-flex max-w-full items-center gap-3 rounded-2xl bg-white/70 py-3 pr-6 pl-3 shadow-[0_10px_30px_-20px_rgba(21,19,15,.35)]">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-black text-white">
@@ -103,6 +105,13 @@ export function ReportHero({
               {b.rating ? ` · ${b.rating.toFixed(1)}★ (${b.reviewCount ?? 0})` : ""}
             </span>
           </span>
+          {b.website && (
+            <a href={b.website} target="_blank" rel="noopener noreferrer" className="ml-1 grid size-9 shrink-0 place-items-center rounded-xl text-muted hover:bg-cream2 hover:text-accent" title="Open website">
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+              </svg>
+            </a>
+          )}
         </div>
       </div>
 
@@ -304,7 +313,7 @@ export function CompetitorCard({ report, you }: { report: ScanReport; you: strin
 
 /* ------------------------------------------------------------- insights */
 
-export function InsightsCard({ report, business, engines }: { report: ScanReport; business: Business; engines: EngineId[] }) {
+export function InsightsCard({ report, business, engines, title = "Key insights" }: { report: ScanReport; business: Business; engines: EngineId[]; title?: string }) {
   const answered = Math.max(1, report.answeredCount);
   const myShare = report.namedCount / answered;
   const ahead = report.competitors.filter((c) => c.mentions > report.namedCount);
@@ -347,7 +356,7 @@ export function InsightsCard({ report, business, engines }: { report: ScanReport
 
   return (
     <Reveal as="section" delay={80} className={`${card} p-6 sm:p-7`}>
-      <CardTitle>Key insights</CardTitle>
+      <CardTitle>{title}</CardTitle>
       <ul className="mt-3 divide-y divide-line/70">
         {items.map((it) => (
           <li key={it.title} className="flex gap-3.5 py-3.5">
@@ -757,6 +766,271 @@ function ChatIcon() {
     <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
       <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5Z" />
       <path d="M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* ---------------------------------------------------------- audit summary */
+
+export function AuditSummary({ report }: { report: ScanReport }) {
+  const ahead = report.competitors.filter((c) => c.mentions > report.namedCount).length;
+  const opp = report.score < 40 ? "High" : report.score < 70 ? "Medium" : "Steady";
+  const tiles = [
+    { icon: <GaugeIcon />, big: `${report.score}`, small: "/100", label: "AI visibility score" },
+    { icon: <ChatIcon />, big: `${report.namedCount} of ${report.answeredCount}`, small: "", label: "AI answers mention your business" },
+    { icon: <PeopleIcon />, big: `${ahead}`, small: "", label: ahead === 1 ? "Competitor mentioned more often" : "Competitors mentioned more often" },
+    { icon: <TrendIcon />, big: opp, small: "", label: opp === "Steady" ? "You’re ahead. Keep it that way" : "Growth opportunity in AI search" },
+  ];
+  return (
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 className="flex items-center gap-3 font-display text-2xl font-bold">
+          <LayersIcon />
+          Audit summary
+        </h2>
+        <p className="text-sm text-muted">A quick overview of your AI visibility, opportunities and next steps.</p>
+      </div>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {tiles.map((t, i) => (
+          <Reveal key={t.label} delay={i * 90} className={`${card} flex items-center gap-4 p-5`}>
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">{t.icon}</span>
+            <span className="min-w-0">
+              <b className="block font-display text-[26px] leading-none font-bold text-accent">
+                {t.big}
+                {t.small && <span className="text-base font-semibold text-ink">{t.small}</span>}
+              </b>
+              <span className="mt-1.5 block text-sm leading-snug text-muted">{t.label}</span>
+            </span>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------- recommendations section */
+
+export function RecommendationsSection({ fixes, hidden, href }: { fixes: Fix[]; hidden: number; href: string }) {
+  return (
+    <section className="grid items-center gap-8 md:grid-cols-[minmax(0,.8fr)_minmax(0,1.4fr)]">
+      <Reveal className="mx-auto w-full max-w-[380px]">
+        <ClipboardArt className="float w-full drop-shadow-[0_30px_40px_rgba(242,100,30,.25)]" />
+      </Reveal>
+      <Reveal delay={100} className="md:border-l md:border-line md:pl-8">
+        <h2 className="flex items-center gap-3 font-display text-[clamp(24px,3vw,32px)] font-bold">
+          <TargetIcon className="size-8 text-accent" />
+          Our recommendations
+        </h2>
+        <p className="mt-2 max-w-[56ch] text-muted">Take these high-impact actions to improve your AI visibility, get mentioned more often and win more customers from AI search.</p>
+        <ul className="mt-5 space-y-3">
+          {fixes.slice(0, 3).map((f, i) => (
+            <li key={f.key} className="pop flex gap-4 rounded-2xl border border-white/80 bg-white/90 p-4 shadow-[0_14px_30px_-24px_rgba(21,19,15,.5)]" style={{ ["--d" as string]: `${200 + i * 120}ms` }}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-accent2 to-accent text-white shadow">
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                  <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <span className="min-w-0">
+                <b className="block leading-snug">{f.title}</b>
+                <span className="mt-0.5 line-clamp-2 block text-sm leading-snug text-muted">{f.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {hidden > 0 && (
+          <Link href={href} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">
+            See all {hidden + Math.min(3, fixes.length)} recommendations in your action plan →
+          </Link>
+        )}
+      </Reveal>
+    </section>
+  );
+}
+
+/* --------------------------------------------------------------- dark CTA */
+
+export function DarkCta({ href, full }: { href: string; full: boolean }) {
+  return (
+    <Reveal as="section" className="relative grid items-center gap-6 overflow-hidden rounded-[26px] bg-[#16120F] p-6 text-white sm:p-8 md:grid-cols-[220px_1fr_auto] md:py-6">
+      <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 size-80 rounded-full bg-accent/45 blur-3xl glow" />
+      <LaptopArt className="relative mx-auto w-[190px] md:w-full" />
+      <div className="relative min-w-0">
+        <h2 className="font-display text-[clamp(26px,3.4vw,40px)] leading-[1.05] font-bold">
+          Ready to improve your <span className="text-accent2">AI visibility?</span>
+        </h2>
+        <p className="mt-2 max-w-[48ch] text-white/70">
+          {full ? "Your action plan is ready in your dashboard." : "Let Visibloom put a proven plan in place to get your business recommended by AI, and bring more customers to you."}
+        </p>
+      </div>
+      <div className="relative">
+        <Link href={href} className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white px-8 text-[17px] font-bold text-ink shadow-xl transition hover:bg-accent hover:text-white md:w-auto">
+          {full ? "Open my dashboard" : "Get your action plan"} <span aria-hidden>→</span>
+        </Link>
+        <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-xs text-white/80">
+          <li className="flex items-center gap-1.5">
+            <span className="text-accent2">⚡</span>More AI mentions
+          </li>
+          <li className="flex items-center gap-1.5">
+            <BarsIcon />
+            Higher local reach
+          </li>
+          <li className="flex items-center gap-1.5">
+            <PeopleIcon />
+            More customers
+          </li>
+        </ul>
+      </div>
+    </Reveal>
+  );
+}
+
+/* ------------------------------------------------------------- email gate */
+
+export function EmailGate({ token, business, done, onUnlocked }: { token: string; business: string; done: boolean; onUnlocked: () => void }) {
+  const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch(`/api/scans/${token}/lead`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, consent }) });
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (d.ok) onUnlocked();
+      else setErr(d.error ?? "Something went wrong. Please try again.");
+    } catch {
+      setErr("Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="pop relative overflow-hidden rounded-[26px] border border-white/70 bg-white/90 p-6 shadow-[0_40px_80px_-40px_rgba(21,19,15,.55)] backdrop-blur sm:p-8">
+      <div aria-hidden className="pointer-events-none absolute -top-20 -right-20 size-64 rounded-full bg-accent/20 blur-3xl glow" />
+      <div className="relative grid items-center gap-6 md:grid-cols-[1fr_1.1fr]">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent">
+            <span className={`size-2 rounded-full bg-accent ${done ? "" : "pulse-ring"}`} />
+            {done ? "Your report is ready" : "Scanning now"}
+          </span>
+          <h2 className="mt-3 font-display text-[clamp(24px,3vw,34px)] leading-[1.08] font-bold">
+            {done ? "Where should we send your free report?" : "Get your report the moment it’s ready"}
+          </h2>
+          <p className="mt-2 text-muted">
+            Enter your email to unlock {business}&rsquo;s full AI visibility audit: your score on every AI, who AI recommends instead, and your fix plan.
+          </p>
+        </div>
+        <form onSubmit={submit} className="space-y-3">
+          <label className="block">
+            <span className="sr-only">Email address</span>
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@yourbusiness.com"
+              className="h-14 w-full rounded-2xl border border-line bg-white px-5 text-[16px] shadow-inner outline-none focus:border-accent focus:ring-4 focus:ring-accent/15"
+            />
+          </label>
+          <label className="flex cursor-pointer items-start gap-3 text-sm text-muted">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#F2641E]" />
+            <span>Send me tips and updates to improve my AI visibility. Unsubscribe anytime.</span>
+          </label>
+          <button disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-accent to-accent2 text-[17px] font-bold text-white shadow-[0_16px_30px_-14px_rgba(242,100,30,.9)] hover:brightness-105 disabled:opacity-60">
+            {busy ? "Unlocking…" : done ? "Unlock my free report" : "Send me my report"} <span aria-hidden>→</span>
+          </button>
+          {err && <p className="text-sm text-bad">{err}</p>}
+          <p className="text-xs text-faint">Free. No credit card. We&rsquo;ll never share your email.</p>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------- illustrations */
+
+function ClipboardArt({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 320 300" className={className} aria-hidden>
+      <defs>
+        <linearGradient id="cb-board" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#8B7564" />
+          <stop offset="1" stopColor="#5E4B3E" />
+        </linearGradient>
+        <linearGradient id="cb-o" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FFA05C" />
+          <stop offset="1" stopColor="#F2641E" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="160" cy="282" rx="120" ry="12" fill="#F2641E" opacity=".12" />
+      <rect x="40" y="40" width="190" height="236" rx="26" fill="url(#cb-board)" transform="rotate(-8 135 158)" />
+      <rect x="58" y="58" width="156" height="204" rx="16" fill="#FFF8F1" transform="rotate(-8 135 158)" />
+      <g transform="rotate(-8 135 158)">
+        <rect x="104" y="28" width="64" height="34" rx="12" fill="url(#cb-o)" />
+        <circle cx="136" cy="36" r="6" fill="#FFE3CC" />
+        {[90, 140, 190].map((y, i) => (
+          <g key={y}>
+            <rect x="76" y={y} width="30" height="30" rx="8" fill={i < 2 ? "url(#cb-o)" : "#F6E3D3"} />
+            {i < 2 && <path d={`M83 ${y + 15} l6 6 l11 -12`} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
+            <rect x="116" y={y + 6} width="78" height="7" rx="3.5" fill="#E9D8C8" />
+            <rect x="116" y={y + 18} width="52" height="7" rx="3.5" fill="#F1E4D7" />
+          </g>
+        ))}
+      </g>
+      <g>
+        <circle cx="236" cy="212" r="56" fill="url(#cb-o)" />
+        <circle cx="236" cy="212" r="40" fill="#FFF3E8" />
+        <circle cx="236" cy="212" r="26" fill="url(#cb-o)" />
+        <circle cx="236" cy="212" r="12" fill="#FFF3E8" />
+        <path d="M236 212 292 150" stroke="#5E4B3E" strokeWidth="6" strokeLinecap="round" />
+        <path d="M288 138l14-4-4 14-10 6Z" fill="url(#cb-o)" />
+        <path d="M284 154l-12 2 2-12" fill="none" stroke="#F2641E" strokeWidth="5" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
+function LaptopArt({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 240 170" className={className} aria-hidden>
+      <defs>
+        <linearGradient id="lp-s" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#4A4440" />
+          <stop offset="1" stopColor="#2A2522" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="120" cy="160" rx="110" ry="10" fill="#F2641E" opacity=".35" />
+      <path d="M48 22h128a10 10 0 0 1 10 10v92H38V32a10 10 0 0 1 10-10Z" fill="url(#lp-s)" transform="rotate(-6 112 80)" />
+      <path d="M20 128h196l-12 20H36Z" fill="#C9BFB6" />
+      <path d="M20 128h196v4H20Z" fill="#E7DFD7" />
+      <g transform="translate(112 74) rotate(-6)">
+        {Array.from({ length: 8 }, (_, i) => (
+          <rect key={i} x="-2.5" y="-22" width="5" height="18" rx="2.5" fill="#F2641E" transform={`rotate(${i * 45})`} />
+        ))}
+        <circle r="4" fill="#F2641E" />
+      </g>
+    </svg>
+  );
+}
+
+function GaugeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+      <path d="M4 17a8 8 0 1 1 16 0" />
+      <path d="m12 17 4-6" />
+    </svg>
+  );
+}
+function LayersIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-8 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+      <path d="m12 3 9 5-9 5-9-5Z" />
+      <path d="m3 13 9 5 9-5" />
+      <path d="m3 17.5 9 5 9-5" opacity=".5" />
     </svg>
   );
 }
