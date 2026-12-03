@@ -1,10 +1,24 @@
-export type EngineId = "chatgpt" | "gemini" | "perplexity" | "google_aio";
+export type EngineId = "chatgpt" | "gemini" | "perplexity" | "google_aio" | "google_ai_mode" | "claude" | "grok";
 
 export const ENGINE_LABELS: Record<EngineId, string> = {
   chatgpt: "ChatGPT",
   gemini: "Gemini",
   perplexity: "Perplexity",
   google_aio: "Google AI Overviews",
+  google_ai_mode: "Google AI Mode",
+  claude: "Claude",
+  grok: "Grok",
+};
+
+/** Short names for tight spaces (table headers, phone grid). */
+export const ENGINE_SHORT: Record<EngineId, string> = {
+  chatgpt: "ChatGPT",
+  google_aio: "AI Overviews",
+  google_ai_mode: "AI Mode",
+  gemini: "Gemini",
+  perplexity: "Perplexity",
+  claude: "Claude",
+  grok: "Grok",
 };
 
 /** What we know about the business being scanned. */

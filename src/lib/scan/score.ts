@@ -5,10 +5,13 @@ import type { Business, EngineId, Prompt, ScanReport, ScoredAnswer } from "./typ
 // How much each engine counts toward the overall score (renormalised over the
 // engines that actually ran). Google's AI and ChatGPT reach the most people.
 export const ENGINE_WEIGHT: Record<EngineId, number> = {
-  google_aio: 0.3,
-  chatgpt: 0.3,
-  gemini: 0.2,
-  perplexity: 0.2,
+  chatgpt: 0.26,
+  google_aio: 0.22,
+  google_ai_mode: 0.12,
+  gemini: 0.14,
+  perplexity: 0.11,
+  claude: 0.08,
+  grok: 0.07,
 };
 
 /** Credit for being named, by position. Named first beats named fifth. */

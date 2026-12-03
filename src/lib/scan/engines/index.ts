@@ -1,5 +1,8 @@
 import type { EngineId } from "../types";
+import { claudeEngine } from "./claude";
 import { geminiEngine } from "./gemini";
+import { googleAiModeEngine } from "./google-ai-mode";
+import { grokEngine } from "./grok";
 import { googleAioEngine } from "./google-aio";
 import { openaiEngine } from "./openai";
 import { perplexityEngine } from "./perplexity";
@@ -8,7 +11,7 @@ import type { Engine } from "./types";
 
 export type { Engine } from "./types";
 
-const REAL: Engine[] = [openaiEngine, geminiEngine, perplexityEngine, googleAioEngine];
+const REAL: Engine[] = [openaiEngine, googleAioEngine, googleAiModeEngine, geminiEngine, perplexityEngine, claudeEngine, grokEngine];
 
 /**
  * Engines to use for a scan. Real engines whose keys are set; if NONE are set
@@ -19,6 +22,6 @@ const REAL: Engine[] = [openaiEngine, geminiEngine, perplexityEngine, googleAioE
 export function enginesForScan(): { engines: Engine[]; sample: boolean } {
   const real = REAL.filter((e) => e.available());
   if (real.length && process.env.SCAN_SAMPLE_MODE !== "1") return { engines: real, sample: false };
-  const ids: EngineId[] = ["chatgpt", "gemini", "perplexity", "google_aio"];
+  const ids: EngineId[] = ["chatgpt", "google_aio", "google_ai_mode", "gemini", "perplexity", "claude", "grok"];
   return { engines: ids.map(sampleEngine), sample: true };
 }

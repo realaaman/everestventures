@@ -5,45 +5,41 @@ import type { Engine } from "./types";
 
 // Google AI Overviews have no official API. DataForSEO returns the live Google
 // results page for a location, including the AI Overview when Google shows one.
-type AioItem = {
+export type AioItem = {
   type?: string;
   text?: string;
   markdown?: string;
   items?: AioItem[];
   references?: { url?: string; title?: string; domain?: string }[];
 };
-type DfsRes = { tasks?: { status_code?: number; status_message?: string; result?: { items?: AioItem[] }[] }[] };
+export type DfsRes = { tasks?: { status_code?: number; status_message?: string; result?: { items?: AioItem[] }[] }[] };
 
-function collectText(item: AioItem): string {
+export function collectText(item: AioItem): string {
   if (item.markdown) return item.markdown;
   return [item.text ?? "", ...(item.items ?? []).map(collectText)].filter(Boolean).join("\n");
 }
-function collectRefs(item: AioItem): Citation[] {
+export function collectRefs(item: AioItem): Citation[] {
   const own = (item.references ?? [])
     .filter((r) => r.url)
     .map((r) => ({ url: r.url!, title: r.title, domain: (r.domain ?? domainOf(r.url!)).replace(/^www\./, "") }));
   return [...own, ...(item.items ?? []).flatMap(collectRefs)];
 }
 
+export const dfsAuth = () => `Basic ${Buffer.from(`${process.env.DATAFORSEO_LOGIN}:${process.env.DATAFORSEO_PASSWORD}`).toString("base64")}`;
+export const dfsLocation = (b: { lat?: number; lng?: number }) =>
+  b.lat !== undefined && b.lng !== undefined ? { location_coordinate: `${b.lat},${b.lng}` } : { location_name: "United States" };
+
 export const googleAioEngine: Engine = {
   id: "google_aio",
   available: () => Boolean(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD),
   async ask(prompt, b) {
     const started = Date.now();
-    const auth = Buffer.from(`${process.env.DATAFORSEO_LOGIN}:${process.env.DATAFORSEO_PASSWORD}`).toString("base64");
-    const task: Record<string, unknown> = {
-      keyword: prompt,
-      language_code: "en",
-      device: "mobile",
-      load_async_ai_overview: true,
-    };
-    if (b.lat !== undefined && b.lng !== undefined) task.location_coordinate = `${b.lat},${b.lng}`;
-    else task.location_name = "United States";
+    const task = { keyword: prompt, language_code: "en", device: "mobile", load_async_ai_overview: true, ...dfsLocation(b) };
 
     const res = await postJson<DfsRes>(
       "https://api.dataforseo.com/v3/serp/google/organic/live/advanced",
       [task],
-      { Authorization: `Basic ${auth}` },
+      { Authorization: dfsAuth() },
       120_000,
     );
     const t = res.tasks?.[0];

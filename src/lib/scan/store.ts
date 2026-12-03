@@ -259,3 +259,10 @@ export async function claimScan(token: string, userId: string) {
   await db.from("scans").update({ requested_by: userId }).eq("share_token", token).is("requested_by", null);
   return { ok: true as const };
 }
+
+/** Is this user a member of the org that owns the location? (Full report access.) */
+export async function isOwnerOf(orgId: string | null | undefined, userId: string | undefined) {
+  if (!orgId || !userId) return false;
+  const { data } = await supabaseAdmin().from("org_members").select("org_id").eq("org_id", orgId).eq("user_id", userId).limit(1).maybeSingle();
+  return Boolean(data);
+}

@@ -21,7 +21,7 @@ function competitorPool(b: Business) {
 
 export function sampleEngine(id: EngineId): Engine {
   // Engines differ in how often they "know" the business, so the demo shows contrast.
-  const reach: Record<EngineId, number> = { chatgpt: 0.35, gemini: 0.55, perplexity: 0.45, google_aio: 0.3 };
+  const reach: Record<EngineId, number> = { chatgpt: 0.35, gemini: 0.55, perplexity: 0.45, google_aio: 0.3, google_ai_mode: 0.4, claude: 0.3, grok: 0.25 };
   return {
     id,
     available: () => true,

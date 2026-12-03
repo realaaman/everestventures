@@ -503,3 +503,9 @@ alter table scans
 
 -- A retried job must not store the same answer twice.
 create unique index scan_answers_once on scan_answers (scan_id, prompt_id, engine, run_index);
+-- 20261203000300_more_engines.sql
+
+-- 20261203000300_more_engines.sql
+-- More AI engines: Grok and Google AI Mode (Claude and Copilot already exist).
+alter type ai_engine add value if not exists 'grok';
+alter type ai_engine add value if not exists 'google_ai_mode';

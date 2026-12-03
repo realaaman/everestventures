@@ -124,7 +124,7 @@ describe("score", () => {
       { ...ans("google_aio", 0, false, null), noAnswer: true },
     ]);
     expect(r.engineScores).toEqual({ chatgpt: 100, perplexity: 0 });
-    expect(r.score).toBe(60); // 100*0.3 / (0.3+0.2)
+    expect(r.score).toBe(70); // 100*0.26 / (0.26+0.11)
     expect(r.answeredCount).toBe(4);
   });
   it("tallies competitors and cited sources", () => {

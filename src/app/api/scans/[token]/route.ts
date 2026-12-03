@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { failScan, scanByToken } from "@/lib/scan/store";
+import { failScan, isOwnerOf, scanByToken } from "@/lib/scan/store";
+import { FREE_QUESTIONS, redactBusiness, redactReport } from "@/lib/scan/redact";
+import { supabaseServer } from "@/lib/supabase/server";
 import { buildFixes } from "@/lib/scan/fixes";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 
@@ -61,11 +63,21 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
   }
 
   const loc = scan.locations as unknown as { org_id: string | null } | null;
+  // Full report only for the owner (signed in, location claimed into their org).
+  const { data: auth } = await (await supabaseServer()).auth.getClaims();
+  const full = await isOwnerOf(loc?.org_id, auth?.claims?.sub);
+  const fullFixes = report?.fixes?.length ?? 0;
+  if (!full) {
+    grid.forEach((g, i) => {
+      if (i >= FREE_QUESTIONS) g.text = "";
+    });
+    report = redactReport(report);
+  }
   return NextResponse.json(
     {
       status: scan.status,
       sample: scan.is_sample,
-      business: scan.business,
+      business: full ? scan.business : redactBusiness(scan.business as Business),
       engines,
       done: answers.length,
       total: scan.total_answers,
@@ -73,6 +85,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
       report,
       error: scan.status === "failed" ? scan.error : null,
       claimed: Boolean(loc?.org_id),
+      full,
+      totalFixes: fullFixes,
       issues,
       createdAt: scan.created_at,
     },

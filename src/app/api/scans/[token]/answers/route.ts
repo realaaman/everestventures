@@ -1,14 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/server";
+import { isOwnerOf } from "@/lib/scan/store";
+import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 
 // The actual AI answers behind a report ("show me what ChatGPT said").
-// Same access rule as the report: anyone holding the share token.
+// Owner only: the full answers are part of the paid/claimed report.
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
   if (!/^[a-f0-9]{64}$/.test(token)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const db = supabaseAdmin();
-  const { data: scan } = await db.from("scans").select("id, scan_prompts(id, text, position)").eq("share_token", token).maybeSingle();
+  const { data: scan } = await db.from("scans").select("id, locations(org_id), scan_prompts(id, text, position)").eq("share_token", token).maybeSingle();
   if (!scan) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const { data: auth } = await (await supabaseServer()).auth.getClaims();
+  const org = (scan.locations as unknown as { org_id: string | null } | null)?.org_id;
+  if (!(await isOwnerOf(org, auth?.claims?.sub))) {
+    return NextResponse.json({ error: "Save this report to your account to see the full AI answers." }, { status: 403 });
+  }
   const { data: answers } = await db
     .from("scan_answers")
     .select("prompt_id, engine, run_index, model, raw_text, target_named, target_position, no_answer, error, answer_mentions(name, position, is_target), answer_citations(url, domain, title)")
