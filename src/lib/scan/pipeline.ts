@@ -30,7 +30,7 @@ async function pool<T>(jobs: (() => Promise<T>)[], limit: number): Promise<T[]> 
 
 // At most this many requests in flight per engine (per server process), so a
 // new API account's rate limits aren't hit all at once.
-const PER_ENGINE = 4;
+const PER_ENGINE = 8;
 const inFlight = new Map<EngineId, number>();
 const waiting = new Map<EngineId, (() => void)[]>();
 async function acquire(id: EngineId) {

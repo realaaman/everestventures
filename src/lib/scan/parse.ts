@@ -77,7 +77,10 @@ export function parseAnswer(answer: RawAnswer, business: Business, matcher?: Nam
   const isTarget = matcher ?? nameMatcher(business.name, { city: business.city, website: business.website });
   const businesses = extractBusinesses(answer.text);
   const idx = businesses.findIndex((b) => isTarget(b));
-  const targetNamed = idx >= 0 || isTarget(answer.text);
+  // Outside a list of names, only the full name or the website counts: "north Austin"
+  // in a sentence is not "North Austin Dentistry".
+  const strict = nameMatcher(business.name, { city: business.city, website: business.website, strict: true });
+  const targetNamed = idx >= 0 || strict(answer.text);
   return {
     targetNamed,
     targetPosition: idx >= 0 ? idx + 1 : null,

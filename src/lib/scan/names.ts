@@ -12,6 +12,12 @@ const GENERIC = new Set([
   "plumber", "plumbers", "electric", "electrical", "roofing", "auto", "repair", "medical",
   "health", "wellness", "fitness", "gym", "pet", "vet", "veterinary", "hospital", "smile",
   "smiles", "best", "local", "pro", "pros", "solutions", "and", "of", "at", "on", "in",
+  // Places and directions describe where, not who ("North Austin Dentistry").
+  "north", "south", "east", "west", "northwest", "northeast", "southwest", "southeast", "central",
+  "downtown", "uptown", "midtown", "city", "county", "valley", "hills", "park", "lake", "river",
+  "creek", "village", "square", "plaza", "main", "street", "avenue", "metro", "area", "greater",
+  "new", "modern", "premier", "advanced", "complete", "total", "gentle", "quality", "general",
+  "cosmetic", "pediatric", "kids", "childrens", "emergency", "affordable", "top", "first",
 ]);
 
 export function normalize(s: string): string {
@@ -42,14 +48,16 @@ export type NameMatcher = (text: string) => boolean;
  *     "Lone Star Dental"), never the city or category words alone,
  *  3. the website's domain ("austindentalstudio.com").
  */
-export function nameMatcher(name: string, opts: { city?: string; website?: string } = {}): NameMatcher {
+export function nameMatcher(name: string, opts: { city?: string; website?: string; strict?: boolean } = {}): NameMatcher {
   const full = normalize(name);
   const cityWords = new Set(normalize(opts.city ?? "").split(" ").filter(Boolean));
   const core = full
     .split(" ")
     .filter((w) => !GENERIC.has(w) && !cityWords.has(w))
     .join(" ");
-  const useCore = core !== full && core.replace(/ /g, "").length >= 5 && core.split(" ").length >= 1;
+  // The core alone must be specific: two words, or one long distinctive word.
+  // In free text (strict) only the full name or website counts.
+  const useCore = !opts.strict && core !== full && core.replace(/ /g, "").length >= 5;
 
   let domain = "";
   if (opts.website) {

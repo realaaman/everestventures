@@ -20,6 +20,8 @@ export const openaiEngine: Engine = {
       {
         model,
         instructions: answerStyle(b),
+        // Low reasoning effort: the app's quick answers, and ~2–3× faster per question.
+        ...(/^(gpt-5|o\d)/.test(model) ? { reasoning: { effort: "low" } } : {}),
         input: prompt,
         tools: [
           {

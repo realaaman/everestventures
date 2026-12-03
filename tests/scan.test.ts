@@ -156,3 +156,15 @@ describe("real-answer quirks", () => {
     expect(extractBusinesses(text)).toEqual(["Emergency Dentist of Austin", "Craft of Dentistry"]);
   });
 });
+
+describe("no false matches from place words", () => {
+  it("'North Austin Dentistry' is not named by 'north Austin' in a sentence", async () => {
+    const { parseAnswer } = await import("@/lib/scan/parse");
+    const b = { name: "North Austin Dentistry", category: "Dentist", city: "Austin", country: "US" };
+    const raw = { engine: "chatgpt" as const, model: "x", citations: [], latencyMs: 0,
+      text: "- **Walden Dental** — North/Avery Ranch.\n- **Toothbar** — covers north Austin and downtown." };
+    expect(parseAnswer(raw, b).targetNamed).toBe(false);
+    const hit = { ...raw, text: "1. **North Austin Dentistry** — best all-around." };
+    expect(parseAnswer(hit, b)).toMatchObject({ targetNamed: true, targetPosition: 1 });
+  });
+});

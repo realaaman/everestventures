@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { scanByToken } from "@/lib/scan/store";
+import { failScan, scanByToken } from "@/lib/scan/store";
 import { buildFixes } from "@/lib/scan/fixes";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 
@@ -10,6 +10,15 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
   const found = await scanByToken(token);
   if (!found) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const { scan, answers } = found;
+
+  // A scan still "running" long after any scan should finish was cut off
+  // (server time limit, deploy). Say so instead of spinning forever.
+  if ((scan.status === "running" || scan.status === "queued") && Date.now() - Date.parse(scan.created_at) > 12 * 60_000) {
+    const msg = "This scan was interrupted before it finished. Please run it again.";
+    await failScan(scan.id, msg);
+    scan.status = "failed";
+    scan.error = msg;
+  }
 
   const prompts = [...(scan.scan_prompts as { id: string; text: string; position: number }[])].sort((a, b) => a.position - b.position);
   const engines = scan.engines as EngineId[];
