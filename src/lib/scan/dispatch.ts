@@ -22,7 +22,7 @@ export async function dispatchScan(scanId: string) {
       await markRunning(scanId);
       const scan = await loadScan(scanId);
       const { report } = await runScan(scan.business, scan.plan, (a) => saveAnswer(scan, a));
-      await finishScan(scanId, report);
+      await finishScan(scan, report);
     } catch (e) {
       await failScan(scanId, e instanceof Error ? e.message : "Scan failed");
     }

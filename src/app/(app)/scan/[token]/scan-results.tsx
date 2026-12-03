@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Fix } from "@/lib/scan/fixes";
 import { ENGINE_LABELS, type Business, type EngineId, type ScanReport } from "@/lib/scan/types";
 
 type Cell = { done: number; scored: number; named: number; best: number | null; failed: number };
@@ -205,6 +206,16 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         </div>
       </section>
 
+      {done && data.report!.fixes && data.report!.fixes.length > 0 && (
+        <FixList
+          fixes={data.report!.fixes}
+          prompts={data.grid.map((g) => g.text)}
+          full={data.claimed && signedIn}
+          saveHref={signedIn ? `/scan/${token}/claim` : `/login?next=${encodeURIComponent(`/scan/${token}/claim`)}`}
+          sample={data.sample}
+        />
+      )}
+
       {done && (
         <div className="grid gap-6 md:grid-cols-2">
           <section className="rounded-card border border-line bg-card p-6 sm:p-8">
@@ -392,6 +403,74 @@ function WebsiteFindings({ site }: { site: NonNullable<Business["site"]> }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+const LEVER_LABEL: Record<Fix["lever"], string> = {
+  citations: "Citations",
+  reviews: "Reviews",
+  listings: "Listings",
+  content: "Content",
+  technical: "Website",
+  profile: "Google profile",
+};
+const EFFORT_LABEL = { low: "Quick win", medium: "Some work", high: "Bigger project" } as const;
+
+function FixList({ fixes, prompts, full, saveHref, sample }: { fixes: Fix[]; prompts: string[]; full: boolean; saveHref: string; sample: boolean }) {
+  const shown = full ? fixes : fixes.slice(0, 3);
+  const hidden = fixes.length - shown.length;
+  return (
+    <section className="rounded-card border border-line bg-card p-6 sm:p-8">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-xl font-bold">Your fix list</h2>
+          <p className="mt-1 text-sm text-muted">
+            What to change so AI names you, most impact first{sample ? " (based on the demo answers)" : ""}.
+          </p>
+        </div>
+        <span className="text-sm text-faint">{fixes.length} fixes</span>
+      </div>
+      <ol className="mt-5 space-y-3">
+        {shown.map((f, n) => {
+          const helps = f.promptIndexes.length && f.promptIndexes.length < prompts.length ? f.promptIndexes.map((i) => prompts[i]).filter(Boolean) : [];
+          return (
+            <li key={f.key} className="flex gap-4 rounded-xl bg-cream2 p-4">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-display text-sm font-bold text-white">{n + 1}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold">{f.title}</h3>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-muted">{LEVER_LABEL[f.lever]}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${f.effort === "low" ? "bg-good/10 text-good" : "bg-white text-muted"}`}>
+                    {EFFORT_LABEL[f.effort]}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-muted">{f.detail}</p>
+                {helps.length > 0 && (
+                  <p className="mt-2 text-xs text-faint">
+                    Helps with: {helps.slice(0, 3).map((h) => `“${h}”`).join(", ")}
+                    {helps.length > 3 ? ` and ${helps.length - 3} more` : ""}
+                  </p>
+                )}
+              </div>
+              <div className="hidden shrink-0 text-right sm:block" title="Estimated impact on your AI visibility">
+                <p className="font-display text-lg font-bold leading-none">{f.impact}</p>
+                <p className="mt-1 text-[11px] text-faint">impact</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {hidden > 0 && (
+        <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-dashed border-line p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted">
+            <b className="text-ink">{hidden} more fix{hidden === 1 ? "" : "es"}</b> in your full list. Save the report to see them and track progress.
+          </p>
+          <Link href={saveHref} className="inline-flex h-10 shrink-0 items-center rounded-full bg-black px-5 text-sm font-semibold text-[#FBF7F0] hover:bg-accent">
+            See all fixes
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

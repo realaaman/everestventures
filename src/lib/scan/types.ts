@@ -75,4 +75,5 @@ export type ScanReport = {
   }[];
   competitors: { name: string; mentions: number; share: number }[];
   sources: { domain: string; citations: number; mentionsTarget: number }[];
+  fixes?: import("./fixes").Fix[];            // added when the scan finishes
 };

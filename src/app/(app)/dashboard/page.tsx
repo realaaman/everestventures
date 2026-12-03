@@ -51,7 +51,7 @@ async function Overview() {
   const supabase = await supabaseServer();
   const { data: memberships } = await supabase
     .from("org_members")
-    .select("role, orgs(id, name, locations(id, name, city, plan, scans(score, status, share_token, created_at, is_sample)))")
+    .select("role, orgs(id, name, locations(id, name, city, plan, scans(score, status, share_token, created_at, is_sample), fixes(id, title, lever, impact, effort, status)))")
     .limit(1);
 
   const org = memberships?.[0]?.orgs as unknown as
@@ -64,6 +64,7 @@ async function Overview() {
           city: string | null;
           plan: string;
           scans: { score: number | null; status: string; share_token: string; created_at: string; is_sample: boolean }[];
+          fixes: { id: string; title: string; lever: string; impact: number | null; effort: string | null; status: string }[];
         }[];
       }
     | undefined;
@@ -103,6 +104,7 @@ async function Overview() {
           </ol>
         </section>
       ) : (
+        <>
         <ul className="mt-8 grid gap-4 md:grid-cols-2">
           {locations.map((l) => {
             const latest = [...(l.scans ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -128,8 +130,52 @@ async function Overview() {
             );
           })}
         </ul>
+        <FixPanel locations={locations} />
+        </>
       )}
     </>
+  );
+}
+
+function FixPanel({
+  locations,
+}: {
+  locations: { id: string; name: string; fixes: { id: string; title: string; lever: string; impact: number | null; effort: string | null; status: string }[] }[];
+}) {
+  const open = locations
+    .flatMap((l) => (l.fixes ?? []).map((f) => ({ ...f, location: l.name })))
+    .filter((f) => f.status === "todo" || f.status === "in_progress")
+    .sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0));
+  const multi = locations.length > 1;
+  return (
+    <section className="mt-8 rounded-card border border-line bg-card p-6 sm:p-8">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-xl font-bold">Your fix list</h2>
+          <p className="mt-1 text-sm text-muted">What to change so AI names you, most impact first.</p>
+        </div>
+        <span className="text-sm text-faint">{open.length} open</span>
+      </div>
+      {open.length === 0 ? (
+        <p className="mt-5 rounded-xl bg-cream2 p-4 text-sm text-muted">
+          Your fixes appear here after a real scan finishes. Demo scans don&rsquo;t create fixes.
+        </p>
+      ) : (
+        <ol className="mt-5 space-y-2">
+          {open.slice(0, 8).map((f, n) => (
+            <li key={f.id} className="flex items-center gap-4 rounded-xl bg-cream2 px-4 py-3">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white">{n + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{f.title}</p>
+                {multi && <p className="text-xs text-faint">{f.location}</p>}
+              </div>
+              {f.effort === "low" && <span className="hidden rounded-full bg-good/10 px-2 py-0.5 text-[11px] font-semibold text-good sm:inline">Quick win</span>}
+              <span className="shrink-0 font-display font-bold">{f.impact ?? "—"}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 

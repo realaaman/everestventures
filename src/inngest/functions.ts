@@ -52,7 +52,7 @@ export const runScanJob = inngest.createFunction(
 
     return step.run("score", async () => {
       const report = buildReport(scan.business, scan.plan.prompts, answers);
-      await finishScan(scanId, report);
+      await finishScan(scan, report);
       return { score: report.score };
     });
   },

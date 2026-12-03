@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { buildFixes } from "./fixes";
 import type { ScanPlan } from "./pipeline";
 import type { Business, ScanReport, ScoredAnswer } from "./types";
 
@@ -170,17 +171,49 @@ export async function saveAnswer(scan: LoadedScan, a: ScoredAnswer) {
   }
 }
 
-export async function finishScan(scanId: string, report: ScanReport) {
-  await supabaseAdmin()
+/**
+ * Score is final: build the fix list, store it on the report and in `fixes`.
+ * Re-scans replace the location's open (todo) fixes; fixes the owner already
+ * started, finished or dismissed are kept and not re-added.
+ */
+export async function finishScan(scan: LoadedScan, report: ScanReport) {
+  const db = supabaseAdmin();
+  const fixes = buildFixes(scan.business, report);
+  const full: ScanReport = { ...report, fixes };
+  await db
     .from("scans")
     .update({
       status: "done",
       score: report.score,
       engine_scores: report.engineScores,
-      report,
+      report: full,
       finished_at: new Date().toISOString(),
     })
-    .eq("id", scanId);
+    .eq("id", scan.id);
+
+  // Sample scans never create real to-dos.
+  if (scan.plan.sample || !fixes.length) return;
+  const { data: s } = await db.from("scans").select("location_id").eq("id", scan.id).single();
+  if (!s) return;
+  const { data: existing } = await db.from("fixes").select("title, status").eq("location_id", s.location_id);
+  const handled = new Set((existing ?? []).filter((f) => f.status !== "todo").map((f) => f.title));
+  await db.from("fixes").delete().eq("location_id", s.location_id).eq("status", "todo");
+  const rows = fixes
+    .filter((f) => !handled.has(f.title))
+    .map((f) => ({
+      location_id: s.location_id,
+      scan_id: scan.id,
+      lever: f.lever,
+      title: f.title,
+      detail: f.detail,
+      impact: f.impact,
+      effort: f.effort,
+      target_prompt_ids: f.promptIndexes.map((i) => scan.promptIds[i]).filter(Boolean),
+    }));
+  if (rows.length) {
+    const { error } = await db.from("fixes").insert(rows);
+    if (error) console.error("Could not save fixes", error.message);
+  }
 }
 
 export async function failScan(scanId: string, message: string) {
