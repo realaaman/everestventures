@@ -1,190 +1,104 @@
-import Link from "next/link";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/env";
+import { exampleAnswer } from "@/lib/scan/store";
+import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import { supabaseServer } from "@/lib/supabase/server";
+import { setFixStatus } from "./actions";
+import { DashboardShell, type DashFix, type DashScan } from "./dashboard-shell";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage() {
+export default function DashboardPage({ searchParams }: { searchParams: Promise<{ loc?: string }> }) {
+  if (!isSupabaseConfigured) {
+    return <p className="m-10 rounded-card bg-card p-6 text-muted">Supabase isn&rsquo;t configured yet.</p>;
+  }
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-line bg-cream2/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-5">
-          <Link href="/" className="font-display text-lg font-bold tracking-tight">
-            Visibloom<span className="text-accent">.</span>
-          </Link>
-          <Suspense fallback={<span className="h-4 w-40 animate-pulse rounded bg-line" />}>
-            <Account />
-          </Suspense>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[1180px] px-5 py-10">
-        {isSupabaseConfigured ? (
-          <Suspense fallback={<DashboardSkeleton />}>
-            <Overview />
-          </Suspense>
-        ) : (
-          <p className="rounded-card bg-card p-6 text-muted">Supabase isn&rsquo;t configured yet.</p>
-        )}
-      </main>
-    </div>
+    <Suspense fallback={<DashboardSkeleton />}>
+      <Dashboard searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function Account() {
-  if (!isSupabaseConfigured) return null;
+type Loc = {
+  id: string;
+  name: string;
+  city: string | null;
+  plan: string;
+  google_place_id: string | null;
+  scans: { id: string; score: number | null; status: string; share_token: string; created_at: string; finished_at: string | null; is_sample: boolean }[];
+  fixes: DashFix[];
+};
+
+async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: string }> }) {
   const user = await requireUser();
-  return (
-    <form action="/auth/signout" method="post" className="flex items-center gap-4 text-sm">
-      <span className="hidden text-muted sm:inline">{user.email}</span>
-      <button className="rounded-full border border-line bg-white px-4 py-2 font-semibold hover:bg-cream">
-        Sign out
-      </button>
-    </form>
-  );
-}
-
-async function Overview() {
-  await requireUser();
+  const { loc: wanted } = await searchParams;
   const supabase = await supabaseServer();
   const { data: memberships } = await supabase
     .from("org_members")
-    .select("role, orgs(id, name, locations(id, name, city, plan, scans(score, status, share_token, created_at, is_sample), fixes(id, title, lever, impact, effort, status)))")
+    .select(
+      "role, orgs(id, name, locations(id, name, city, plan, google_place_id, scans(id, score, status, share_token, created_at, finished_at, is_sample), fixes(id, title, detail, lever, impact, effort, status, created_at)))",
+    )
     .limit(1);
-
-  const org = memberships?.[0]?.orgs as unknown as
-    | {
-        id: string;
-        name: string;
-        locations: {
-          id: string;
-          name: string;
-          city: string | null;
-          plan: string;
-          scans: { score: number | null; status: string; share_token: string; created_at: string; is_sample: boolean }[];
-          fixes: { id: string; title: string; lever: string; impact: number | null; effort: string | null; status: string }[];
-        }[];
-      }
-    | undefined;
+  const org = memberships?.[0]?.orgs as unknown as { id: string; name: string; locations: Loc[] } | undefined;
   const locations = org?.locations ?? [];
+  const loc = locations.find((l) => l.id === wanted) ?? locations[0];
+
+  // The selected location's latest finished scan: the full report behind the dashboard.
+  const scans: DashScan[] = [...(loc?.scans ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const latestDone = scans.find((s) => s.status === "done");
+  let report: ScanReport | null = null;
+  let business: Business | null = null;
+  let engines: EngineId[] = [];
+  let example = null;
+  if (latestDone) {
+    const { data: s } = await supabase.from("scans").select("report, business, engines, scan_prompts(id, text, position)").eq("id", latestDone.id).maybeSingle();
+    report = (s?.report as ScanReport | null) ?? null;
+    business = (s?.business as Business | null) ?? null;
+    engines = (s?.engines as EngineId[] | null) ?? [];
+    const prompts = [...((s?.scan_prompts as { id: string; text: string; position: number }[] | null) ?? [])].sort((a, b) => a.position - b.position);
+    example = await exampleAnswer(latestDone.id, prompts).catch(() => null);
+  }
+  const history = scans
+    .filter((s) => s.status === "done" && !s.is_sample && s.score !== null)
+    .map((s) => ({ date: s.finished_at ?? s.created_at, score: s.score as number }))
+    .reverse();
 
   return (
-    <>
-      <p className="text-sm font-semibold text-muted">{org?.name ?? "Your business"}</p>
-      <h1 className="mt-1 text-[clamp(28px,4vw,40px)] leading-[1.05] font-bold">
-        {locations.length ? "Your AI visibility" : "Let’s see what AI says about you"}
-      </h1>
-
-      {locations.length === 0 ? (
-        <section className="mt-8 grid gap-6 rounded-card border border-line bg-card p-8 md:grid-cols-[1.2fr_1fr] md:items-center">
-          <div>
-            <h2 className="text-xl font-bold">Add your first location</h2>
-            <p className="mt-2 max-w-[52ch] text-muted">
-              Find your business on Google and we&rsquo;ll ask ChatGPT, Gemini, Perplexity and
-              Google&rsquo;s AI the questions your customers ask, then show you who they recommend.
-            </p>
-            <Link
-              href="/scan"
-              className="mt-6 inline-flex h-12 items-center rounded-full bg-black px-6 font-semibold text-[#FBF7F0] hover:bg-accent"
-            >
-              Run my free scan
-            </Link>
-          </div>
-          <ol className="space-y-3 text-sm">
-            {["Find your business", "We ask 4 AI engines", "See your score & fixes"].map((s, i) => (
-              <li key={s} className="flex items-center gap-3 rounded-xl bg-cream2 p-3">
-                <span className="grid size-7 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white">
-                  {i + 1}
-                </span>
-                {s}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : (
-        <>
-        <ul className="mt-8 grid gap-4 md:grid-cols-2">
-          {locations.map((l) => {
-            const latest = [...(l.scans ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-            return (
-              <li key={l.id} className="flex items-center justify-between gap-4 rounded-card border border-line bg-card p-6">
-                <div className="min-w-0">
-                  <p className="truncate font-display text-lg font-bold">{l.name}</p>
-                  <p className="text-sm text-muted">
-                    {l.city ?? "—"} · {l.plan} plan
-                    {latest?.is_sample ? " · demo scan" : ""}
-                  </p>
-                  {latest && (
-                    <Link href={`/scan/${latest.share_token}`} className="mt-3 inline-block text-sm font-semibold text-accent hover:underline">
-                      {latest.status === "done" ? "View latest report" : "Scan in progress…"}
-                    </Link>
-                  )}
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-display text-4xl font-bold leading-none">{latest?.score ?? "—"}</p>
-                  <p className="mt-1 text-xs text-faint">AI visibility</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        <FixPanel locations={locations} />
-        </>
-      )}
-    </>
-  );
-}
-
-function FixPanel({
-  locations,
-}: {
-  locations: { id: string; name: string; fixes: { id: string; title: string; lever: string; impact: number | null; effort: string | null; status: string }[] }[];
-}) {
-  const open = locations
-    .flatMap((l) => (l.fixes ?? []).map((f) => ({ ...f, location: l.name })))
-    .filter((f) => f.status === "todo" || f.status === "in_progress")
-    .sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0));
-  const multi = locations.length > 1;
-  return (
-    <section className="mt-8 rounded-card border border-line bg-card p-6 sm:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-xl font-bold">Your fix list</h2>
-          <p className="mt-1 text-sm text-muted">What to change so AI names you, most impact first.</p>
-        </div>
-        <span className="text-sm text-faint">{open.length} open</span>
-      </div>
-      {open.length === 0 ? (
-        <p className="mt-5 rounded-xl bg-cream2 p-4 text-sm text-muted">
-          Your fixes appear here after a real scan finishes. Demo scans don&rsquo;t create fixes.
-        </p>
-      ) : (
-        <ol className="mt-5 space-y-2">
-          {open.slice(0, 8).map((f, n) => (
-            <li key={f.id} className="flex items-center gap-4 rounded-xl bg-cream2 px-4 py-3">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white">{n + 1}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{f.title}</p>
-                {multi && <p className="text-xs text-faint">{f.location}</p>}
-              </div>
-              {f.effort === "low" && <span className="hidden rounded-full bg-good/10 px-2 py-0.5 text-[11px] font-semibold text-good sm:inline">Quick win</span>}
-              <span className="shrink-0 font-display font-bold">{f.impact ?? "—"}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+    <DashboardShell
+      email={user.email ?? ""}
+      orgName={org?.name ?? "Your business"}
+      locations={locations.map((l) => ({ id: l.id, name: l.name, city: l.city, plan: l.plan, score: [...l.scans].sort((a, b) => b.created_at.localeCompare(a.created_at)).find((s) => s.status === "done")?.score ?? null }))}
+      selected={loc ? { id: loc.id, name: loc.name, city: loc.city, plan: loc.plan, placeId: loc.google_place_id } : null}
+      scans={scans}
+      report={report}
+      business={business}
+      engines={engines}
+      history={history}
+      example={example}
+      fixes={loc?.fixes ?? []}
+      setFixStatus={setFixStatus}
+    />
   );
 }
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-4" aria-busy>
-      <div className="h-4 w-32 animate-pulse rounded bg-line" />
-      <div className="h-10 w-80 animate-pulse rounded bg-line" />
-      <div className="h-48 animate-pulse rounded-card bg-card" />
+    <div className="flex min-h-dvh">
+      <div className="hidden w-[264px] shrink-0 border-r border-line bg-cream2 lg:block" />
+      <div className="flex-1 space-y-5 p-8" aria-busy>
+        <div className="h-10 w-72 animate-pulse rounded-xl bg-line" />
+        <div className="h-56 animate-pulse rounded-[22px] bg-white/70" />
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="h-52 animate-pulse rounded-[22px] bg-white/70" />
+          <div className="h-52 animate-pulse rounded-[22px] bg-white/70" />
+        </div>
+        <Link href="/" className="sr-only">
+          Home
+        </Link>
+      </div>
     </div>
   );
 }

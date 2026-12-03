@@ -12,7 +12,7 @@ import { ENGINE_LABELS, ENGINE_SHORT, type Business, type EngineId, type ScanRep
 // competitors, insights, top recommendations, call to action). The detail
 // sections (every question, the full fix list, the website audit) follow it.
 
-const BloomMascot = dynamic(() => import("@/components/app/bloom-mascot").then((m) => m.BloomMascot), {
+export const BloomMascot = dynamic(() => import("@/components/app/bloom-mascot").then((m) => m.BloomMascot), {
   ssr: false,
   loading: () => <div className="mx-auto size-40 animate-pulse rounded-full bg-white/40" />,
 });

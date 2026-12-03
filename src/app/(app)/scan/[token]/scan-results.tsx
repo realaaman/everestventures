@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { Reveal, confetti } from "@/components/app/motion";
 import { hasLocalSchema as isLocalSchema, type Fix } from "@/lib/scan/fixes";
-import { CompetitorCard, ExampleCard, GrowCta, InsightsCard, PlatformCard, RecommendationsCard, ReportBar, ReportHero, ScoreCard, StatTiles, TrendCard, type ExampleAnswer, type HistoryPoint } from "./report-overview";
+import { CompetitorCard, ExampleCard, GrowCta, InsightsCard, PlatformCard, RecommendationsCard, ReportBar, ReportHero, ScoreCard, StatTiles, TrendCard, type ExampleAnswer, type HistoryPoint } from "@/components/report/overview";
 import { ENGINE_SHORT, type Business, type EngineId, type ScanReport } from "@/lib/scan/types";
 
 type Cell = { done: number; scored: number; named: number; best: number | null; failed: number };
