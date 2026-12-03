@@ -8,6 +8,7 @@ import { BloomMascot, type ExampleAnswer, type HistoryPoint } from "@/components
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import type { FixStatus } from "./actions";
 import { ClientsView, CompetitorsView, ExecutiveOverview, RANGES, RecentReports, TasksView, card, type RangeId } from "./executive";
+import { BillingView, type Sub } from "./billing";
 import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view";
 import type { Client, DashFix, DashScan } from "./types";
 
@@ -31,6 +32,9 @@ type Props = {
   example: ExampleAnswer | null;
   fixes: DashFix[];
   setFixStatus: (id: string, status: FixStatus) => Promise<{ ok: boolean }>;
+  subs: Sub[];
+  checkout: string | null;
+  billingReady: boolean;
 };
 
 type NavItem = { id: string; label: string; icon: ReactNode; badge?: number; tone?: "accent"; soon?: boolean };
@@ -43,6 +47,7 @@ const VIEWS: Record<string, { eyebrow: string; title?: string }> = {
   competitors: { eyebrow: "Competitors", title: "Who AI picks instead" },
   recommendations: { eyebrow: "Recommendations", title: "Fix list" },
   tasks: { eyebrow: "Operations", title: "Tasks" },
+  billing: { eyebrow: "Settings", title: "Billing & plans" },
 };
 
 export function DashboardShell(p: Props) {
@@ -75,7 +80,7 @@ export function DashboardShell(p: Props) {
     {
       title: "Settings",
       items: [
-        { id: "billing", label: "Billing", icon: <IconCard />, soon: true },
+        { id: "billing", label: "Billing", icon: <IconCard /> },
         { id: "settings", label: "Settings", icon: <IconGear />, soon: true },
       ],
     },
@@ -172,6 +177,8 @@ export function DashboardShell(p: Props) {
               <FixBoard key={p.selected?.id} fixes={p.fixes} setFixStatus={p.setFixStatus} />
               <HistoryCard scans={p.scans} />
             </>
+          ) : view === "billing" ? (
+            <BillingView clients={p.clients} subs={p.subs} selectedId={p.selected?.id ?? null} checkout={p.checkout} ready={p.billingReady} />
           ) : (
             <TasksView clients={p.clients} />
           )}
@@ -236,7 +243,7 @@ function Sidebar({ view, nav, selected, onNavigate }: Props & { view: string; na
           <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#FFF1E6] to-[#FFE2CC] p-4 pr-24">
             <p className="font-display text-[17px] font-bold">Upgrade to Pro</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">We do the fixes, monthly re-scans and your AI-ready website.</p>
-            <Link href="/#pricing" className="mt-3 inline-flex h-9 items-center rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2">
+            <Link href={`/dashboard?view=billing&loc=${selected.id}`} onClick={onNavigate} className="mt-3 inline-flex h-9 items-center rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2">
               Upgrade now
             </Link>
             <div className="absolute -right-3 -bottom-3 size-28">
@@ -388,8 +395,8 @@ function TopBar({ name, email, role, clients, selected, scans, view, onMenu, onS
                 <Link href="/scan" className="block rounded-xl px-3 py-2 text-sm hover:bg-cream2">
                   New scan
                 </Link>
-                <Link href="/#pricing" className="block rounded-xl px-3 py-2 text-sm hover:bg-cream2">
-                  Plans & pricing
+                <Link href="/dashboard?view=billing" className="block rounded-xl px-3 py-2 text-sm hover:bg-cream2">
+                  Billing & plans
                 </Link>
                 <form action="/auth/signout" method="post">
                   <button className="w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-bad hover:bg-bad/5">Sign out</button>

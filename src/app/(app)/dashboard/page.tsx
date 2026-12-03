@@ -6,13 +6,15 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { exampleAnswer } from "@/lib/scan/store";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isBillingConfigured } from "@/lib/billing/authorize-net";
 import { setFixStatus } from "./actions";
+import type { Sub } from "./billing";
 import { DashboardShell } from "./dashboard-shell";
 import type { DashFix, DashScan } from "./types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string }> }) {
+export default function DashboardPage({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string; checkout?: string }> }) {
   if (!isSupabaseConfigured) {
     return <p className="m-10 rounded-card bg-card p-6 text-muted">Supabase isn&rsquo;t configured yet.</p>;
   }
@@ -35,9 +37,9 @@ type Loc = {
   fixes: DashFix[];
 };
 
-async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string }> }) {
-  const user = await requireUser();
-  const { loc: wanted, view } = await searchParams;
+async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string; checkout?: string }> }) {
+  const { loc: wanted, view, checkout } = await searchParams;
+  const user = await requireUser(view && /^[a-z]+$/.test(view) ? `/dashboard?view=${view}` : "/dashboard");
   const supabase = await supabaseServer();
   const { data: claims } = await supabase.auth.getClaims();
   const meta = (claims?.claims?.user_metadata ?? {}) as { full_name?: string; name?: string };
@@ -72,6 +74,8 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
     .map((s) => ({ date: s.finished_at ?? s.created_at, score: s.score as number }))
     .reverse();
 
+  const { data: subs } = await supabase.from("subscriptions").select("location_id, plan, billing_interval, status, current_period_end, amount").order("created_at", { ascending: false });
+
   const fullName = meta.full_name || meta.name || "";
   return (
     <DashboardShell
@@ -92,6 +96,9 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
       example={example}
       fixes={loc?.fixes ?? []}
       setFixStatus={setFixStatus}
+      subs={(subs ?? []) as Sub[]}
+      checkout={checkout && /^VB[0-9A-F]{16}$/.test(checkout) ? checkout : null}
+      billingReady={isBillingConfigured()}
     />
   );
 }
