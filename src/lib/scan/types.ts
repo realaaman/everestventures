@@ -26,6 +26,7 @@ export type Business = {
   placeId?: string;
   name: string;
   category: string;          // human label, e.g. "Dentist"
+  description?: string;      // what they do, in the owner's words (drives the questions we ask AI)
   address?: string;
   neighborhood?: string;
   city: string;

@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { businessProvider, placesConfigured } from "@/lib/scan/business";
 import { dispatchScan } from "@/lib/scan/dispatch";
 import { planScan } from "@/lib/scan/pipeline";
+import { previousPrompts } from "@/lib/scan/ai-prompts";
 import { createScan } from "@/lib/scan/store";
 import type { Business, ScanReport } from "@/lib/scan/types";
 import { aiConfigured, arr, obj, str, structured } from "./ai";
@@ -210,7 +211,7 @@ export async function trackLocation(locationId: string, orgId: string) {
   if (!facts) return null;
   let business = facts.business;
   if (business.placeId && placesConfigured()) business = { ...(await businessProvider().details(business.placeId).catch(() => business)), services: business.services, site: business.site };
-  const plan = planScan(business, { runs: 2, maxPrompts: 10 });
+  const plan = planScan(business, { runs: 2, maxPrompts: 10, prompts: (await previousPrompts(locationId)) ?? undefined });
   const { scanId } = await createScan({ business, plan, requesterHash: "tracking", orgId, locationId });
   await dispatchScan(scanId);
   await supabaseAdmin().from("sites").update({ tracked_at: new Date().toISOString() }).eq("location_id", locationId);

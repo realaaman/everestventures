@@ -5,6 +5,7 @@ import { clientIp } from "@/lib/request";
 import { businessProvider } from "@/lib/scan/business";
 import { dispatchScan } from "@/lib/scan/dispatch";
 import { planScan } from "@/lib/scan/pipeline";
+import { previousPrompts, writePrompts } from "@/lib/scan/ai-prompts";
 import { InsufficientCredits, creditBalance, spendCredits } from "@/lib/billing/credits";
 import { CREDIT_COSTS, PLAN_LOCATIONS } from "@/lib/billing/plans";
 import { applyOrgPlans, orgPlan } from "@/lib/billing/org-plan";
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
     // Website-only scans (no Google profile): what the visitor confirmed.
     name?: string;
     category?: string;
+    description?: string;
     city?: string;
     region?: string;
   };
@@ -84,7 +86,8 @@ export async function POST(req: NextRequest) {
     }
     business = {
       name,
-      category: shortCategory(str(body.category, 120) ?? id?.identity.category) ?? "Business",
+      category: shortCategory(str(body.category, 120) ?? id?.identity.category ?? str(body.description, 600)) ?? "Business",
+      description: str(body.description, 600),
       city,
       region: str(body.region, 40) ?? id?.identity.region,
       country: (id?.identity.country && id.identity.country.length === 2 ? id.identity.country : "US").toUpperCase(),
@@ -153,7 +156,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const plan = planScan(business, { runs: 2, maxPrompts: 10 });
+  // Questions: a tracked business keeps its own (comparable scores); a new one gets
+  // questions written by AI from what the owner says they do.
+  const prompts = (locationId && (await previousPrompts(locationId))) || (plan0.sample ? undefined : await writePrompts(business, 10));
+  const plan = planScan(business, { runs: 2, maxPrompts: 10, prompts });
   try {
     const { scanId, token } = await createScan({ business, plan, requesterHash: hash, userId, orgId, locationId });
     if (orgId && !locationId && !admin) await applyOrgPlans(orgId); // a new business joins the org's plan

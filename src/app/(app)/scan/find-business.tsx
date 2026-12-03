@@ -51,7 +51,7 @@ export function FindBusiness() {
       const res = await fetch("/api/scans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(m ? { placeId: m.placeId, website } : { website, name: site?.name, category: site?.category, city: site?.city, region: site?.region }),
+        body: JSON.stringify(m ? { placeId: m.placeId, website } : { website, name: site?.name, description: site?.category, city: site?.city ?? "", region: site?.region ?? "" }),
       });
       const data = await res.json();
       if (res.status === 402 && data.needCredits) return router.push("/dashboard?view=billing");
@@ -154,48 +154,67 @@ function WebsiteOnly({
 }) {
   const [b, setB] = useState(initial);
   const host = website.replace(/^https?:\/\/(www\.)?/, "");
-  const ready = b.name.trim();
-  const field = "h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+  const ready = b.name.trim().length > 0 && b.category.trim().length > 2;
+  const field = "w-full rounded-2xl border border-line bg-white px-4 text-[16px] outline-none transition placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15";
+  const label = "mb-1.5 block text-sm font-semibold text-ink";
   return (
     <form
-      className="mt-4 rounded-2xl border border-dashed border-line bg-card p-4 sm:p-5"
+      className="mt-5 rounded-[24px] border border-line bg-card p-5 shadow-[0_24px_60px_-40px_rgba(21,19,15,.35)] sm:p-7"
       onSubmit={(e) => {
         e.preventDefault();
         if (ready) onStart(b);
       }}
     >
-      <p className="font-semibold">{hasMatches ? "Not on the list? Scan from your website" : `Scan ${host}`}</p>
-      <p className="mt-1 text-sm text-muted">
+      <p className="font-display text-xl font-bold">{hasMatches ? "Not on the list? Scan from your website" : `Scan ${host}`}</p>
+      <p className="mt-1.5 text-[15px] text-muted">
         {initial.reachable
           ? hasMatches
             ? "Pick your Google listing above for the most complete report, or scan using your website alone."
-            : "We couldn't find a Google listing for this website. We'll read the whole site and ask AI about you. Check the details below."
+            : "No Google listing found for this website, so we'll read your site and ask AI the questions your customers ask. Tell us what you do in your own words."
           : "We couldn't open this website right now. Fill in your details and we'll still ask AI about you."}
       </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-semibold text-muted">
-          Business name
-          <input className={`${field} mt-1`} value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="e.g. The Residential Address" required />
+
+      <div className="mt-6 space-y-5">
+        <label className="block">
+          <span className={label}>Business name</span>
+          <input className={`${field} h-13 py-3`} value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="e.g. The Residential Address" required maxLength={120} />
         </label>
-        <label className="text-xs font-semibold text-muted">
-          What you do <span className="font-normal">(a few words)</span>
-          <input className={`${field} mt-1`} value={b.category} onChange={(e) => setB({ ...b, category: e.target.value })} placeholder="e.g. Real estate agent" />
+
+        <label className="block">
+          <span className={label}>What do you do, and for whom?</span>
+          <textarea
+            className={`${field} min-h-[120px] resize-y py-3 leading-relaxed`}
+            value={b.category}
+            onChange={(e) => setB({ ...b, category: e.target.value })}
+            placeholder="e.g. We give non-US residents a real US residential address with a utility bill in their name, so they can open US bank accounts."
+            maxLength={600}
+            rows={4}
+          />
+          <span className="mt-1.5 flex justify-between text-xs text-muted">
+            <span>We turn this into the questions your customers ask ChatGPT, Gemini and Perplexity.</span>
+            <span className="tabular-nums">{b.category.length}/600</span>
+          </span>
         </label>
-        <label className="text-xs font-semibold text-muted">
-          City <span className="font-normal">(optional)</span>
-          <input className={`${field} mt-1`} value={b.city} onChange={(e) => setB({ ...b, city: e.target.value })} placeholder="Leave empty if you serve the whole country or work online" />
-        </label>
-        <label className="text-xs font-semibold text-muted">
-          State <span className="font-normal">(optional)</span>
-          <input className={`${field} mt-1`} value={b.region} onChange={(e) => setB({ ...b, region: e.target.value })} placeholder="e.g. TX" />
-        </label>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label className="block">
+            <span className={label}>City <span className="font-normal text-muted">(optional)</span></span>
+            <input className={`${field} h-13 py-3`} value={b.city} onChange={(e) => setB({ ...b, city: e.target.value })} placeholder="Leave empty if you serve everyone online" maxLength={80} />
+          </label>
+          <label className="block">
+            <span className={label}>State or country <span className="font-normal text-muted">(optional)</span></span>
+            <input className={`${field} h-13 py-3`} value={b.region} onChange={(e) => setB({ ...b, region: e.target.value })} placeholder="e.g. TX" maxLength={40} />
+          </label>
+        </div>
       </div>
+
       <button
         disabled={!ready || disabled}
-        className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-full bg-black px-5 text-sm font-semibold text-[#FBF7F0] hover:bg-accent disabled:opacity-50 sm:w-auto"
+        className="mt-7 inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-accent px-8 text-base font-bold text-white shadow-[0_14px_30px_-14px_rgba(242,100,30,.9)] transition hover:bg-accent2 disabled:opacity-50 sm:w-auto"
       >
-        {starting ? "Starting…" : "Scan my website"}
+        {starting ? "Starting your scan…" : "Scan my business"}
       </button>
+      {!ready && b.name.trim() && <p className="mt-3 text-sm text-muted">Add a sentence about what you do to start.</p>}
     </form>
   );
 }

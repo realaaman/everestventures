@@ -1,4 +1,16 @@
 -- Review-built websites: one per location, plus the SEO automation log.
+-- Replaces the early placeholder `sites` table (theme_id/subdomain), which no code
+-- ever wrote to. It is only dropped when empty, so nothing can be lost.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'sites' and column_name = 'theme_id') then
+    if exists (select 1 from sites) then
+      raise exception 'The old sites table has rows; not replacing it. Ask before migrating them.';
+    end if;
+    drop table sites cascade;  -- also drops content_items.site_id's foreign key (column kept)
+  end if;
+end $$;
+
 create table if not exists sites (
   id             uuid primary key default gen_random_uuid(),
   location_id    uuid not null unique references locations on delete cascade,

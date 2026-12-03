@@ -7,9 +7,9 @@ import type { Business, EngineId, Prompt, ScanReport, ScoredAnswer } from "./typ
 
 export type ScanPlan = { prompts: Prompt[]; engines: EngineId[]; runs: number; sample: boolean; total: number };
 
-export function planScan(business: Business, opts: { runs?: number; maxPrompts?: number } = {}): ScanPlan {
+export function planScan(business: Business, opts: { runs?: number; maxPrompts?: number; prompts?: Prompt[] } = {}): ScanPlan {
   const { engines, sample } = enginesForScan();
-  const prompts = buildPrompts(business, opts.maxPrompts ?? 10);
+  const prompts = opts.prompts?.length ? opts.prompts.slice(0, opts.maxPrompts ?? 10) : buildPrompts(business, opts.maxPrompts ?? 10);
   const runs = opts.runs ?? 2;
   return { prompts, engines: engines.map((e) => e.id), runs, sample, total: prompts.length * engines.length * runs };
 }

@@ -5,6 +5,7 @@ export function factSheet(b: Business, extra: { prompts?: string[]; competitors?
   const lines = [
     `Business name: ${b.name}`,
     `Category: ${b.category}`,
+    b.description && `What they do (owner's words): ${b.description}`,
     b.city ? `City: ${b.city}${b.region ? `, ${b.region}` : ""} (${b.country})` : `Serves: customers across ${b.country} / online (no single city)`,
     b.neighborhood && `Neighborhood: ${b.neighborhood}`,
     b.address && `Address: ${b.address}`,

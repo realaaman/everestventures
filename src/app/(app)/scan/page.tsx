@@ -15,8 +15,8 @@ export default function ScanStart() {
           Find out if AI recommends your business
         </h1>
         <p className="mt-3 max-w-[60ch] text-[17px] text-muted">
-          We ask ChatGPT, Gemini, Perplexity and Google&rsquo;s AI the questions your customers ask, from your city, and
-          show you who they name.
+          We ask ChatGPT, Gemini, Perplexity and Google&rsquo;s AI the questions your customers ask, and show
+          you who they name.
         </p>
         <Suspense>
           <FindBusiness />
