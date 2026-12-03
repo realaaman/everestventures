@@ -27,7 +27,9 @@ export type Business = {
   name: string;
   category: string;          // human label, e.g. "Dentist"
   description?: string;      // what they do, in the owner's words (drives the questions we ask AI)
+  audience?: string;         // who their customers are, in the owner's words
   research?: PromptResearch; // how this scan's questions were found
+  competitors?: Rival[];     // competitors the owner chose to track (AI-found and their own)
   address?: string;
   neighborhood?: string;
   city: string;
@@ -53,6 +55,9 @@ export type Business = {
   };
 };
 
+/** A competitor the owner tracks. */
+export type Rival = { name: string; website?: string; why?: string; source: "ai" | "you" };
+
 /** Live web research into how real customers ask about this business, done before the scan. */
 export type PromptResearch = {
   status: "pending" | "done" | "skipped";
@@ -60,6 +65,7 @@ export type PromptResearch = {
   summary?: string;                                // what customers care about, in two or three sentences
   sources?: { url: string; title?: string }[];     // threads, forums and pages the questions came from
   basis?: string[];                                // per question (same order as the prompts): where it came from
+  topics?: string[];                               // per question: the topic it belongs to
   ms?: number;
 };
 

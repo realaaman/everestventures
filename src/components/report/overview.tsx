@@ -258,16 +258,28 @@ export function PlatformCard({
 
 /* ---------------------------------------------------------- competitors */
 
-export function CompetitorCard({ report, you }: { report: ScanReport; you: string }) {
+/** "Ribbon Business Inc." ~ "ribbonbusiness.com": compare names and domains loosely. */
+const squash = (s: string) => s.toLowerCase().replace(/^https?:\/\/|^www\.|\.(com|ca|co|net|org|io|us|uk)(\/.*)?$/g, "").replace(/\b(inc|llc|ltd|co|corp|the)\b/g, "").replace(/[^a-z0-9]/g, "");
+
+export function CompetitorCard({ report, you, tracked = [] }: { report: ScanReport; you: string; tracked?: { name: string; website?: string }[] }) {
   const answered = Math.max(1, report.answeredCount);
-  const rows = [
-    ...report.competitors.slice(0, 5).map((c) => ({ name: c.name, mentions: c.mentions, me: false })),
-    { name: you, mentions: report.namedCount, me: true },
-  ].sort((a, z) => z.mentions - a.mentions || Number(z.me) - Number(a.me));
+  // Competitors the owner chose always show, with what AI actually said about them.
+  const mine = tracked.map((t) => {
+    const keys = [squash(t.name), t.website ? squash(t.website) : ""].filter((k) => k.length > 2);
+    const hit = report.competitors.find((c) => keys.some((k) => squash(c.name).includes(k) || k.includes(squash(c.name))));
+    return { name: hit?.name ?? t.name, mentions: hit?.mentions ?? 0, me: false, tracked: true };
+  });
+  const others = report.competitors
+    .filter((c) => !mine.some((m) => m.name === c.name))
+    .slice(0, Math.max(2, 6 - mine.length))
+    .map((c) => ({ name: c.name, mentions: c.mentions, me: false, tracked: false }));
+  const rows = [...mine, ...others, { name: you, mentions: report.namedCount, me: true, tracked: false }].sort(
+    (a, z) => z.mentions - a.mentions || Number(z.me) - Number(a.me),
+  );
   return (
     <Reveal as="section" className={`${card} p-6 sm:p-7`}>
       <CardTitle>Who AI recommends</CardTitle>
-      {report.competitors.length === 0 ? (
+      {report.competitors.length === 0 && !mine.length ? (
         <p className="mt-4 text-sm text-muted">AI didn&rsquo;t name any other businesses for these questions.</p>
       ) : (
         <table className="mt-4 w-full table-fixed text-sm">
@@ -286,6 +298,7 @@ export function CompetitorCard({ report, you }: { report: ScanReport; you: strin
                   <td className={`truncate py-2.5 pr-2 ${r.me ? "pl-2 font-bold" : ""}`}>
                     {r.name}
                     {r.me ? " (you)" : ""}
+                    {r.tracked && <span className="ml-1.5 rounded-full bg-lilac px-1.5 py-0.5 text-[10px] font-semibold align-middle">tracked</span>}
                   </td>
                   <td className="hidden py-2.5 sm:table-cell">
                     <span className="flex items-center gap-3">

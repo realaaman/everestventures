@@ -1,39 +1,50 @@
 import Link from "next/link";
-import { Logo } from "@/components/app/logo";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Logo } from "@/components/app/logo";
 import { isSupabaseConfigured } from "@/lib/env";
 import { LoginForm } from "./login-form";
+import { PromoPanel } from "./promo-panel";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-dvh place-items-center px-4 py-12">
-      <div className="w-full max-w-[420px]">
-        <Link href="/" aria-label="Visibloom home">
-          <Logo />
+    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
+      <main className="flex flex-col bg-cream2 px-6 py-7 sm:px-12 xl:px-20">
+        <Link href="/" aria-label="Visibloom home" className="w-fit">
+          <Logo size="sm" />
         </Link>
-        <div className="mt-6 rounded-card border border-line bg-card p-7 shadow-[0_20px_50px_-30px_rgba(21,19,15,.35)]">
-          <h1 className="text-[28px] leading-tight font-bold">Sign in or create your account</h1>
-          <p className="mt-2 text-[15px] text-muted">
-            We&rsquo;ll email you a sign-in link. No password needed.
+        <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-12">
+          <h1 className="font-display text-[clamp(32px,4vw,44px)] leading-[1.04] font-bold tracking-[-.02em]">Let&rsquo;s get you found</h1>
+          <p className="mt-3 text-[17px] leading-relaxed text-muted">
+            Sign in or create your free account. No password: we&rsquo;ll email you a link.
           </p>
           {isSupabaseConfigured ? (
             <Suspense>
               <LoginForm />
             </Suspense>
           ) : (
-            <p className="mt-6 rounded-xl bg-cream2 p-4 text-sm text-muted">
-              Sign-in isn&rsquo;t connected yet. Add the Supabase keys to <code>.env.local</code>{" "}
-              (see <code>.env.example</code>) and restart the server.
+            <p className="mt-6 rounded-xl bg-cream p-4 text-sm text-muted">
+              Sign-in isn&rsquo;t connected yet. Add the Supabase keys to <code>.env.local</code> (see <code>.env.example</code>) and restart the server.
             </p>
           )}
+          <p className="mt-8 text-sm text-muted">
+            Just curious?{" "}
+            <Link href="/scan" className="font-semibold text-accent hover:underline">
+              Run a free scan first →
+            </Link>
+          </p>
         </div>
-        <p className="mt-5 text-center text-[13px] text-faint">
-          By continuing you agree to our Terms and Privacy Policy.
-        </p>
-      </div>
-    </main>
+        <footer className="mx-auto flex w-full max-w-[440px] flex-wrap gap-x-5 gap-y-1 text-[13px] text-faint">
+          <Link href="/#faq" className="hover:text-ink">Help</Link>
+          <span>By continuing you agree to our Terms and Privacy Policy.</span>
+          <span>© Visibloom</span>
+        </footer>
+      </main>
+      <aside className="hidden lg:block">
+        <PromoPanel />
+      </aside>
+    </div>
   );
 }

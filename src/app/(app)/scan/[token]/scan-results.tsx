@@ -199,7 +199,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
             </div>
           )}
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-            <CompetitorCard report={report!} you={b.name} />
+            <CompetitorCard report={report!} you={b.name} tracked={b.competitors} />
             <InsightsCard report={report!} business={b} engines={data.engines} title="Search insights" />
           </div>
           <RecommendationsSection fixes={report!.fixes ?? []} hidden={Math.max(0, data.totalFixes - (report!.fixes?.length ?? 0))} href={actionHref} />

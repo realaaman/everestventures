@@ -1,0 +1,114 @@
+import "server-only";
+import { businessProvider } from "./business";
+import type { Business } from "./types";
+import { readIdentity, scanWebsite } from "./website";
+
+export type BusinessInput = {
+  placeId?: string;
+  website?: string;
+  name?: string;
+  category?: string;
+  description?: string;
+  audience?: string;
+  services?: string[];
+  city?: string;
+  region?: string;
+};
+
+export const clean = (v: unknown, max = 200) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : undefined);
+
+/** Body fields → a typed, length-checked input. */
+export function businessInput(body: Record<string, unknown>): BusinessInput {
+  return {
+    placeId: clean(body.placeId, 300),
+    website: clean(body.website, 300),
+    name: clean(body.name, 120),
+    category: clean(body.category, 120),
+    description: clean(body.description, 600),
+    audience: clean(body.audience, 300),
+    services: Array.isArray(body.services) ? body.services.map((s) => clean(s, 80)).filter((s): s is string => Boolean(s)).slice(0, 8) : undefined,
+    city: typeof body.city === "string" ? body.city.trim().slice(0, 80) : undefined,
+    region: clean(body.region, 40),
+  };
+}
+
+export class ResolveError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** Google listing or website → the business, enriched with what its website says. */
+export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?: number } = {}): Promise<Business> {
+  let business: Business;
+  if (input.placeId) {
+    try {
+      business = await businessProvider().details(input.placeId);
+    } catch (e) {
+      console.error("place details failed", e);
+      const why = e instanceof Error ? e.message.replace(/key=[^&\s]+/gi, "key=…").slice(0, 160) : "";
+      throw new ResolveError(`We couldn't load that business from Google. ${why ? `(${why})` : "Please try again."}`, 502);
+    }
+    // The owner's own words win over Google's labels.
+    if (input.name) business.name = input.name;
+  } else if (input.website) {
+    const id = await readIdentity(input.website);
+    const name = input.name ?? id?.identity.name;
+    // City is optional: online and nationwide businesses get country-wide questions.
+    const city = input.city ?? id?.identity.city ?? "";
+    if (!name) throw new ResolveError("Tell us your business name.", 422);
+    business = {
+      name,
+      category: shortCategory(input.category ?? id?.identity.category ?? input.description) ?? "Business",
+      city,
+      region: input.region ?? id?.identity.region,
+      country: (id?.identity.country && id.identity.country.length === 2 ? id.identity.country : "US").toUpperCase(),
+      address: [id?.identity.street, city, id?.identity.region, id?.identity.postalCode].filter(Boolean).join(", ") || undefined,
+      phone: id?.identity.phone,
+      website: id?.origin ?? input.website,
+    };
+  } else {
+    throw new ResolveError("Pick your business from the list first.", 400);
+  }
+  if (input.description) business.description = input.description;
+  if (input.audience) business.audience = input.audience;
+  if (input.services?.length) business.services = input.services;
+
+  // Read their whole website (bounded in time): services, crawler access and the full audit.
+  const site = input.website || business.website;
+  if (site) {
+    const w = await scanWebsite(site, 15, {
+      googlePhone: input.placeId ? business.phone : undefined,
+      googleStreet: input.placeId ? business.address : undefined,
+      deadlineMs: opts.deadlineMs ?? 18_000,
+    }).catch(() => null);
+    if (w) {
+      business.website ??= w.origin;
+      const seen = new Set<string>();
+      business.services = [...(business.services ?? []), ...w.services]
+        .filter((x) => {
+          const k = x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          return k && !seen.has(k) && (seen.add(k), true);
+        })
+        .slice(0, 8);
+      business.site = {
+        origin: w.origin,
+        pagesRead: w.pages.length,
+        pages: w.pages.map((p) => new URL(p.url).pathname),
+        blockedBots: w.blockedBots,
+        schemaTypes: [...new Set(w.pages.flatMap((p) => p.schemaTypes))],
+        checks: w.checks,
+        error: w.error,
+      };
+    }
+  }
+  return business;
+}
+
+/** "US ADDRESS FOR BANKING. A real US residential…" → "US address for banking": prompts need a short noun. */
+export function shortCategory(raw?: string) {
+  if (!raw) return undefined;
+  const first = raw.split(/[.|:;!?\n–—]/)[0].trim();
+  const words = first.split(/\s+/).slice(0, 5).join(" ");
+  return words === words.toUpperCase() ? words.charAt(0) + words.slice(1).toLowerCase() : words;
+}
