@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { sendReportToLeads } from "@/lib/email/leads";
 import { buildFixes } from "./fixes";
 import type { ScanPlan } from "./pipeline";
 import type { Business, ScanReport, ScoredAnswer } from "./types";
@@ -197,6 +198,9 @@ export async function finishScan(scan: LoadedScan, report: ScanReport, answers: 
       finished_at: new Date().toISOString(),
     })
     .eq("id", scan.id);
+
+  // Anyone who unlocked the report while it was running gets it by email now.
+  await sendReportToLeads(scan.id).catch((e) => console.error("report email failed", e));
 
   // Sample scans never create real to-dos.
   if (scan.plan.sample || !fixes.length) return;

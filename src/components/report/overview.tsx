@@ -919,7 +919,7 @@ export function EmailGate({ token, business, done, onUnlocked }: { token: string
             {done ? "Where should we send your free report?" : "Get your report the moment it’s ready"}
           </h2>
           <p className="mt-2 text-muted">
-            Enter your email to unlock {business}&rsquo;s full AI visibility audit: your score on every AI, who AI recommends instead, and your fix plan.
+            Enter your email to unlock {business}&rsquo;s full AI visibility audit: your score on every AI, who AI recommends instead, and your fix plan. We&rsquo;ll show it here and email you a copy.
           </p>
         </div>
         <form onSubmit={submit} className="space-y-3">

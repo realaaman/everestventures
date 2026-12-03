@@ -528,3 +528,9 @@ create table if not exists leads (
 create index if not exists leads_email_idx on leads (lower(email));
 create index if not exists leads_created_idx on leads (created_at desc);
 alter table leads enable row level security;
+
+-- Track the report email and the opt-in onboarding sequence per lead.
+alter table leads add column if not exists report_sent_at     timestamptz;
+alter table leads add column if not exists onboarding_step    int not null default 0;
+alter table leads add column if not exists onboarding_last_at timestamptz;
+create index if not exists leads_pending_report_idx on leads (scan_id) where report_sent_at is null;

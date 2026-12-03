@@ -7,11 +7,12 @@ import { exampleAnswer } from "@/lib/scan/store";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import { supabaseServer } from "@/lib/supabase/server";
 import { setFixStatus } from "./actions";
-import { DashboardShell, type DashFix, type DashScan } from "./dashboard-shell";
+import { DashboardShell } from "./dashboard-shell";
+import type { DashFix, DashScan } from "./types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage({ searchParams }: { searchParams: Promise<{ loc?: string }> }) {
+export default function DashboardPage({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string }> }) {
   if (!isSupabaseConfigured) {
     return <p className="m-10 rounded-card bg-card p-6 text-muted">Supabase isn&rsquo;t configured yet.</p>;
   }
@@ -26,23 +27,28 @@ type Loc = {
   id: string;
   name: string;
   city: string | null;
+  category: string | null;
   plan: string;
   google_place_id: string | null;
-  scans: { id: string; score: number | null; status: string; share_token: string; created_at: string; finished_at: string | null; is_sample: boolean }[];
+  created_at: string;
+  scans: DashScan[];
   fixes: DashFix[];
 };
 
-async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: string }> }) {
+async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string }> }) {
   const user = await requireUser();
-  const { loc: wanted } = await searchParams;
+  const { loc: wanted, view } = await searchParams;
   const supabase = await supabaseServer();
+  const { data: claims } = await supabase.auth.getClaims();
+  const meta = (claims?.claims?.user_metadata ?? {}) as { full_name?: string; name?: string };
   const { data: memberships } = await supabase
     .from("org_members")
     .select(
-      "role, orgs(id, name, locations(id, name, city, plan, google_place_id, scans(id, score, status, share_token, created_at, finished_at, is_sample), fixes(id, title, detail, lever, impact, effort, status, created_at)))",
+      "role, orgs(id, name, org_members(user_id), locations(id, name, city, category, plan, google_place_id, created_at, scans(id, score, status, share_token, created_at, finished_at, is_sample, engine_scores:report->engineScores, named:report->namedCount, answered:report->answeredCount, competitors:report->competitors), fixes(id, title, detail, lever, impact, effort, status, created_at, done_at)))",
     )
     .limit(1);
-  const org = memberships?.[0]?.orgs as unknown as { id: string; name: string; locations: Loc[] } | undefined;
+  const role = (memberships?.[0]?.role as string | undefined) ?? "owner";
+  const org = memberships?.[0]?.orgs as unknown as { id: string; name: string; org_members: { user_id: string }[]; locations: Loc[] } | undefined;
   const locations = org?.locations ?? [];
   const loc = locations.find((l) => l.id === wanted) ?? locations[0];
 
@@ -66,8 +72,14 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
     .map((s) => ({ date: s.finished_at ?? s.created_at, score: s.score as number }))
     .reverse();
 
+  const fullName = meta.full_name || meta.name || "";
   return (
     <DashboardShell
+      view={view ?? "overview"}
+      name={fullName}
+      role={role}
+      members={org?.org_members?.length ?? 1}
+      clients={locations.map((l) => ({ id: l.id, name: l.name, city: l.city, category: l.category, plan: l.plan, createdAt: l.created_at, scans: [...l.scans].sort((a, b) => b.created_at.localeCompare(a.created_at)), fixes: l.fixes }))}
       email={user.email ?? ""}
       orgName={org?.name ?? "Your business"}
       locations={locations.map((l) => ({ id: l.id, name: l.name, city: l.city, plan: l.plan, score: [...l.scans].sort((a, b) => b.created_at.localeCompare(a.created_at)).find((s) => s.status === "done")?.score ?? null }))}

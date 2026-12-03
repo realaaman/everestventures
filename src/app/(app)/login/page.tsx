@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/app/logo";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -10,8 +11,8 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-12">
       <div className="w-full max-w-[420px]">
-        <Link href="/" className="font-display text-xl font-bold tracking-tight">
-          Visibloom<span className="text-accent">.</span>
+        <Link href="/" aria-label="Visibloom home">
+          <Logo />
         </Link>
         <div className="mt-6 rounded-card border border-line bg-card p-7 shadow-[0_20px_50px_-30px_rgba(21,19,15,.35)]">
           <h1 className="text-[28px] leading-tight font-bold">Sign in or create your account</h1>

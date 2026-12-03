@@ -13,5 +13,6 @@ export const isSupabaseConfigured =
   looksValid(supabaseUrl) && /^https:\/\//.test(supabaseUrl) && /^(sb_publishable_|eyJ)[\w.-]+$/.test(supabaseAnonKey);
 
 export function siteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return (process.env.NEXT_PUBLIC_SITE_URL || (prod ? `https://${prod}` : "http://localhost:3000")).replace(/\/$/, "");
 }

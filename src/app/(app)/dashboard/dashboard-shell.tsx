@@ -2,30 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { EngineLogo } from "@/components/app/engine-logo";
-import { Reveal, confetti } from "@/components/app/motion";
-import {
-  BloomMascot,
-  BloomMark,
-  CompetitorCard,
-  ExampleCard,
-  PlatformCard,
-  ScoreCard,
-  StatTiles,
-  TrendCard,
-  scoreLabel,
-  type ExampleAnswer,
-  type HistoryPoint,
-} from "@/components/report/overview";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Logo } from "@/components/app/logo";
+import { BloomMascot, type ExampleAnswer, type HistoryPoint } from "@/components/report/overview";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import type { FixStatus } from "./actions";
+import { ClientsView, CompetitorsView, ExecutiveOverview, RANGES, RecentReports, TasksView, card, type RangeId } from "./executive";
+import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view";
+import type { Client, DashFix, DashScan } from "./types";
 
-export type DashFix = { id: string; title: string; detail: string | null; lever: string; impact: number | null; effort: string | null; status: string; created_at: string };
-export type DashScan = { id: string; score: number | null; status: string; share_token: string; created_at: string; finished_at: string | null; is_sample: boolean };
 type LocItem = { id: string; name: string; city: string | null; plan: string; score: number | null };
 
 type Props = {
+  view: string;
+  name: string;
+  role: string;
+  members: number;
+  clients: Client[];
   email: string;
   orgName: string;
   locations: LocItem[];
@@ -40,181 +33,270 @@ type Props = {
   setFixStatus: (id: string, status: FixStatus) => Promise<{ ok: boolean }>;
 };
 
-const NAV = [
-  { id: "overview", label: "Overview", icon: <IconHome /> },
-  { id: "fixes", label: "Fix list", icon: <IconCheck /> },
-  { id: "engines", label: "AI platforms", icon: <IconSpark /> },
-  { id: "competitors", label: "Competitors", icon: <IconPeople /> },
-  { id: "website", label: "Website", icon: <IconGlobe /> },
-  { id: "history", label: "Scan history", icon: <IconClock /> },
-];
+type NavItem = { id: string; label: string; icon: ReactNode; badge?: number; tone?: "accent"; soon?: boolean };
+
+const VIEWS: Record<string, { eyebrow: string; title?: string }> = {
+  overview: { eyebrow: "Executive dashboard" },
+  visibility: { eyebrow: "AI visibility" },
+  clients: { eyebrow: "Operations", title: "Clients" },
+  reports: { eyebrow: "Reports", title: "All reports" },
+  competitors: { eyebrow: "Competitors", title: "Who AI picks instead" },
+  recommendations: { eyebrow: "Recommendations", title: "Fix list" },
+  tasks: { eyebrow: "Operations", title: "Tasks" },
+};
 
 export function DashboardShell(p: Props) {
+  const view = VIEWS[p.view] ? p.view : "overview";
   const [menuOpen, setMenuOpen] = useState(false);
-  const [active, setActive] = useState("overview");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [range, setRange] = useState<RangeId>("30");
 
-  // Highlight the menu item for the section in view.
+  const openTasks = p.clients.flatMap((c) => c.fixes).filter((f) => f.status === "todo" || f.status === "in_progress").length;
+  const nav: { title: string; items: NavItem[] }[] = [
+    {
+      title: "Main",
+      items: [
+        { id: "overview", label: "Overview", icon: <IconGrid /> },
+        { id: "visibility", label: "AI Visibility", icon: <IconEye /> },
+        { id: "reports", label: "Reports", icon: <IconDoc /> },
+        { id: "competitors", label: "Competitors", icon: <IconPeople /> },
+        { id: "recommendations", label: "Recommendations", icon: <IconBulb /> },
+      ],
+    },
+    {
+      title: "Operations",
+      items: [
+        { id: "clients", label: "Clients", icon: <IconBuilding />, badge: p.clients.length },
+        { id: "tasks", label: "Tasks", icon: <IconCheck />, badge: openTasks, tone: "accent" },
+        { id: "team", label: "Team", icon: <IconTeam />, soon: true },
+        { id: "integrations", label: "Integrations", icon: <IconPlug />, soon: true },
+      ],
+    },
+    {
+      title: "Settings",
+      items: [
+        { id: "billing", label: "Billing", icon: <IconCard />, soon: true },
+        { id: "settings", label: "Settings", icon: <IconGear />, soon: true },
+      ],
+    },
+  ];
+
+  // ⌘K / Ctrl+K opens search.
   useEffect(() => {
-    const els = NAV.map((n) => document.getElementById(n.id)).filter(Boolean) as HTMLElement[];
-    const io = new IntersectionObserver(
-      (entries) => {
-        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (vis) setActive(vis.target.id);
-      },
-      { rootMargin: "-30% 0px -55% 0px" },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [p.report]);
+    const on = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+      if (e.key === "Escape") setSearchOpen(false);
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
 
-  const sidebar = (
-    <Sidebar
-      {...p}
-      active={active}
-      onNavigate={() => setMenuOpen(false)}
-    />
-  );
+  const sidebar = <Sidebar {...p} view={view} nav={nav} onNavigate={() => setMenuOpen(false)} />;
+  const first = (p.name || p.email.split("@")[0] || "there").split(" ")[0];
+  const firstName = first.charAt(0).toUpperCase() + first.slice(1);
 
   return (
-    <div className="relative flex min-h-dvh overflow-x-clip">
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(60%_50%_at_80%_0%,rgba(255,170,110,.30),rgba(239,235,227,0)_70%),radial-gradient(40%_40%_at_10%_100%,rgba(231,217,244,.6),rgba(239,235,227,0)_70%)]" />
+    <div className="relative flex min-h-dvh overflow-x-clip bg-[#FBF7F2]">
+      <div aria-hidden className="pointer-events-none fixed inset-0 bg-[radial-gradient(55%_45%_at_85%_0%,rgba(255,170,110,.22),rgba(251,247,242,0)_70%),radial-gradient(40%_40%_at_30%_100%,rgba(255,214,186,.35),rgba(251,247,242,0)_70%)]" />
 
-      {/* Desktop: fixed menu on the left */}
-      <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 lg:block">{sidebar}</aside>
+      <aside className="sticky top-0 z-20 hidden h-dvh w-[272px] shrink-0 lg:block">{sidebar}</aside>
 
-      {/* Phones/tablets: slide-in menu */}
       <div className={`fixed inset-0 z-40 lg:hidden ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen}>
         <div className={`absolute inset-0 bg-black/30 transition-opacity ${menuOpen ? "opacity-100" : "opacity-0"}`} onClick={() => setMenuOpen(false)} />
-        <div className={`absolute inset-y-0 left-0 w-[280px] max-w-[85vw] shadow-2xl transition-transform duration-300 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>{sidebar}</div>
+        <div className={`absolute inset-y-0 left-0 w-[284px] max-w-[85vw] shadow-2xl transition-transform duration-300 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>{sidebar}</div>
       </div>
 
-      <div className="min-w-0 flex-1">
-        <TopBar {...p} onMenu={() => setMenuOpen(true)} />
-        <main className="mx-auto max-w-[1240px] space-y-6 px-4 pt-2 pb-16 sm:px-6 lg:px-8">
-          {!p.selected ? <EmptyState /> : <Content {...p} />}
+      <div className="relative min-w-0 flex-1">
+        <TopBar {...p} onMenu={() => setMenuOpen(true)} onSearch={() => setSearchOpen(true)} />
+        <main className="mx-auto max-w-[1320px] space-y-6 px-4 pt-4 pb-16 sm:px-6 lg:px-9">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-bold tracking-[.16em] text-accent uppercase">{VIEWS[view].eyebrow}</p>
+              <h1 className="mt-1.5 font-display text-[28px] leading-tight font-bold sm:text-[34px]">
+                {view === "overview" ? (
+                  <>
+                    Welcome back, {firstName} <span className="inline-block">👋</span>
+                  </>
+                ) : view === "visibility" ? (
+                  (p.selected?.name ?? "AI visibility")
+                ) : (
+                  VIEWS[view].title
+                )}
+              </h1>
+            </div>
+            {view === "overview" && (
+              <label className="relative">
+                <span className="sr-only">Period</span>
+                <select
+                  value={range}
+                  onChange={(e) => setRange(e.target.value as RangeId)}
+                  className={`${card} h-11 appearance-none rounded-2xl pr-10 pl-10 text-sm font-semibold outline-none focus:ring-2 focus:ring-accent/30`}
+                >
+                  {RANGES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+                <IconCal className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+                <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </label>
+            )}
+            {view === "visibility" && p.locations.length > 1 && <LocationPicker {...p} />}
+          </div>
+
+          {p.clients.length === 0 ? (
+            <EmptyState />
+          ) : view === "overview" ? (
+            <ExecutiveOverview clients={p.clients} members={p.members} range={range} />
+          ) : view === "visibility" ? (
+            <LocationView scans={p.scans} report={p.report} business={p.business} engines={p.engines} history={p.history} example={p.example} fixes={p.fixes} setFixStatus={p.setFixStatus} />
+          ) : view === "clients" ? (
+            <ClientsView clients={p.clients} />
+          ) : view === "reports" ? (
+            <RecentReports clients={p.clients} title="Every report" />
+          ) : view === "competitors" ? (
+            <CompetitorsView clients={p.clients} />
+          ) : view === "recommendations" ? (
+            <>
+              {p.locations.length > 1 && (
+                <div className="flex justify-end">
+                  <LocationPicker {...p} view="recommendations" />
+                </div>
+              )}
+              <FixBoard key={p.selected?.id} fixes={p.fixes} setFixStatus={p.setFixStatus} />
+              <HistoryCard scans={p.scans} />
+            </>
+          ) : (
+            <TasksView clients={p.clients} />
+          )}
         </main>
       </div>
+
+      {searchOpen && <SearchPalette clients={p.clients} nav={nav} onClose={() => setSearchOpen(false)} />}
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- sidebar */
 
-function Sidebar({ email, orgName, locations, selected, active, onNavigate }: Props & { active: string; onNavigate: () => void }) {
-  const [switching, setSwitching] = useState(false);
+function Sidebar({ view, nav, selected, onNavigate }: Props & { view: string; nav: { title: string; items: NavItem[] }[]; onNavigate: () => void }) {
   return (
-    <nav className="flex h-full flex-col border-r border-line/80 bg-cream2/90 px-4 py-5 backdrop-blur">
-      <Link href="/" className="flex items-center gap-2 px-2 font-display text-xl font-bold tracking-tight">
-        <BloomMark className="size-7 text-accent" />
-        Visibloom
+    <nav className="flex h-full flex-col overflow-y-auto border-r border-[#F0E6DB] bg-white/80 px-4 py-6 backdrop-blur">
+      <Link href="/" className="px-3" onClick={onNavigate}>
+        <Logo />
       </Link>
 
-      {/* Location switcher */}
-      {selected && (
-        <div className="relative mt-6">
-          <button
-            onClick={() => setSwitching((s) => !s)}
-            className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3 py-2.5 text-left shadow-sm hover:border-accent/40"
-            aria-expanded={switching}
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-black font-display text-sm font-bold text-white">{selected.name.slice(0, 1)}</span>
-            <span className="min-w-0 flex-1">
-              <b className="block truncate text-sm">{selected.name}</b>
-              <span className="block truncate text-xs text-muted">{[selected.city, `${selected.plan} plan`].filter(Boolean).join(" · ")}</span>
-            </span>
-            <svg viewBox="0 0 24 24" className={`size-4 text-muted transition ${switching ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          {switching && (
-            <ul className="pop absolute inset-x-0 top-full z-10 mt-2 overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-xl">
-              {locations.map((l) => (
-                <li key={l.id}>
-                  <Link
-                    href={`/dashboard?loc=${l.id}`}
-                    onClick={() => {
-                      setSwitching(false);
-                      onNavigate();
-                    }}
-                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm hover:bg-cream2 ${l.id === selected.id ? "bg-accent/10 font-semibold" : ""}`}
-                  >
-                    <span className="truncate">{l.name}</span>
-                    <span className="shrink-0 font-display font-bold">{l.score ?? "—"}</span>
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <Link href="/scan" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-accent hover:bg-cream2">
-                  + Add a location
-                </Link>
-              </li>
+      <div className="mt-6 space-y-5">
+        {nav.map((g) => (
+          <div key={g.title}>
+            <p className="px-3 text-[11px] font-bold tracking-[.16em] text-faint uppercase">{g.title}</p>
+            <ul className="mt-2 space-y-0.5">
+              {g.items.map((n) => {
+                const active = view === n.id;
+                const inner = (
+                  <>
+                    <span className={active ? "text-accent" : "text-muted group-hover:text-ink"}>{n.icon}</span>
+                    <span className="flex-1">{n.label}</span>
+                    {n.soon && <span className="rounded-full bg-cream2 px-2 py-0.5 text-[10px] font-bold tracking-wide text-faint uppercase">Soon</span>}
+                    {!!n.badge && (
+                      <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold ${n.tone === "accent" ? "bg-accent text-white" : "bg-cream2 text-muted"}`}>{n.badge}</span>
+                    )}
+                  </>
+                );
+                const cls = `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition ${
+                  active ? "bg-accent/10 font-semibold text-accent" : n.soon ? "cursor-default text-muted/70" : "text-ink/80 hover:bg-cream2 hover:text-ink"
+                }`;
+                return (
+                  <li key={n.id}>
+                    {n.soon ? (
+                      <span className={cls} title="Coming soon">
+                        {inner}
+                      </span>
+                    ) : (
+                      <Link href={`/dashboard?view=${n.id}${selected && (n.id === "visibility" || n.id === "recommendations") ? `&loc=${selected.id}` : ""}`} onClick={onNavigate} className={cls} aria-current={active ? "page" : undefined}>
+                        {inner}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
-          )}
-        </div>
-      )}
-
-      <p className="mt-6 px-3 text-[11px] font-bold tracking-[.14em] text-faint uppercase">{orgName}</p>
-      <ul className="mt-2 space-y-0.5">
-        {NAV.map((n) => (
-          <li key={n.id}>
-            <a
-              href={`#${n.id}`}
-              onClick={onNavigate}
-              className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition ${
-                active === n.id ? "bg-white text-ink shadow-sm" : "text-muted hover:bg-white/60 hover:text-ink"
-              }`}
-            >
-              {active === n.id && <span className="absolute top-2 bottom-2 left-0 w-1 rounded-full bg-accent" />}
-              <span className={active === n.id ? "text-accent" : "text-faint group-hover:text-ink"}>{n.icon}</span>
-              {n.label}
-            </a>
-          </li>
-        ))}
-      </ul>
-
-      <Link
-        href="/scan"
-        onClick={onNavigate}
-        className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-black text-sm font-semibold text-white hover:bg-accent"
-      >
-        <span aria-hidden>+</span> New scan
-      </Link>
-
-      <div className="mt-auto space-y-4 pt-6">
-        {selected?.plan === "free" && (
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#FF8A3D] via-accent to-[#D9501A] p-4 text-white">
-            <div aria-hidden className="absolute -top-8 -right-8 size-24 rounded-full bg-white/20 blur-xl glow" />
-            <p className="relative text-sm font-bold">Let us fix it for you</p>
-            <p className="relative mt-1 text-xs text-white/85">Pro does the fixes, monthly re-scans and your AI-ready website.</p>
-            <Link href="/#pricing" className="relative mt-3 inline-flex h-8 items-center rounded-full bg-white px-3.5 text-xs font-bold text-accent">
-              See plans
-            </Link>
           </div>
+        ))}
+      </div>
+
+      <div className="mt-auto pt-6">
+        {selected?.plan === "free" ? (
+          <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#FFF1E6] to-[#FFE2CC] p-4 pr-24">
+            <p className="font-display text-[17px] font-bold">Upgrade to Pro</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">We do the fixes, monthly re-scans and your AI-ready website.</p>
+            <Link href="/#pricing" className="mt-3 inline-flex h-9 items-center rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2">
+              Upgrade now
+            </Link>
+            <div className="absolute -right-3 -bottom-3 size-28">
+              <BloomMascot mood="high" openness={0.9} className="size-full" />
+            </div>
+          </div>
+        ) : (
+          <Link href="/scan" onClick={onNavigate} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-black text-sm font-semibold text-white hover:bg-accent">
+            + New scan
+          </Link>
         )}
-        <form action="/auth/signout" method="post" className="flex items-center gap-3 rounded-2xl px-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lilac font-display text-sm font-bold">{(email || "?").slice(0, 1).toUpperCase()}</span>
-          <span className="min-w-0 flex-1 truncate text-xs text-muted">{email}</span>
-          <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-white hover:text-ink" title="Sign out">
-            Sign out
-          </button>
-        </form>
       </div>
     </nav>
   );
 }
 
+function LocationPicker({ locations, selected, view }: Props) {
+  const router = useRouter();
+  return (
+    <label className="relative">
+      <span className="sr-only">Client</span>
+      <select
+        value={selected?.id ?? ""}
+        onChange={(e) => router.push(`/dashboard?view=${view}&loc=${e.target.value}`)}
+        className={`${card} h-11 max-w-[280px] appearance-none rounded-2xl pr-10 pl-4 text-sm font-semibold outline-none focus:ring-2 focus:ring-accent/30`}
+      >
+        {locations.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name}
+            {l.score !== null ? ` · ${l.score}` : ""}
+          </option>
+        ))}
+      </select>
+      <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </label>
+  );
+}
+
 /* ----------------------------------------------------------------- top bar */
 
-function TopBar({ selected, scans, onMenu }: Props & { onMenu: () => void }) {
+function TopBar({ name, email, role, clients, selected, scans, view, onMenu, onSearch }: Props & { onMenu: () => void; onSearch: () => void }) {
   const router = useRouter();
+  const [open, setOpen] = useState<"bell" | "me" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [greeting, setGreeting] = useState("Welcome back");
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const h = new Date().getHours();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the local hour is only known in the browser
-    setGreeting(h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+    const on = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(null);
+    document.addEventListener("mousedown", on);
+    return () => document.removeEventListener("mousedown", on);
   }, []);
+
+  const events = clients
+    .flatMap((c) => c.scans.map((s) => ({ s, c })))
+    .sort((a, b) => b.s.created_at.localeCompare(a.s.created_at))
+    .slice(0, 6);
+  const [now] = useState(Date.now);
+  const fresh = events.filter(({ s }) => now - Date.parse(s.finished_at ?? s.created_at) < 3 * 86_400_000).length;
   const latest = scans[0];
   const running = latest && (latest.status === "running" || latest.status === "queued");
 
@@ -234,446 +316,234 @@ function TopBar({ selected, scans, onMenu }: Props & { onMenu: () => void }) {
     }
   };
 
+  const display = name || email.split("@")[0];
   return (
-    <header className="sticky top-0 z-30 border-b border-line/60 bg-cream/75 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <button onClick={onMenu} className="grid size-10 place-items-center rounded-xl border border-line bg-white lg:hidden" aria-label="Open menu">
+    <header className="sticky top-0 z-30 bg-[#FBF7F2]/80 backdrop-blur-md">
+      <div ref={ref} className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 py-4 sm:px-6 lg:px-9">
+        <button onClick={onMenu} className="grid size-11 shrink-0 place-items-center rounded-2xl border border-line bg-white lg:hidden" aria-label="Open menu">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <path d="M4 7h16M4 12h16M4 17h10" />
           </svg>
         </button>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs text-muted sm:text-sm">{greeting} 👋</p>
-          <p className="truncate font-display text-lg font-bold sm:text-xl">{selected?.name ?? "Your dashboard"}</p>
+
+        <button onClick={onSearch} className={`${card} flex h-12 min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 text-left text-[15px] text-faint hover:border-accent/30 md:max-w-[520px]`}>
+          <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <span className="flex-1 truncate">Search clients, tasks…</span>
+          <kbd className="hidden rounded-lg border border-line bg-cream2 px-2 py-0.5 font-sans text-xs text-muted sm:block">⌘ K</kbd>
+        </button>
+
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          {view === "visibility" && selected && (
+            <button onClick={rescan} disabled={busy || running} className="hidden h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-60 sm:inline-flex">
+              <svg viewBox="0 0 24 24" className={`size-4 ${busy ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+                <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" />
+              </svg>
+              {running ? "Scanning…" : "Re-scan"}
+            </button>
+          )}
+
+          <div className="relative">
+            <button onClick={() => setOpen(open === "bell" ? null : "bell")} className={`${card} relative grid size-12 place-items-center rounded-2xl`} aria-label="Notifications">
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />
+              </svg>
+              {fresh > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-accent ring-2 ring-white" />}
+            </button>
+            {open === "bell" && (
+              <div className="pop absolute top-14 right-0 z-40 w-[320px] overflow-hidden rounded-2xl border border-line bg-white p-2 shadow-2xl">
+                <p className="px-3 pt-1 pb-2 text-xs font-bold tracking-wider text-muted uppercase">Recent activity</p>
+                {events.length === 0 && <p className="px-3 pb-3 text-sm text-muted">Nothing yet.</p>}
+                {events.map(({ s, c }) => (
+                  <Link key={s.id} href={`/scan/${s.share_token}`} className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-cream2">
+                    <span className={`mt-1.5 size-2 shrink-0 rounded-full ${s.status === "done" ? "bg-good" : s.status === "failed" ? "bg-bad" : "bg-accent"}`} />
+                    <span className="min-w-0 text-sm">
+                      <b className="block truncate">{c.name}</b>
+                      <span className="text-muted">
+                        {s.status === "done" ? `Report ready · score ${s.score ?? "—"}` : s.status === "failed" ? "Scan failed" : "Scan running"} · {ago(s.finished_at ?? s.created_at)}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <button onClick={() => setOpen(open === "me" ? null : "me")} className="flex items-center gap-3 rounded-2xl px-1.5 py-1 hover:bg-white/70" aria-label="Account">
+              <span className="grid size-11 place-items-center rounded-full bg-gradient-to-br from-[#FFB27D] to-accent font-display text-base font-bold text-white">{display.slice(0, 1).toUpperCase()}</span>
+              <span className="hidden text-left md:block">
+                <b className="block max-w-[160px] truncate text-[15px]">{display}</b>
+                <span className="block text-xs text-muted capitalize">{role === "owner" ? (clients.length > 1 ? "Agency owner" : "Owner") : role}</span>
+              </span>
+              <svg viewBox="0 0 24 24" className="hidden size-4 text-muted md:block" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            {open === "me" && (
+              <div className="pop absolute top-14 right-0 z-40 w-60 overflow-hidden rounded-2xl border border-line bg-white p-2 shadow-2xl">
+                <p className="truncate px-3 py-2 text-xs text-muted">{email}</p>
+                <Link href="/scan" className="block rounded-xl px-3 py-2 text-sm hover:bg-cream2">
+                  New scan
+                </Link>
+                <Link href="/#pricing" className="block rounded-xl px-3 py-2 text-sm hover:bg-cream2">
+                  Plans & pricing
+                </Link>
+                <form action="/auth/signout" method="post">
+                  <button className="w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-bad hover:bg-bad/5">Sign out</button>
+                </form>
+              </div>
+            )}
+          </div>
         </div>
-        {running && (
-          <Link href={`/scan/${latest.share_token}`} className="hidden items-center gap-2 rounded-full bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent sm:inline-flex">
-            <span className="size-2 rounded-full bg-accent pulse-ring" /> Scan running
-          </Link>
-        )}
-        {latest?.status === "done" && (
-          <Link href={`/scan/${latest.share_token}`} className="hidden h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold hover:border-accent/50 md:inline-flex">
-            Full report
-          </Link>
-        )}
-        {selected && (
-          <button onClick={rescan} disabled={busy || running} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-60">
-            <svg viewBox="0 0 24 24" className={`size-4 ${busy ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-              <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" />
-            </svg>
-            <span className="hidden sm:inline">Re-scan</span>
-          </button>
-        )}
       </div>
-      {err && <p className="mx-auto max-w-[1240px] px-4 pb-2 text-sm text-bad sm:px-6 lg:px-8">{err}</p>}
+      {err && <p className="mx-auto max-w-[1320px] px-4 pb-2 text-sm text-bad sm:px-6 lg:px-9">{err}</p>}
     </header>
   );
 }
 
-/* ----------------------------------------------------------------- content */
-
-function Content(p: Props) {
-  const { report, business, engines, history, scans } = p;
-  const ring = useRef<HTMLDivElement>(null);
-  const latest = scans[0];
-  const running = latest && (latest.status === "running" || latest.status === "queued");
-
-  if (!report || !business) {
-    return (
-      <section id="overview" className="scroll-mt-24 rounded-[22px] border border-white/70 bg-white/80 p-8 text-center shadow-sm">
-        <div className="mx-auto h-56 max-w-[280px]">
-          <BloomMascot mood="scanning" openness={0.3} className="size-full" />
-        </div>
-        <h1 className="mt-2 font-display text-2xl font-bold">{running ? "Your first scan is running" : "No finished scan yet"}</h1>
-        <p className="mx-auto mt-2 max-w-md text-muted">
-          {running ? "We’re asking every AI your customers’ questions. This takes 2–4 minutes." : "Run a scan to see how AI recommends your business."}
-        </p>
-        <Link href={running ? `/scan/${latest.share_token}` : "/scan"} className="mt-5 inline-flex h-12 items-center rounded-full bg-black px-6 font-semibold text-white hover:bg-accent">
-          {running ? "Watch it live" : "Run a scan"}
-        </Link>
-      </section>
-    );
-  }
-
-  const score = report.score;
-  const openFixes = p.fixes.filter((f) => f.status === "todo" || f.status === "in_progress");
-
-  return (
-    <>
-      <Hero score={score} history={history} business={business} topFix={openFixes.sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0))[0]} fixes={p.fixes} sample={latest?.is_sample} />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,.62fr)_minmax(0,1fr)]">
-        <ScoreCard score={score} named={report.namedCount} answered={report.answeredCount} pct={100} done failed={false} ring={ring} progress="" />
-        <div id="engines" className="scroll-mt-24">
-          <PlatformCard engines={engines} scores={report.engineScores} progress={() => ({ got: 1, need: 1 })} />
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]">
-        <TrendCard history={history} score={score} />
-        <StatTiles report={report} history={history} totalFixes={p.fixes.length} />
-      </div>
-
-      <div id="fixes" className="scroll-mt-24">
-        <FixBoard fixes={p.fixes} setFixStatus={p.setFixStatus} />
-      </div>
-
-      <div id="competitors" className={`grid scroll-mt-24 gap-6 ${p.example ? "lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]" : ""}`}>
-        <CompetitorCard report={report} you={business.name} />
-        {p.example && <ExampleCard example={p.example} business={business.name} />}
-      </div>
-
-      <div id="website" className="scroll-mt-24">
-        <WebsiteCard business={business} />
-      </div>
-      <div id="history" className="scroll-mt-24">
-        <HistoryCard scans={scans} />
-      </div>
-    </>
-  );
+function ago(iso: string) {
+  const m = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
 }
 
-function Hero({ score, history, business, topFix, fixes, sample }: { score: number; history: HistoryPoint[]; business: Business; topFix?: DashFix; fixes: DashFix[]; sample?: boolean }) {
-  const label = scoreLabel(score);
-  const prev = history.length > 1 ? history[history.length - 2].score : null;
-  const delta = prev === null ? null : score - prev;
-  const done = fixes.filter((f) => f.status === "done" || f.status === "verified").length;
-  const mood = score >= 70 ? "high" : score >= 40 ? "mid" : "low";
-  return (
-    <section id="overview" className="reveal in relative grid scroll-mt-24 items-center gap-4 overflow-hidden rounded-[26px] bg-black p-6 text-white sm:p-8 md:grid-cols-[1fr_260px]">
-      <div aria-hidden className="pointer-events-none absolute -top-24 right-0 size-80 rounded-full bg-accent/50 blur-3xl glow" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-32 left-1/3 size-72 rounded-full bg-[#8c48ff]/25 blur-3xl glow" />
-      <div className="relative min-w-0">
-        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${label.cls.replace("bg-", "bg-white/10 ").split(" ").slice(0, 1).join(" ")} bg-white/10`}>
-          <span className="size-2 rounded-full bg-accent pulse-ring" />
-          {sample ? "Demo data" : "Live from your latest scan"}
-        </span>
-        <h1 className="mt-4 font-display text-[clamp(26px,3.6vw,40px)] leading-[1.08] font-bold text-balance">
-          Your AI visibility is <span className="text-accent2">{score}</span>
-          <span className="text-white/50">/100</span>
-          {delta !== null && delta !== 0 && (
-            <span className={`ml-3 inline-flex translate-y-[-4px] items-center rounded-full px-2.5 py-1 align-middle text-sm ${delta > 0 ? "bg-good/25 text-[#7ee0ae]" : "bg-bad/25 text-[#ff9b8f]"}`}>
-              {delta > 0 ? "▲" : "▼"} {Math.abs(delta)} since last scan
-            </span>
-          )}
-        </h1>
-        <p className="mt-3 max-w-[46ch] text-white/70">
-          {label.word}. {business.name} is named in {score >= 70 ? "most" : score >= 40 ? "some" : "few"} AI answers. You&rsquo;ve completed {done} of {fixes.length} fixes.
-        </p>
-        {fixes.length > 0 && (
-          <div className="mt-4 h-2 max-w-sm overflow-hidden rounded-full bg-white/10">
-            <div className="bar-grow in h-full rounded-full bg-gradient-to-r from-accent to-accent2" style={{ width: `${Math.max(3, (done / fixes.length) * 100)}%`, ["--d" as string]: "400ms" }} />
-          </div>
-        )}
-        {topFix && (
-          <a href="#fixes" className="group mt-5 flex max-w-xl items-center gap-3 rounded-2xl bg-white/10 p-3.5 ring-1 ring-white/10 transition hover:bg-white/15">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-white">
-              <IconBolt />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs text-white/60">Your next best move</span>
-              <b className="block truncate text-[15px]">{topFix.title}</b>
-            </span>
-            <span className="text-white/60 transition group-hover:translate-x-1" aria-hidden>
-              →
-            </span>
-          </a>
-        )}
-      </div>
-      <div className="relative mx-auto h-[200px] w-full max-w-[260px] md:h-[250px]">
-        <div aria-hidden className="absolute inset-[15%] rounded-full bg-[radial-gradient(circle,#FF9A57_0%,rgba(255,154,87,0)_70%)]" />
-        <BloomMascot mood={mood} openness={Math.max(0.08, score / 100)} className="size-full" />
-      </div>
-    </section>
-  );
-}
+/* ----------------------------------------------------------------- search */
 
-/* ------------------------------------------------------------- fix board */
-
-const TABS = [
-  { id: "todo", label: "To do" },
-  { id: "in_progress", label: "In progress" },
-  { id: "done", label: "Done" },
-] as const;
-const LEVER: Record<string, string> = { citations: "Citations", reviews: "Reviews", listings: "Listings", content: "Content", technical: "Website", profile: "Google profile" };
-
-function FixBoard({ fixes: initial, setFixStatus }: { fixes: DashFix[]; setFixStatus: Props["setFixStatus"] }) {
-  const [fixes, setFixes] = useState(initial);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("todo");
-  const [open, setOpen] = useState<string | null>(null);
-  const [, start] = useTransition();
-  const counts = useMemo(
-    () => ({
-      todo: fixes.filter((f) => f.status === "todo").length,
-      in_progress: fixes.filter((f) => f.status === "in_progress").length,
-      done: fixes.filter((f) => f.status === "done" || f.status === "verified").length,
-    }),
-    [fixes],
-  );
-  const shown = fixes
-    .filter((f) => (tab === "done" ? f.status === "done" || f.status === "verified" : f.status === tab))
-    .sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0));
-  const total = counts.todo + counts.in_progress + counts.done;
-
-  const move = (f: DashFix, status: FixStatus, el?: HTMLElement | null) => {
-    const before = f.status;
-    setFixes((xs) => xs.map((x) => (x.id === f.id ? { ...x, status } : x)));
-    if (status === "done" && el) {
-      const r = el.getBoundingClientRect();
-      confetti(r.left + r.width / 2, r.top + r.height / 2, 70);
-    }
-    start(async () => {
-      const res = await setFixStatus(f.id, status).catch(() => ({ ok: false }));
-      if (!res.ok) setFixes((xs) => xs.map((x) => (x.id === f.id ? { ...x, status: before } : x)));
-    });
+function SearchPalette({ clients, nav, onClose }: { clients: Client[]; nav: { title: string; items: NavItem[] }[]; onClose: () => void }) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
+  const items = useMemo(() => {
+    const all = [
+      ...nav.flatMap((g) => g.items.filter((n) => !n.soon).map((n) => ({ k: `n${n.id}`, label: n.label, sub: "Go to", href: `/dashboard?view=${n.id}` }))),
+      ...clients.map((c) => ({ k: `c${c.id}`, label: c.name, sub: [c.category, c.city].filter(Boolean).join(" · ") || "Client", href: `/dashboard?view=visibility&loc=${c.id}` })),
+      ...clients.flatMap((c) =>
+        c.fixes.filter((f) => f.status === "todo" || f.status === "in_progress").map((f) => ({ k: `f${f.id}`, label: f.title, sub: `Task · ${c.name}`, href: `/dashboard?view=recommendations&loc=${c.id}` })),
+      ),
+    ];
+    const t = q.trim().toLowerCase();
+    return (t ? all.filter((x) => `${x.label} ${x.sub}`.toLowerCase().includes(t)) : all).slice(0, 9);
+  }, [q, clients, nav]);
+  const go = (href: string) => {
+    onClose();
+    router.push(href);
   };
-
   return (
-    <Reveal as="section" className="scroll-mt-24 rounded-[22px] border border-white/70 bg-white/85 p-5 shadow-[0_24px_50px_-36px_rgba(21,19,15,.45)] backdrop-blur sm:p-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-display text-xl font-bold">Your fix list</h2>
-          <p className="mt-1 text-sm text-muted">Work through these, most impact first. Mark each one as you go; your next scan measures the lift.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="relative size-12">
-            <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
-              <circle cx="18" cy="18" r="15" fill="none" stroke="#F1E9DF" strokeWidth="4" />
-              <circle cx="18" cy="18" r="15" fill="none" stroke="#2E9E6B" strokeWidth="4" strokeLinecap="round" strokeDasharray={94.2} strokeDashoffset={94.2 - (94.2 * counts.done) / Math.max(1, total)} className="transition-[stroke-dashoffset] duration-700" />
-            </svg>
-            <span className="absolute inset-0 grid place-items-center text-[11px] font-bold">{total ? Math.round((counts.done / total) * 100) : 0}%</span>
-          </div>
-          <span className="text-sm text-muted">
-            <b className="text-ink">{counts.done}</b> of {total} done
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-5 flex gap-1 rounded-2xl bg-cream2 p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${tab === t.id ? "bg-white shadow-sm" : "text-muted hover:text-ink"}`}
-          >
-            {t.label}
-            <span className={`rounded-full px-1.5 text-xs ${tab === t.id ? "bg-accent text-white" : "bg-line/70"}`}>{counts[t.id]}</span>
-          </button>
-        ))}
-      </div>
-
-      {total === 0 ? (
-        <p className="mt-5 rounded-xl bg-cream2 p-4 text-sm text-muted">Your fixes appear here after a real scan finishes. Demo scans don&rsquo;t create fixes.</p>
-      ) : shown.length === 0 ? (
-        <p className="mt-5 rounded-xl bg-cream2 p-6 text-center text-sm text-muted">
-          {tab === "done" ? "Nothing finished yet. Start with a quick win!" : tab === "in_progress" ? "Nothing in progress. Pick a fix from To do." : "All fixes started. Nice work! 🎉"}
-        </p>
-      ) : (
-        <ul className="mt-4 space-y-2.5">
-          {shown.map((f, i) => (
-            <FixRow key={f.id} f={f} i={i} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} onMove={move} />
-          ))}
-        </ul>
-      )}
-    </Reveal>
-  );
-}
-
-function FixRow({ f, i, open, onToggle, onMove }: { f: DashFix; i: number; open: boolean; onToggle: () => void; onMove: (f: DashFix, s: FixStatus, el?: HTMLElement | null) => void }) {
-  const ref = useRef<HTMLLIElement>(null);
-  const done = f.status === "done" || f.status === "verified";
-  return (
-    <li ref={ref} className={`pop rounded-2xl border transition ${open ? "border-accent/30 bg-white shadow-md" : "border-transparent bg-cream2 hover:border-line"}`} style={{ ["--d" as string]: `${Math.min(i, 8) * 50}ms` }}>
-      <div className="flex items-center gap-3 p-3.5 sm:gap-4">
-        <button
-          onClick={() => onMove(f, done ? "todo" : "done", ref.current)}
-          className={`grid size-8 shrink-0 place-items-center rounded-full border-2 transition ${done ? "border-good bg-good text-white" : "border-line bg-white text-transparent hover:border-good hover:text-good/60"}`}
-          aria-label={done ? `Mark “${f.title}” as not done` : `Mark “${f.title}” as done`}
-        >
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3.2" aria-hidden>
-            <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <button onClick={onToggle} className="min-w-0 flex-1 text-left" aria-expanded={open}>
-          <span className={`block truncate font-semibold ${done ? "text-muted line-through" : ""}`}>{f.title}</span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-            <span className="rounded-full bg-white px-2 py-0.5 text-muted">{LEVER[f.lever] ?? f.lever}</span>
-            {f.effort === "low" && <span className="rounded-full bg-good/10 px-2 py-0.5 text-good">Quick win</span>}
-            {f.status === "in_progress" && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-accent">In progress</span>}
-          </span>
-        </button>
-        <div className="hidden shrink-0 text-right sm:block" title="Estimated impact on your AI visibility">
-          <p className="font-display text-lg leading-none font-bold">{f.impact ?? "—"}</p>
-          <p className="text-[10px] text-faint">impact</p>
-        </div>
-        <button onClick={onToggle} className={`grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white ${open ? "rotate-180" : ""}`} aria-label="Details">
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-      </div>
-      {open && (
-        <div className="typein border-t border-line/70 px-4 pt-3 pb-4 sm:pl-[60px]">
-          <p className="text-sm leading-relaxed text-muted">{f.detail || "No extra detail for this fix."}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {f.status === "todo" && (
-              <button onClick={() => onMove(f, "in_progress")} className="h-9 rounded-full bg-black px-4 text-sm font-semibold text-white hover:bg-accent">
-                Start this fix
+    <div className="fixed inset-0 z-50 grid place-items-start bg-black/25 px-4 pt-[12vh] backdrop-blur-sm" onClick={onClose}>
+      <div className="pop mx-auto w-full max-w-[560px] overflow-hidden rounded-3xl border border-line bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <input
+          autoFocus
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setI(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") setI((x) => Math.min(items.length - 1, x + 1));
+            if (e.key === "ArrowUp") setI((x) => Math.max(0, x - 1));
+            if (e.key === "Enter" && items[i]) go(items[i].href);
+          }}
+          placeholder="Search clients, tasks, pages…"
+          className="h-14 w-full border-b border-line px-5 text-base outline-none"
+        />
+        <ul className="max-h-[50vh] overflow-y-auto p-2">
+          {items.length === 0 && <li className="px-3 py-4 text-sm text-muted">No matches.</li>}
+          {items.map((x, j) => (
+            <li key={x.k}>
+              <button onMouseEnter={() => setI(j)} onClick={() => go(x.href)} className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left ${i === j ? "bg-accent/10" : ""}`}>
+                <b className="truncate text-sm">{x.label}</b>
+                <span className="shrink-0 text-xs text-muted">{x.sub}</span>
               </button>
-            )}
-            {!done && (
-              <button onClick={() => onMove(f, "done", ref.current)} className="h-9 rounded-full bg-good px-4 text-sm font-semibold text-white hover:brightness-110">
-                Mark as done
-              </button>
-            )}
-            {f.status !== "todo" && (
-              <button onClick={() => onMove(f, "todo")} className="h-9 rounded-full border border-line bg-white px-4 text-sm font-semibold hover:bg-cream2">
-                Move back to To do
-              </button>
-            )}
-            {!done && (
-              <button onClick={() => onMove(f, "dismissed")} className="h-9 rounded-full px-3 text-sm font-semibold text-muted hover:text-bad">
-                Not relevant
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </li>
-  );
-}
-
-/* ------------------------------------------------------- website & history */
-
-function WebsiteCard({ business }: { business: Business }) {
-  const site = business.site;
-  const checks = site?.checks ?? [];
-  const passed = checks.filter((c) => c.ok).length;
-  const pct = checks.length ? Math.round((passed / checks.length) * 100) : 0;
-  return (
-    <Reveal as="section" className="scroll-mt-24 rounded-[22px] border border-white/70 bg-white/85 p-6 shadow-[0_24px_50px_-36px_rgba(21,19,15,.45)] sm:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-display text-xl font-bold">Your website, as AI sees it</h2>
-          <p className="mt-1 text-sm text-muted">
-            {site ? `${site.origin.replace(/^https?:\/\/(www\.)?/, "")} · ${site.pagesRead} pages read` : "We couldn’t find a website for this business."}
-          </p>
-        </div>
-        {checks.length > 0 && (
-          <div className="flex items-center gap-3">
-            <ScoreMini value={pct} />
-            <span className="text-sm text-muted">
-              <b className="text-ink">{passed}</b>/{checks.length} checks passed
-            </span>
-          </div>
-        )}
-      </div>
-      {checks.length > 0 && (
-        <ul className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {[...checks].sort((a, z) => Number(a.ok) - Number(z.ok) || z.weight - a.weight).map((c, i) => (
-            <li key={c.id} className="pop flex items-center gap-2.5 rounded-xl bg-cream2 px-3 py-2.5 text-sm" style={{ ["--d" as string]: `${Math.min(i, 12) * 35}ms` }}>
-              <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${c.ok ? "bg-good/15 text-good" : "bg-bad/10 text-bad"}`}>{c.ok ? "✓" : "!"}</span>
-              <span className="truncate">{c.title}</span>
             </li>
           ))}
         </ul>
-      )}
-    </Reveal>
-  );
-}
-
-function ScoreMini({ value }: { value: number }) {
-  const c = 2 * Math.PI * 15;
-  const color = value >= 70 ? "#2E9E6B" : value >= 40 ? "#F2641E" : "#C0392B";
-  return (
-    <div className="relative size-12">
-      <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
-        <circle cx="18" cy="18" r="15" fill="none" stroke="#F1E9DF" strokeWidth="4" />
-        <circle cx="18" cy="18" r="15" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c - (c * value) / 100} />
-      </svg>
-      <span className="absolute inset-0 grid place-items-center text-[11px] font-bold">{value}%</span>
+      </div>
     </div>
-  );
-}
-
-function HistoryCard({ scans }: { scans: DashScan[] }) {
-  return (
-    <Reveal as="section" className="scroll-mt-24 rounded-[22px] border border-white/70 bg-white/85 p-6 shadow-[0_24px_50px_-36px_rgba(21,19,15,.45)] sm:p-7">
-      <h2 className="font-display text-xl font-bold">Scan history</h2>
-      <ul className="mt-4 divide-y divide-line/70">
-        {scans.slice(0, 12).map((s) => (
-          <li key={s.id}>
-            <Link href={`/scan/${s.share_token}`} className="group flex items-center gap-4 py-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cream2 font-display font-bold">{s.score ?? "—"}</span>
-              <span className="min-w-0 flex-1">
-                <b className="block text-sm">{new Date(s.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</b>
-                <span className="text-xs text-muted">
-                  {s.status === "done" ? "Finished" : s.status === "failed" ? "Failed" : "Running"}
-                  {s.is_sample ? " · demo" : ""}
-                </span>
-              </span>
-              <span className="flex -space-x-1.5" aria-hidden>
-                {(["chatgpt", "gemini", "perplexity"] as EngineId[]).map((e) => (
-                  <span key={e} className="grid size-6 place-items-center rounded-full border border-white bg-white shadow-sm">
-                    <EngineLogo engine={e} className="size-3.5" />
-                  </span>
-                ))}
-              </span>
-              <span className="text-sm font-semibold text-accent transition group-hover:translate-x-1">View →</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Reveal>
-  );
-}
-
-function EmptyState() {
-  return (
-    <section id="overview" className="grid items-center gap-6 rounded-[26px] bg-black p-8 text-white md:grid-cols-[1.2fr_1fr]">
-      <div>
-        <h1 className="font-display text-[clamp(28px,4vw,40px)] leading-[1.05] font-bold">Let&rsquo;s see what AI says about you</h1>
-        <p className="mt-3 max-w-[52ch] text-white/70">
-          Find your business and we&rsquo;ll ask ChatGPT, Google&rsquo;s AI, Gemini, Perplexity, Claude and Grok the questions your customers ask.
-        </p>
-        <Link href="/scan" className="mt-6 inline-flex h-12 items-center rounded-full bg-accent px-6 font-semibold text-white hover:bg-accent2">
-          Run my free scan
-        </Link>
-      </div>
-      <div className="mx-auto h-60 w-full max-w-[280px]">
-        <BloomMascot mood="scanning" openness={0.4} className="size-full" />
-      </div>
-    </section>
   );
 }
 
 /* ------------------------------------------------------------------ icons */
 
-function I({ children }: { children: ReactNode }) {
+const ico = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+function S({ children, className = "size-5" }: { children: ReactNode; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className={className} {...ico} aria-hidden>
       {children}
     </svg>
   );
 }
-function IconHome() {
-  return <I><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1Z" /></I>;
-}
-function IconCheck() {
-  return <I><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m8.5 12.5 2.5 2.5 5-5.5" /></I>;
-}
-function IconSpark() {
-  return <I><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z" /></I>;
-}
-function IconPeople() {
-  return <I><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.8.8 2.8 2.6 3 5.2" /></I>;
-}
-function IconGlobe() {
-  return <I><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5Z" /></I>;
-}
-function IconClock() {
-  return <I><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></I>;
-}
-function IconBolt() {
-  return <I><path d="M13 3 5 13.5h6L10 21l8-10.5h-6Z" /></I>;
+const IconGrid = () => (
+  <S>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+  </S>
+);
+const IconEye = () => (
+  <S>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </S>
+);
+const IconDoc = () => (
+  <S>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 3v5h5M9 13h6M9 17h4" />
+  </S>
+);
+const IconPeople = () => (
+  <S>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.8.8 2.8 2.6 3 5.2" />
+  </S>
+);
+const IconBulb = () => (
+  <S>
+    <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z" />
+  </S>
+);
+const IconBuilding = () => (
+  <S>
+    <path d="M4 20V8l8-4 8 4v12M9 20v-6h6v6M8 10h.01M12 10h.01M16 10h.01" />
+  </S>
+);
+const IconCheck = () => (
+  <S>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    <path d="m8 12 3 3 5-6" />
+  </S>
+);
+const IconTeam = () => (
+  <S>
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20c.6-3.6 3.3-5.5 7-5.5s6.4 1.9 7 5.5" />
+  </S>
+);
+const IconPlug = () => (
+  <S>
+    <path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0ZM12 17v4" />
+  </S>
+);
+const IconCard = () => (
+  <S>
+    <rect x="3" y="5.5" width="18" height="13" rx="3" />
+    <path d="M3 10h18M7 15h4" />
+  </S>
+);
+const IconGear = () => (
+  <S>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+  </S>
+);
+function IconCal({ className }: { className?: string }) {
+  return (
+    <S className={className}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </S>
+  );
 }

@@ -1,0 +1,107 @@
+// Email-safe HTML (tables + inline styles). Brand: cream/orange, Space Grotesk falls back to Arial.
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function layout(o: { site: string; preheader: string; body: string; footer?: string }) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#F7F4EE;font-family:Inter,Arial,Helvetica,sans-serif;color:#15130F">
+<span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden">${esc(o.preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F4EE"><tr><td align="center" style="padding:28px 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+<tr><td style="padding:0 6px 18px"><a href="${o.site}"><img src="${o.site}/brand/visibloom-logo.png" width="176" height="44" alt="Visibloom" style="display:block;border:0"></a></td></tr>
+<tr><td style="background:#FFFFFF;border-radius:22px;padding:32px 30px;border:1px solid #EFE7DC">${o.body}</td></tr>
+<tr><td style="padding:18px 8px;font-size:12px;line-height:1.6;color:#8A867C">${o.footer ?? ""}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+const btn = (href: string, label: string) =>
+  `<a href="${href}" style="display:inline-block;background:#F2641E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px">${esc(label)}</a>`;
+
+const h1 = (t: string) => `<h1 style="margin:0 0 10px;font-family:'Space Grotesk',Arial,sans-serif;font-size:26px;line-height:1.2;color:#15130F">${t}</h1>`;
+const p = (t: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3D3A33">${t}</p>`;
+
+export type ReportEmail = {
+  site: string;
+  url: string;
+  business: string;
+  city?: string;
+  score: number;
+  named: number;
+  answered: number;
+  competitors: { name: string; mentions: number }[];
+  fixes: { title: string; detail: string }[];
+};
+
+const tone = (s: number) => (s >= 70 ? ["Strong visibility", "#2E9E6B", "#E6F4EC"] : s >= 40 ? ["Needs improvement", "#B26A00", "#FFF1DC"] : ["Mostly invisible to AI", "#C0392B", "#FBE7E4"]);
+
+export function reportEmail(r: ReportEmail) {
+  const [label, fg, bg] = tone(r.score);
+  const pct = r.answered ? Math.round((r.named / r.answered) * 100) : 0;
+  const comps = r.competitors.slice(0, 3);
+  const fixes = r.fixes.slice(0, 3);
+  const body = `
+${h1(`Your AI visibility report for ${esc(r.business)}`)}
+${p(`We asked ChatGPT, Gemini, Perplexity, Claude, Grok and Google&rsquo;s AI the questions your customers ask${r.city ? ` in ${esc(r.city)}` : ""}. Here&rsquo;s how often they recommend you.`)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;background:#FBF7F2;border-radius:18px"><tr>
+<td style="padding:22px 24px" width="50%"><div style="font-family:'Space Grotesk',Arial,sans-serif;font-size:52px;font-weight:700;line-height:1;color:#15130F">${r.score}<span style="font-size:20px;color:#8A867C">/100</span></div>
+<div style="margin-top:10px"><span style="display:inline-block;background:${bg};color:${fg};font-size:13px;font-weight:700;padding:5px 12px;border-radius:999px">${label}</span></div></td>
+<td style="padding:22px 24px;font-size:14px;line-height:1.6;color:#3D3A33" width="50%">AI named you in <b>${r.named}</b> of <b>${r.answered}</b> answers (<b>${pct}%</b>).</td>
+</tr></table>
+${
+  comps.length
+    ? `<h2 style="margin:0 0 8px;font-size:16px;color:#15130F">Who AI recommends instead</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px">${comps
+        .map((c, i) => `<tr><td style="padding:8px 0;border-bottom:1px solid #F0E8DE;font-size:14px"><b style="color:#8A867C">${i + 1}.</b> ${esc(c.name)}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #F0E8DE;font-size:13px;color:#6C695F">named ${c.mentions}×</td></tr>`)
+        .join("")}</table>`
+    : ""
+}
+${
+  fixes.length
+    ? `<h2 style="margin:0 0 8px;font-size:16px;color:#15130F">Your top fixes</h2>${fixes
+        .map((f) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr><td width="22" valign="top" style="color:#F2641E;font-size:16px;font-weight:700">&#10003;</td><td style="font-size:14px;line-height:1.5"><b>${esc(f.title)}</b><br><span style="color:#6C695F">${esc(f.detail)}</span></td></tr></table>`)
+        .join("")}`
+    : ""
+}
+<div style="margin:26px 0 6px">${btn(r.url, "See your full report")}</div>
+${p(`<span style="font-size:13px;color:#8A867C">Your report is saved at this link, so you can come back to it anytime.</span>`)}`;
+  const text = `Your AI visibility report for ${r.business}
+
+Score: ${r.score}/100 (${label})
+AI named you in ${r.named} of ${r.answered} answers (${pct}%).
+${comps.length ? `\nWho AI recommends instead:\n${comps.map((c, i) => `${i + 1}. ${c.name} (named ${c.mentions}x)`).join("\n")}\n` : ""}${fixes.length ? `\nYour top fixes:\n${fixes.map((f) => `- ${f.title}: ${f.detail}`).join("\n")}\n` : ""}
+See your full report: ${r.url}
+`;
+  return {
+    subject: `${r.business}: your AI visibility score is ${r.score}/100`,
+    html: layout({ site: r.site, preheader: `AI named you in ${r.named} of ${r.answered} answers. See who it recommends instead.`, body, footer: "You’re getting this because you asked for your free AI visibility report on Visibloom." }),
+    text,
+  };
+}
+
+/** Onboarding sequence for people who opted in. Step numbers start at 1. */
+export function onboardingEmail(step: number, o: { site: string; url: string; business: string; score: number | null; unsubscribeUrl: string; address: string }) {
+  const foot = `You’re getting this because you asked for tips from Visibloom. <a href="${o.unsubscribeUrl}" style="color:#8A867C">Unsubscribe</a><br>${esc(o.address)}`;
+  const footText = `\n\nUnsubscribe: ${o.unsubscribeUrl}\n${o.address}`;
+  if (step === 1) {
+    const body = `${h1("3 quick wins to get AI recommending you")}
+${p(`AI assistants build their answers from what they can find and trust about ${esc(o.business)}. These three take under an hour:`)}
+${p(`<b>1. Complete your Google Business Profile.</b> Categories, services, hours and a real description. It&rsquo;s the first thing AI reads.`)}
+${p(`<b>2. Ask your happiest customers for a review this week</b>, mentioning the service they used. Specific reviews get quoted.`)}
+${p(`<b>3. Add an FAQ to your website</b> answering what customers actually ask. AI loves quoting clear answers.`)}
+<div style="margin:22px 0 4px">${btn(o.url, "Open your fix list")}</div>`;
+    return {
+      subject: "3 quick wins to get AI recommending you",
+      html: layout({ site: o.site, preheader: "Under an hour of work, and AI starts noticing.", body, footer: foot }),
+      text: `3 quick wins to get AI recommending you\n\n1. Complete your Google Business Profile.\n2. Ask happy customers for a specific review this week.\n3. Add an FAQ to your website.\n\nOpen your fix list: ${o.url}${footText}`,
+    };
+  }
+  const body = `${h1("Want us to do the fixes for you?")}
+${p(`${o.score !== null ? `${esc(o.business)} scored <b>${o.score}/100</b>. ` : ""}Visibloom Pro does the work every month: listings, review replies, AI-ready content and a website AI can quote, then re-scans so you can see your score move.`)}
+${p("No contracts. Cancel anytime.")}
+<div style="margin:22px 0 4px">${btn(`${o.site}/#pricing`, "See plans")}</div>`;
+  return {
+    subject: `Let us get ${o.business} recommended by AI`,
+    html: layout({ site: o.site, preheader: "Done-for-you fixes, monthly re-scans, and a site AI can quote.", body, footer: foot }),
+    text: `Want us to do the fixes for you?\n\nVisibloom Pro does the work every month and re-scans so you can see your score move.\n\nSee plans: ${o.site}/#pricing${footText}`,
+  };
+}

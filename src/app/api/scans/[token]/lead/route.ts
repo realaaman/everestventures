@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
+import { sendReportToLeads } from "@/lib/email/leads";
 import { clientIp } from "@/lib/request";
 import { requesterHash, saveLead, scanByToken } from "@/lib/scan/store";
 import type { Business } from "@/lib/scan/types";
@@ -26,6 +27,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
       consent: body.consent === true,
       requesterHash: requesterHash(clientIp(req)),
     });
+    // Email them the report now if it's ready (otherwise it goes out when the scan finishes).
+    after(() => sendReportToLeads(found.scan.id as string).catch((e) => console.error("report email failed", e)));
     const res = NextResponse.json({ ok: true });
     res.cookies.set(LEAD_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 365, path: "/" });
     return res;
