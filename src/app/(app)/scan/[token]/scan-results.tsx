@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Fix } from "@/lib/scan/fixes";
+import { hasLocalSchema as isLocalSchema, type Fix } from "@/lib/scan/fixes";
 import { ENGINE_LABELS, type Business, type EngineId, type ScanReport } from "@/lib/scan/types";
 
 type Cell = { done: number; scored: number; named: number; best: number | null; failed: number };
@@ -378,7 +378,7 @@ function ScoreRing({ score }: { score: number | null }) {
 }
 
 function WebsiteFindings({ site }: { site: NonNullable<Business["site"]> }) {
-  const hasLocalSchema = site.schemaTypes.some((t) => /LocalBusiness|Dentist|Restaurant|Store|Service|Organization|Medical|Legal|Home/i.test(t));
+  const hasLocalSchema = isLocalSchema(site.schemaTypes);
   const items = [
     site.error
       ? { ok: false, text: site.error }
@@ -388,7 +388,7 @@ function WebsiteFindings({ site }: { site: NonNullable<Business["site"]> }) {
       : { ok: true, text: "AI search crawlers are allowed to read your site" },
     hasLocalSchema
       ? { ok: true, text: "Your site has business details marked up for AI (schema.org)" }
-      : { ok: false, text: "Your site has no business markup (schema.org) that AI can quote" },
+      : { ok: false, text: "Your site has no local-business markup (schema.org) that AI can quote" },
   ];
   return (
     <section className="rounded-card border border-line bg-card p-6 sm:p-8">

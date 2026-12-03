@@ -39,6 +39,10 @@ const INTENT_CONTENT: Record<string, { title: (b: Business) => string; detail: s
   },
 };
 
+/** Does the site carry schema.org markup describing a local business (not just "Organization")? */
+export const hasLocalSchema = (types: string[]) =>
+  types.some((t) => /LocalBusiness|Dentist|Restaurant|Store|Service|Medical|Legal|Home|Auto|Beauty|Health/i.test(t));
+
 export function buildFixes(b: Business, r: ScanReport): Fix[] {
   const fixes: Fix[] = [];
   const allPrompts = r.prompts.map((_, i) => i);
@@ -93,8 +97,7 @@ export function buildFixes(b: Business, r: ScanReport): Fix[] {
 
   // ---- Structured data.
   if (b.website && b.site && !b.site.error) {
-    const local = b.site.schemaTypes.some((t) => /LocalBusiness|Dentist|Restaurant|Store|Service|Medical|Legal|Home|Auto|Beauty|Health/i.test(t));
-    if (!local) {
+    if (!hasLocalSchema(b.site.schemaTypes)) {
       fixes.push({
         key: "technical:schema",
         lever: "technical",
