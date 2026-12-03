@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
-import type { SiteContent, SiteRow, TopicPage } from "@/lib/sites/types";
+import { isHidden, sectionOrder } from "@/lib/sites/sections";
+import type { SectionId, SiteContent, SiteRow, TemplateId, TopicPage } from "@/lib/sites/types";
 import { hoursRows, mapEmbed, mapsUrl, telHref } from "@/lib/sites/view";
 
 /** What every template receives. */
@@ -152,3 +153,29 @@ export function TopicArticle({ site, base, page }: { site: SiteRow; base: string
     </article>
   );
 }
+
+/**
+ * The home page's sections in the client's order, minus hidden ones. Each block
+ * gets its position (1-based, counting only what's shown) for numbered labels.
+ * The wrapper has no box of its own; the studio uses it to find a section.
+ */
+export function Sections({ site, template, blocks }: { site: SiteRow; template: TemplateId; blocks: Partial<Record<SectionId, (n: number) => React.ReactNode>> }) {
+  const c = site.content;
+  let n = 0;
+  return (
+    <>
+      {sectionOrder(template, c).map((id) => {
+        if (isHidden(c, id)) return null;
+        const node = blocks[id]?.(n + 1);
+        if (!node) return null;
+        n++;
+        return (
+          <div key={id} data-vb-section={id} style={{ display: "contents" }}>{node}</div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Marks the hero so the studio can select it. */
+export const heroMark = { "data-vb-section": "hero" } as const;

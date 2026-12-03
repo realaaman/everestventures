@@ -63,7 +63,7 @@ export const trialCredits = (plan: PaidPlan) => Math.round((PLAN_CREDITS[plan] *
 export const TRIAL_HOLD = 1;
 
 /** Content work, priced in the same credits (an AI answer is the unit). */
-export const CREDIT_COSTS = { content: 10, siteRewrite: 25, answerPage: 25 } as const;
+export const CREDIT_COSTS = { content: 10, siteRewrite: 25, answerPage: 25, aiEdit: 3 } as const;
 export const CREDIT_PACKS = [
   { id: "p2k", credits: 2_000, price: 29 },
   { id: "p6k", credits: 6_000, price: 79, popular: true },

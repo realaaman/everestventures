@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
     headers.set("x-vb-site-host", "1");
     return NextResponse.rewrite(url, { request: { headers } });
   }
-  if (!/^\/(dashboard|login|auth|preview)(\/|$)/.test(request.nextUrl.pathname)) return NextResponse.next();
+  if (!/^\/(dashboard|studio|login|auth|preview)(\/|$)/.test(request.nextUrl.pathname)) return NextResponse.next();
 
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured) return response;

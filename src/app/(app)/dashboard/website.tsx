@@ -95,6 +95,7 @@ export function WebsiteView({ data, locationId, locationName }: { data: WebsiteD
           <p className="truncate font-semibold">{site.published ? <a href={url} target="_blank" rel="noopener" className="hover:underline">{url.replace(/^https?:\/\//, "")}</a> : <span className="text-muted">{url.replace(/^https?:\/\//, "")}</span>}</p>
           <p className="text-xs text-muted">{TEMPLATES[site.template].name} · {TEMPLATES[site.template].palettes.find((p) => p.id === site.palette)?.name} · written {site.content.generatedBy === "ai" ? "by AI from your reviews" : "from your Google profile"}</p>
         </div>
+        <Link href={`/studio/${site.id}`} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-bold text-white hover:bg-ink/85"><span className="text-accent" aria-hidden>✦</span> Open Website Studio</Link>
         <a href={previewSrc} target="_blank" rel="noopener" className="h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold leading-10 hover:border-accent/40">Open preview</a>
         <button onClick={build} disabled={!!busy} className="h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold hover:border-accent/40 disabled:opacity-60" title={`Rewrite all copy from your latest reviews (${CREDIT_COSTS.siteRewrite} credits)`}>
           {busy === "build" ? "Rewriting…" : `Rewrite with AI · ${CREDIT_COSTS.siteRewrite} cr`}

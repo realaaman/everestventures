@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { inkOn, isHex } from "@/lib/sites/sections";
 import { paletteOf } from "@/lib/sites/themes";
 import type { TemplateId } from "@/lib/sites/types";
 import { Atelier } from "./atelier";
@@ -13,7 +14,9 @@ const VIEWS: Record<TemplateId, (p: SiteProps) => React.ReactNode> = { atelier: 
 export function SiteView(props: SiteProps & { template?: TemplateId; palette?: string }) {
   const template = props.template ?? props.site.template;
   const pal = paletteOf(template, props.palette ?? props.site.palette);
-  const style = Object.fromEntries(Object.entries(pal.vars).map(([k, v]) => [`--${k}`, v])) as CSSProperties;
+  const accent = props.site.content.style?.accent;
+  const vars = isHex(accent) ? { ...pal.vars, accent, accentInk: inkOn(accent) } : pal.vars;
+  const style = Object.fromEntries(Object.entries(vars).map(([k, v]) => [`--${k}`, v])) as CSSProperties;
   const View = VIEWS[template] ?? Atelier;
   return (
     <div className={`vb-site tpl-${template} pal-${pal.id}`} style={style}>

@@ -250,6 +250,7 @@ const REASON: Record<string, string> = {
   gift: "Gift from Visibloom",
   adjustment: "Adjustment",
   site_rewrite: "Website rewrite",
+  ai_edit: "AI website edit",
   answer_page: "AI answer page",
 };
 

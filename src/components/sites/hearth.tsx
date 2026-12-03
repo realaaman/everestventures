@@ -1,19 +1,21 @@
 /* eslint-disable @next/next/no-img-element */
 import { mapsUrl } from "@/lib/sites/view";
-import { CallButton, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Photo, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
+import { isHidden, titleOf } from "@/lib/sites/sections";
+import { CallButton, Sections, heroMark, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Photo, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
 
 export function Hearth({ site, base, photos, page, badge }: SiteProps) {
   const c = site.content;
+  const t = (id: Parameters<typeof titleOf>[1], d: string) => titleOf(c, id, d);
   return (
     <>
       <header className="ht-head">
         <div className="vb-wrap">
           <a className="ht-brand" href={home(base)}><span className="ht-blob">{initials(c.name)}</span>{c.name}</a>
           <nav className="ht-nav">
-            <a href={home(base, "#about")}>About</a>
-            <a href={home(base, "#services")}>Services</a>
-            <a href={home(base, "#reviews")}>Reviews</a>
-            <a href={home(base, "#visit")}>Visit</a>
+            {!isHidden(c, "about") && <a href={home(base, "#about")}>About</a>}
+            {!isHidden(c, "services") && <a href={home(base, "#services")}>Services</a>}
+            {!isHidden(c, "reviews") && <a href={home(base, "#reviews")}>Reviews</a>}
+            {!isHidden(c, "contact") && <a href={home(base, "#visit")}>Visit</a>}
           </nav>
           <CallButton c={c} className="ht-btn" label={c.cta} />
         </div>
@@ -23,7 +25,7 @@ export function Hearth({ site, base, photos, page, badge }: SiteProps) {
         <main className="vb-wrap ht-page"><TopicArticle site={site} base={base} page={page} /></main>
       ) : (
         <main>
-          <section className="ht-hero vb-wrap">
+          <section className="ht-hero vb-wrap" {...heroMark}>
             <p className="ht-kicker">{c.tagline}</p>
             <h1>{c.headline}</h1>
             <p className="ht-lede">{c.subheadline}</p>
@@ -39,65 +41,77 @@ export function Hearth({ site, base, photos, page, badge }: SiteProps) {
             </div>
           </section>
 
-          {c.highlights.length > 0 && (
-            <section className="ht-section vb-wrap rv">
-              <div className="ht-highs">
-                {c.highlights.map((h, i) => <article key={i}><span className="ht-ico"><Icon name="spark" /></span><h3>{h.title}</h3><p>{h.body}</p></article>)}
-              </div>
-            </section>
-          )}
-
-          <section className="ht-section vb-wrap rv" id="about">
-            <div className="ht-about">
-              <h2>Hello, neighbor.</h2>
-              <div>{c.about.map((p, i) => <p key={i}>{p}</p>)}</div>
-            </div>
-          </section>
-
-          <section className="ht-section vb-wrap rv" id="services">
-            <h2 className="ht-h2">What we do</h2>
-            <div className="ht-services">
-              {c.services.map((s, i) => <article key={i}><h3>{s.name}</h3><p>{s.description}</p></article>)}
-            </div>
-          </section>
-
-          {photos.length > 2 && (
-            <section className="ht-gallery vb-wrap rv" aria-label="Photos">
-              {photos.slice(1, 5).map((p, i) => <Photo key={i} src={p} alt={`${c.name} photo ${i + 2}`} />)}
-            </section>
-          )}
-
-          {c.reviews.length > 0 && (
-            <section className="ht-section vb-wrap rv" id="reviews">
-              <h2 className="ht-h2">Kind words from Google</h2>
-              <div className="ht-reviews">
-                {c.reviews.map((r, i) => (
-                  <figure key={i}>
-                    <Stars rating={r.rating} size={14} />
-                    <blockquote>{r.quote}</blockquote>
-                    <figcaption>{firstName(r.author)}</figcaption>
-                  </figure>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section className="ht-section vb-wrap rv" id="faq">
-            <h2 className="ht-h2">Questions we hear a lot</h2>
-            <Faq items={c.faqs} className="vb-faq ht-faq" />
-          </section>
-
-          <section className="ht-section vb-wrap rv" id="visit">
-            <div className="ht-visit">
-              <div>
-                <h2>Come say hi</h2>
-                {c.address && <p><Icon name="pin" /> {c.address}</p>}
-                {c.phone && <p><Icon name="phone" /> {c.phone}</p>}
-                <HoursTable hours={c.hours} />
-              </div>
-              <MapFrame c={c} className="vb-map ht-map" />
-            </div>
-          </section>
+          <Sections
+            site={site}
+            template="hearth"
+            blocks={{
+              highlights: () =>
+                c.highlights.length > 0 && (
+                  <section className="ht-section vb-wrap rv">
+                    {c.layout?.titles?.highlights && <h2 className="ht-h2">{c.layout.titles.highlights}</h2>}
+                    <div className="ht-highs">
+                      {c.highlights.map((h, i) => <article key={i}><span className="ht-ico"><Icon name="spark" /></span><h3>{h.title}</h3><p>{h.body}</p></article>)}
+                    </div>
+                  </section>
+                ),
+              about: () => (
+                <section className="ht-section vb-wrap rv" id="about">
+                  <div className="ht-about">
+                    <h2>{t("about", "Hello, neighbor.")}</h2>
+                    <div>{c.about.map((p, i) => <p key={i}>{p}</p>)}</div>
+                  </div>
+                </section>
+              ),
+              services: () => (
+                <section className="ht-section vb-wrap rv" id="services">
+                  <h2 className="ht-h2">{t("services", "What we do")}</h2>
+                  <div className="ht-services">
+                    {c.services.map((s, i) => <article key={i}><h3>{s.name}</h3><p>{s.description}</p></article>)}
+                  </div>
+                </section>
+              ),
+              gallery: () =>
+                photos.length > 2 && (
+                  <section className="ht-gallery vb-wrap rv" aria-label="Photos">
+                    {photos.slice(1, 5).map((p, i) => <Photo key={i} src={p} alt={`${c.name} photo ${i + 2}`} />)}
+                  </section>
+                ),
+              reviews: () =>
+                c.reviews.length > 0 && (
+                  <section className="ht-section vb-wrap rv" id="reviews">
+                    <h2 className="ht-h2">{t("reviews", "Kind words from Google")}</h2>
+                    <div className="ht-reviews">
+                      {c.reviews.map((r, i) => (
+                        <figure key={i}>
+                          <Stars rating={r.rating} size={14} />
+                          <blockquote>{r.quote}</blockquote>
+                          <figcaption>{firstName(r.author)}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </section>
+                ),
+              faq: () => (
+                <section className="ht-section vb-wrap rv" id="faq">
+                  <h2 className="ht-h2">{t("faq", "Questions we hear a lot")}</h2>
+                  <Faq items={c.faqs} className="vb-faq ht-faq" />
+                </section>
+              ),
+              contact: () => (
+                <section className="ht-section vb-wrap rv" id="visit">
+                  <div className="ht-visit">
+                    <div>
+                      <h2>{t("contact", "Come say hi")}</h2>
+                      {c.address && <p><Icon name="pin" /> {c.address}</p>}
+                      {c.phone && <p><Icon name="phone" /> {c.phone}</p>}
+                      <HoursTable hours={c.hours} />
+                    </div>
+                    <MapFrame c={c} className="vb-map ht-map" />
+                  </div>
+                </section>
+              ),
+            }}
+          />
         </main>
       )}
 

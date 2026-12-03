@@ -20,6 +20,19 @@ export type TopicPage = {
   updatedAt?: string;
 };
 
+/** Blocks of the home page a client can reorder, hide and retitle in the studio. */
+export type SectionId = "intro" | "highlights" | "about" | "services" | "gallery" | "reviews" | "faq" | "contact" | "cta";
+
+export type SiteLayout = {
+  order?: SectionId[];
+  hidden?: SectionId[];
+  titles?: Partial<Record<SectionId, string>>;
+};
+
+export type SiteStyle = {
+  accent?: string;                       // #rrggbb, overrides the palette's accent
+};
+
 export type SiteContent = {
   name: string;
   category: string;
@@ -51,6 +64,8 @@ export type SiteContent = {
   photoCount?: number;
   photoCredits?: string[];  // Google photo authors (attribution)
   pages: TopicPage[];
+  layout?: SiteLayout;
+  style?: SiteStyle;
   generatedBy: "ai" | "basic";
   generatedAt: string;
 };
