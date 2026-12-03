@@ -15,3 +15,6 @@ export type DashScan = {
   competitors?: { name: string; mentions: number; share: number }[] | null;
 };
 export type Client = { id: string; name: string; city: string | null; category: string | null; plan: string; createdAt: string; scans: DashScan[]; fixes: DashFix[] };
+
+/** An AI engine that mostly failed in the latest scan, and what its API said. */
+export type EngineIssue = { engine: import("@/lib/scan/types").EngineId; failed: number; total: number; error: string };

@@ -1,0 +1,148 @@
+/* eslint-disable @next/next/no-img-element */
+import { mapsUrl } from "@/lib/sites/view";
+import { CallButton, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Photo, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
+
+const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+
+export function Atelier({ site, base, photos, page, badge }: SiteProps) {
+  const c = site.content;
+  const [feature, ...rest] = c.reviews;
+  return (
+    <>
+      {c.rating ? (
+        <div className="at-top">
+          <div className="vb-wrap">
+            <span><Stars rating={c.rating} size={12} /> {c.rating} · {c.reviewCount} Google reviews</span>
+            <span className="at-top-r">{c.address ?? c.city}</span>
+          </div>
+        </div>
+      ) : null}
+      <header className="at-head">
+        <div className="vb-wrap">
+          <a className="at-brand" href={home(base)}>{c.name}</a>
+          <nav className="at-nav">
+            <a href={home(base, "#services")}>Services</a>
+            <a href={home(base, "#reviews")}>Reviews</a>
+            <a href={home(base, "#faq")}>Questions</a>
+            <a href={home(base, "#visit")}>Visit</a>
+          </nav>
+          <CallButton c={c} className="at-btn at-btn-line" label={c.cta} />
+        </div>
+      </header>
+
+      {page ? (
+        <main className="vb-wrap at-page"><TopicArticle site={site} base={base} page={page} /></main>
+      ) : (
+        <main>
+          <section className="at-hero vb-wrap">
+            <div className="at-hero-copy">
+              <p className="at-kicker">{c.tagline}</p>
+              <h1>{c.headline}</h1>
+              <p className="at-lede">{c.subheadline}</p>
+              <div className="at-ctas">
+                <CallButton c={c} className="at-btn" label={c.cta} />
+                <a className="at-link" href={mapsUrl(c)} target="_blank" rel="noopener">Find us <Icon name="arrow" size={16} /></a>
+              </div>
+            </div>
+            <div className="at-arch">
+              {photos[0] ? <img src={photos[0]} alt={`${c.name}`} /> : <div className="at-arch-art"><span>{initials(c.name)}</span></div>}
+              {c.rating ? <div className="at-seal"><b>{c.rating}</b><span>Google<br />rating</span></div> : null}
+            </div>
+          </section>
+
+          {feature && (
+            <section className="at-feature rv">
+              <div className="vb-wrap">
+                <blockquote>&ldquo;{feature.quote}&rdquo;</blockquote>
+                <p>{firstName(feature.author)} · Google review</p>
+              </div>
+            </section>
+          )}
+
+          <section className="at-section vb-wrap rv" id="about">
+            <p className="at-label">01 — About</p>
+            <div className="at-about">
+              <h2>{c.tagline}</h2>
+              <div>{c.about.map((p, i) => <p key={i}>{p}</p>)}</div>
+            </div>
+          </section>
+
+          {c.highlights.length > 0 && (
+            <section className="at-section vb-wrap rv">
+              <p className="at-label">02 — Why people choose us</p>
+              <div className="at-highs">
+                {c.highlights.map((h, i) => (
+                  <div key={i}><span className="at-num">{ROMAN[i]}</span><h3>{h.title}</h3><p>{h.body}</p></div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="at-section vb-wrap rv" id="services">
+            <p className="at-label">03 — Services</p>
+            <ul className="at-services">
+              {c.services.map((s, i) => (
+                <li key={i}><h3>{s.name}</h3><p>{s.description}</p><Icon name="arrow" /></li>
+              ))}
+            </ul>
+          </section>
+
+          {photos.length > 2 && (
+            <section className="at-gallery vb-wrap rv" aria-label="Photos">
+              {photos.slice(1, 4).map((p, i) => <Photo key={i} src={p} alt={`${c.name} photo ${i + 2}`} />)}
+            </section>
+          )}
+
+          {rest.length > 0 && (
+            <section className="at-section vb-wrap rv" id="reviews">
+              <p className="at-label">04 — In their words</p>
+              <div className="at-reviews">
+                {rest.map((r, i) => (
+                  <figure key={i}>
+                    <Stars rating={r.rating} size={13} />
+                    <blockquote>&ldquo;{r.quote}&rdquo;</blockquote>
+                    <figcaption>{firstName(r.author)}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          )}
+          {!rest.length && <span id="reviews" />}
+
+          <section className="at-section vb-wrap rv" id="faq">
+            <p className="at-label">05 — Questions</p>
+            <div className="at-faqwrap">
+              <h2>Good to know before you come in.</h2>
+              <Faq items={c.faqs} className="vb-faq at-faq" />
+            </div>
+          </section>
+
+          <section className="at-visit rv" id="visit">
+            <div className="vb-wrap at-visit-in">
+              <div>
+                <p className="at-label">06 — Visit</p>
+                <h2>{c.name}</h2>
+                {c.address && <p className="at-addr"><Icon name="pin" /> {c.address}</p>}
+                {c.phone && <p className="at-addr"><Icon name="phone" /> {c.phone}</p>}
+                <HoursTable hours={c.hours} />
+                <CallButton c={c} className="at-btn at-btn-light" label={c.cta} />
+              </div>
+              <MapFrame c={c} className="vb-map at-map" />
+            </div>
+          </section>
+        </main>
+      )}
+
+      <footer className="at-foot">
+        <div className="vb-wrap">
+          <div className="at-foot-top">
+            <span className="at-brand">{c.name}</span>
+            <PageLinks site={site} base={base} />
+          </div>
+          <Credits site={site} badge={badge} />
+        </div>
+      </footer>
+      <MobileBar c={c} />
+    </>
+  );
+}

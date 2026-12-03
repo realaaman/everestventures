@@ -26,7 +26,7 @@ export const openaiEngine: Engine = {
         tools: [
           {
             type: "web_search",
-            user_location: { type: "approximate", city: b.city, region: b.region, country: b.country },
+            user_location: { type: "approximate", city: b.city || undefined, region: b.region, country: b.country },
           },
         ],
       },

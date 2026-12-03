@@ -32,7 +32,7 @@ export const claudeEngine: Engine = {
             type: "web_search_20260209",
             name: "web_search",
             max_uses: 3,
-            user_location: { type: "approximate", city: b.city, region: b.region ?? null, country: b.country },
+            user_location: { type: "approximate", city: b.city || null, region: b.region ?? null, country: b.country },
           },
         ],
         messages,

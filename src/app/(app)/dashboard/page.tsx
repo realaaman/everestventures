@@ -8,7 +8,15 @@ import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import { supabaseServer } from "@/lib/supabase/server";
 import { isBillingConfigured } from "@/lib/billing/authorize-net";
 import { creditBalance, creditHistory, ensureStarterCredits } from "@/lib/billing/credits";
+import { isAdminEmail } from "@/lib/admin";
+import { orgPlan } from "@/lib/billing/org-plan";
+import { domainsConfigured } from "@/lib/sites/domains";
+import { promptsToWin } from "@/lib/sites/automation";
+import { publicUrl, sitesRoot } from "@/lib/sites/store";
+import type { SiteRow } from "@/lib/sites/types";
 import { setFixStatus } from "./actions";
+import type { EngineIssue } from "./types";
+import type { WebsiteData } from "./website";
 import type { Sub } from "./billing";
 import { DashboardShell } from "./dashboard-shell";
 import type { DashFix, DashScan } from "./types";
@@ -70,6 +78,39 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
     const prompts = [...((s?.scan_prompts as { id: string; text: string; position: number }[] | null) ?? [])].sort((a, b) => a.position - b.position);
     example = await exampleAnswer(latestDone.id, prompts).catch(() => null);
   }
+
+  // Engines that failed in the latest scan, with what their API said.
+  let engineIssues: EngineIssue[] = [];
+  if (latestDone && !latestDone.is_sample) {
+    const { data: ans } = await supabase.from("scan_answers").select("engine, error").eq("scan_id", latestDone.id);
+    const by = new Map<string, { failed: number; total: number; error: string | null }>();
+    for (const a of ans ?? []) {
+      const r = by.get(a.engine as string) ?? { failed: 0, total: 0, error: null };
+      r.total++;
+      if (a.error) {
+        r.failed++;
+        r.error ??= a.error as string;
+      }
+      by.set(a.engine as string, r);
+    }
+    engineIssues = [...by.entries()].filter(([, r]) => r.failed > 0 && r.failed >= r.total / 2).map(([engine, r]) => ({ engine: engine as EngineId, ...r, error: r.error ?? "" }));
+  }
+
+  // The selected business's website.
+  let website: WebsiteData | null = null;
+  if (loc) {
+    const { data: siteRow } = await supabase.from("sites").select("*").eq("location_id", loc.id).maybeSingle();
+    const site = (siteRow as SiteRow | null) ?? null;
+    website = {
+      site,
+      url: site ? publicUrl(site) : null,
+      tier: loc.plan === "growth" ? "growth" : loc.plan === "pro" ? "pro" : "free",
+      toWin: promptsToWin(report, site?.content.pages ?? []),
+      hasScan: Boolean(latestDone),
+      domainsReady: domainsConfigured(),
+      sitesRoot: sitesRoot(),
+    };
+  }
   const history = scans
     .filter((s) => s.status === "done" && !s.is_sample && s.score !== null)
     .map((s) => ({ date: s.finished_at ?? s.created_at, score: s.score as number }))
@@ -85,6 +126,8 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
     if (balance !== null) credits = { balance, history: await creditHistory(org.id) };
   }
 
+  const admin = isAdminEmail(user.email);
+  const accountPlan = org?.id ? await orgPlan(org.id).catch(() => "free" as const) : "free";
   const fullName = meta.full_name || meta.name || "";
   return (
     <DashboardShell
@@ -109,6 +152,10 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
       checkout={checkout && /^VB[0-9A-F]{10,16}$/.test(checkout) ? checkout : null}
       billingReady={isBillingConfigured()}
       credits={credits}
+      admin={admin}
+      accountPlan={accountPlan}
+      engineIssues={engineIssues}
+      website={website}
     />
   );
 }

@@ -45,6 +45,7 @@ export async function refundScan(scanId: string) {
 
 /** Every org gets starter credits once. */
 export async function ensureStarterCredits(orgId: string) {
+  if (!STARTER_CREDITS) return;
   try {
     await grantCredits(orgId, STARTER_CREDITS, "starter", `starter:${orgId}`);
   } catch (e) {

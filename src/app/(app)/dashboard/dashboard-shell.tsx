@@ -10,7 +10,10 @@ import type { FixStatus } from "./actions";
 import { ClientsView, CompetitorsView, ExecutiveOverview, RANGES, RecentReports, TasksView, card, type RangeId } from "./executive";
 import { BillingView, type Credits, type Sub } from "./billing";
 import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view";
-import type { Client, DashFix, DashScan } from "./types";
+import type { Client, DashFix, DashScan, EngineIssue } from "./types";
+import { AdminView } from "./admin";
+import { WebsiteView, type WebsiteData } from "./website";
+import { ENGINE_LABELS } from "@/lib/scan/types";
 
 type LocItem = { id: string; name: string; city: string | null; plan: string; score: number | null };
 
@@ -36,6 +39,10 @@ type Props = {
   checkout: string | null;
   billingReady: boolean;
   credits: Credits | null;
+  admin: boolean;
+  accountPlan: "free" | "pro" | "growth";
+  engineIssues: EngineIssue[];
+  website: WebsiteData | null;
 };
 
 type NavItem = { id: string; label: string; icon: ReactNode; badge?: number; tone?: "accent"; soon?: boolean };
@@ -49,10 +56,12 @@ const VIEWS: Record<string, { eyebrow: string; title?: string }> = {
   recommendations: { eyebrow: "Recommendations", title: "Fix list" },
   tasks: { eyebrow: "Operations", title: "Tasks" },
   billing: { eyebrow: "Settings", title: "Billing & plans" },
+  website: { eyebrow: "Website" },
+  admin: { eyebrow: "Visibloom team", title: "Admin" },
 };
 
 export function DashboardShell(p: Props) {
-  const view = VIEWS[p.view] ? p.view : "overview";
+  const view = VIEWS[p.view] && (p.view !== "admin" || p.admin) ? p.view : "overview";
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [range, setRange] = useState<RangeId>("30");
@@ -67,6 +76,7 @@ export function DashboardShell(p: Props) {
         { id: "reports", label: "Reports", icon: <IconDoc /> },
         { id: "competitors", label: "Competitors", icon: <IconPeople /> },
         { id: "recommendations", label: "Recommendations", icon: <IconBulb /> },
+        { id: "website", label: "Website", icon: <IconGlobe /> },
       ],
     },
     {
@@ -83,6 +93,7 @@ export function DashboardShell(p: Props) {
       items: [
         { id: "billing", label: "Billing", icon: <IconCard /> },
         { id: "settings", label: "Settings", icon: <IconGear />, soon: true },
+        ...(p.admin ? [{ id: "admin", label: "Admin", icon: <IconShield />, tone: "accent" as const }] : []),
       ],
     },
   ];
@@ -128,6 +139,8 @@ export function DashboardShell(p: Props) {
                   </>
                 ) : view === "visibility" ? (
                   (p.selected?.name ?? "AI visibility")
+                ) : view === "website" ? (
+                  `${p.selected?.name ?? "Your"} website`
                 ) : (
                   VIEWS[view].title
                 )}
@@ -153,10 +166,14 @@ export function DashboardShell(p: Props) {
                 </svg>
               </label>
             )}
-            {view === "visibility" && p.locations.length > 1 && <LocationPicker {...p} />}
+            {(view === "visibility" || view === "website") && p.locations.length > 1 && <LocationPicker {...p} view={view} />}
           </div>
 
-          {p.clients.length === 0 ? (
+          {(view === "overview" || view === "visibility") && p.engineIssues.length > 0 && <EngineIssues issues={p.engineIssues} admin={p.admin} />}
+
+          {view === "admin" && p.admin ? (
+            <AdminView />
+          ) : p.clients.length === 0 ? (
             <EmptyState />
           ) : view === "overview" ? (
             <ExecutiveOverview clients={p.clients} members={p.members} range={range} />
@@ -178,6 +195,8 @@ export function DashboardShell(p: Props) {
               <FixBoard key={p.selected?.id} fixes={p.fixes} setFixStatus={p.setFixStatus} />
               <HistoryCard scans={p.scans} />
             </>
+          ) : view === "website" ? (
+            p.website && p.selected ? <WebsiteView key={p.selected.id} data={p.website} locationId={p.selected.id} locationName={p.selected.name} /> : <EmptyState />
           ) : view === "billing" ? (
             <BillingView clients={p.clients} subs={p.subs} selectedId={p.selected?.id ?? null} checkout={p.checkout} ready={p.billingReady} credits={p.credits} />
           ) : (
@@ -187,6 +206,28 @@ export function DashboardShell(p: Props) {
       </div>
 
       {searchOpen && <SearchPalette clients={p.clients} nav={nav} onClose={() => setSearchOpen(false)} />}
+    </div>
+  );
+}
+
+/** Engines that mostly failed in the latest scan: say so, with what their API said. */
+function EngineIssues({ issues, admin }: { issues: EngineIssue[]; admin: boolean }) {
+  return (
+    <div className="rounded-[20px] border border-warn/25 bg-[#FFF6E5] p-5">
+      <p className="font-semibold text-[#7A4B00]">
+        {issues.map((i) => ENGINE_LABELS[i.engine]).join(", ")} didn&rsquo;t answer in your latest scan, so {issues.length > 1 ? "they aren't" : "it isn't"} in your score.
+      </p>
+      {admin ? (
+        <ul className="mt-2 space-y-1 font-mono text-xs break-words text-[#7A4B00]/90">
+          {issues.map((i) => (
+            <li key={i.engine}>
+              <b>{ENGINE_LABELS[i.engine]}</b> ({i.failed}/{i.total} failed): {i.error}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-sm text-[#7A4B00]/80">We&rsquo;re on it. Re-scan later to include them.</p>
+      )}
     </div>
   );
 }
@@ -565,3 +606,15 @@ function IconCal({ className }: { className?: string }) {
     </S>
   );
 }
+const IconGlobe = () => (
+  <S>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+  </S>
+);
+const IconShield = () => (
+  <S>
+    <path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6Z" />
+    <path d="m9 12 2 2 4-4" />
+  </S>
+);

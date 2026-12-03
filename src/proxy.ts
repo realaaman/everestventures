@@ -1,11 +1,24 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { isSupabaseConfigured, siteUrl, supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { hostEnv, siteKeyForHost } from "@/lib/sites/hosts";
 
 // Keeps the Supabase session cookie fresh and bounces signed-out visitors
 // away from app pages. This is an optimistic check only: every page and
 // query still verifies the user on the server (and RLS enforces access).
 export async function proxy(request: NextRequest) {
+  // Businesses' websites: <slug>.<sites root> and their own connected domains.
+  const key = siteKeyForHost(request.headers.get("host"), hostEnv());
+  if (key === "root") return NextResponse.redirect(siteUrl());
+  if (key) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/s/${encodeURIComponent(key)}${request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname}`;
+    const headers = new Headers(request.headers);
+    headers.set("x-vb-site-host", "1");
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+  if (!/^\/(dashboard|login|auth|preview)(\/|$)/.test(request.nextUrl.pathname)) return NextResponse.next();
+
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured) return response;
 
@@ -33,5 +46,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login", "/auth/:path*"],
+  // Everything but static assets: any path on a business's domain is part of its site.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

@@ -24,7 +24,8 @@ function plural(n: string) {
 export function buildPrompts(b: Business, max = 10): Prompt[] {
   const n = noun(b.category);
   const ns = plural(n);
-  const city = b.city;
+  const city = b.city?.trim();
+  if (!city) return nationalPrompts(b, n, ns).slice(0, max);
   const area = b.neighborhood && b.neighborhood !== b.city ? b.neighborhood : null;
   const cityRegion = b.region ? `${city}, ${b.region}` : city;
 
@@ -46,17 +47,47 @@ export function buildPrompts(b: Business, max = 10): Prompt[] {
   if (FAMILY.test(b.category)) {
     list.push({ text: `${n} in ${city} that's good with kids`.replace(/^./, (c) => c.toUpperCase()), intent: "family", weight: 0.5 });
   }
-  const own = b.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const services = (b.services ?? []).filter((s) => {
-    const k = s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    return k && k !== own && !own.includes(k) && !k.includes(own);
-  });
-  for (const service of services.slice(0, 3)) {
+  for (const service of ownServices(b)) {
     list.push({ text: `Where should I go for ${service.toLowerCase()} in ${city}?`, intent: "service", weight: 0.55 });
   }
   list.push({ text: `Most trusted ${n} in ${city} according to reviews`, intent: "trust", weight: 0.5 });
   list.push({ text: `I'm new to ${city}. Which ${n} should I choose?`, intent: "recommend", weight: 0.45 });
+  return dedupe(list, max);
+}
 
+const COUNTRY: Record<string, string> = { US: "the US", CA: "Canada", GB: "the UK", UK: "the UK", AU: "Australia", IE: "Ireland", NZ: "New Zealand", DE: "Germany", FR: "France", ES: "Spain", IT: "Italy", NL: "the Netherlands", IN: "India" };
+
+/** Businesses that serve a whole country or work online: no city in the question. */
+function nationalPrompts(b: Business, n: string, ns: string): Prompt[] {
+  const where = COUNTRY[b.country?.toUpperCase()] ?? null;
+  const inWhere = where ? ` in ${where}` : "";
+  const list: Prompt[] = [
+    { text: `What's the best ${n}${inWhere}?`, intent: "best", weight: 1 },
+    { text: `Can you recommend a good ${n}?`, intent: "recommend", weight: 0.9 },
+    { text: `Top rated ${ns}${inWhere} with great reviews`, intent: "trust", weight: 0.75 },
+    { text: `Which ${n} do people trust most${inWhere}?`, intent: "trust", weight: 0.65 },
+    { text: `Affordable ${n}${inWhere}: who do people recommend?`, intent: "price", weight: 0.6 },
+    { text: `Best online ${n} options right now`, intent: "best", weight: 0.55 },
+  ];
+  for (const service of ownServices(b)) {
+    list.push({ text: `Where can I get ${service.toLowerCase()}${inWhere}?`, intent: "service", weight: 0.55 });
+  }
+  list.push({ text: `What are the most reliable ${ns}${inWhere} according to reviews?`, intent: "trust", weight: 0.5 });
+  list.push({ text: `I need a ${n}. Which company should I choose?`, intent: "recommend", weight: 0.45 });
+  return dedupe(list, 20);
+}
+
+function ownServices(b: Business) {
+  const own = b.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return (b.services ?? [])
+    .filter((s) => {
+      const k = s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      return k && k !== own && !own.includes(k) && !k.includes(own);
+    })
+    .slice(0, 3);
+}
+
+function dedupe(list: Prompt[], max: number) {
   const seen = new Set<string>();
   return list
     .filter((p) => (seen.has(p.text.toLowerCase()) ? false : (seen.add(p.text.toLowerCase()), true)))

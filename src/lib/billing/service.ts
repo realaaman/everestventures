@@ -1,3 +1,4 @@
+import { applyOrgPlans } from "./org-plan";
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { siteUrl } from "@/lib/env";
@@ -19,6 +20,10 @@ export async function startCheckout(o: { orgId: string; locationId: string; loca
   const db = supabaseAdmin();
   const { data: live } = await db.from("subscriptions").select("id").eq("location_id", o.locationId).in("status", LIVE).limit(1).maybeSingle();
   if (live) return { error: "This business already has a paid plan. Cancel it first to switch plans." } as const;
+  const { data: loc } = await db.from("locations").select("plan").eq("id", o.locationId).maybeSingle();
+  if (loc?.plan && loc.plan !== "free" && !(loc.plan === "pro" && o.plan === "growth")) {
+    return { error: `This business is already covered by your ${loc.plan === "growth" ? "Growth" : "Pro"} plan.` } as const;
+  }
   const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`; // 12 chars: fits on one line of the payment page
   const amount = chargeFor(o.plan, o.interval);
   await db.from("billing_checkouts").insert({ invoice, org_id: o.orgId, location_id: o.locationId, user_id: o.userId, plan: o.plan, billing_interval: o.interval, amount });
@@ -133,14 +138,14 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
       status: "active",
       current_period_end: `${next}T00:00:00Z`,
     });
-    await db.from("locations").update({ plan }).eq("id", co.location_id);
+    await applyOrgPlans(co.org_id as string);
     await grantCredits(co.org_id as string, PLAN_CREDITS[plan] * months, "plan", `plan:${invoice}`);
     await db.from("billing_checkouts").update({ status: "subscribed", subscription_ref: subscriptionId, completed_at: new Date().toISOString() }).eq("id", co.id);
     return { status: "subscribed" as const };
   } catch (e) {
     console.error(`checkout ${invoice}: subscription create failed`, e);
     // The first period is paid: give the plan now and flag for follow-up.
-    await db.from("locations").update({ plan }).eq("id", co.location_id);
+    await applyOrgPlans(co.org_id as string).catch(() => {});
     await grantCredits(co.org_id as string, PLAN_CREDITS[plan] * months, "plan", `plan:${invoice}`).catch(() => {});
     await db.from("billing_checkouts").update({ status: "needs_attention", error: String(e).slice(0, 500) }).eq("id", co.id);
     return { status: "subscribed" as const };
@@ -165,12 +170,12 @@ export async function recordRenewal(tx: TxDetails) {
 /** Authorize.net says the subscription stopped (suspended / terminated / cancelled / expired). */
 export async function subscriptionEvent(subscriptionRef: string, event: string) {
   const db = supabaseAdmin();
-  const { data: sub } = await db.from("subscriptions").select("id, location_id, status").eq("subscription_ref", subscriptionRef).maybeSingle();
+  const { data: sub } = await db.from("subscriptions").select("id, org_id, location_id, status").eq("subscription_ref", subscriptionRef).maybeSingle();
   if (!sub) return;
   const status = event.endsWith("suspended") ? "suspended" : event.endsWith("cancelled") && sub.status === "canceling" ? "canceling" : event.endsWith("cancelled") || event.endsWith("terminated") || event.endsWith("expired") ? "ended" : null;
   if (!status) return;
   await db.from("subscriptions").update({ status, updated_at: new Date().toISOString() }).eq("id", sub.id);
-  if (status === "ended" && sub.location_id) await db.from("locations").update({ plan: "free" }).eq("id", sub.location_id);
+  if (status === "ended") await applyOrgPlans(sub.org_id as string);
 }
 
 /** Owner cancels: stop future charges, keep the plan until the paid period ends. */
@@ -195,11 +200,11 @@ export async function expirePlans() {
   const grace = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data: done } = await db
     .from("subscriptions")
-    .select("id, location_id")
+    .select("id, org_id")
     .or(`and(status.eq.canceling,current_period_end.lt.${now}),and(status.eq.suspended,current_period_end.lt.${grace})`);
   for (const s of done ?? []) {
     await db.from("subscriptions").update({ status: "ended", updated_at: now }).eq("id", s.id);
-    if (s.location_id) await db.from("locations").update({ plan: "free" }).eq("id", s.location_id);
+    await applyOrgPlans(s.org_id as string);
   }
   return { ended: done?.length ?? 0 };
 }

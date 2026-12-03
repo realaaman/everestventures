@@ -1,0 +1,60 @@
+// What each plan gets from the website + SEO automation. One place to change it.
+
+export type Tier = "free" | "pro" | "growth";
+
+export const tierOf = (plan: string | null | undefined): Tier => (plan === "growth" ? "growth" : plan === "pro" ? "pro" : "free");
+
+export const SITE_TIERS: Record<Tier, {
+  publish: boolean;          // site live on the web
+  customDomain: boolean;
+  trackEveryDays: number | null; // scheduled AI-visibility re-scans (null = none)
+  syncEveryDays: number | null;  // refresh reviews, rating, hours from Google
+  pagesPerMonth: number;     // new AI answer pages written for prompts they're missing
+  faqRefresh: boolean;       // re-tune the FAQ to what customers ask AI
+  indexNow: boolean;         // ping search engines on every change
+  features: string[];
+}> = {
+  free: {
+    publish: false,
+    customDomain: false,
+    trackEveryDays: null,
+    syncEveryDays: null,
+    pagesPerMonth: 0,
+    faqRefresh: false,
+    indexNow: false,
+    features: ["Free AI visibility report", "Website preview"],
+  },
+  pro: {
+    publish: true,
+    customDomain: true,
+    trackEveryDays: 7,
+    syncEveryDays: 7,
+    pagesPerMonth: 2,
+    faqRefresh: false,
+    indexNow: true,
+    features: [
+      "Website live on your own domain",
+      "Weekly AI visibility tracking on every engine",
+      "Competitor + source tracking",
+      "Weekly review, rating & hours sync from Google",
+      "2 new AI answer pages a month",
+      "Schema, sitemap, llms.txt & instant indexing",
+    ],
+  },
+  growth: {
+    publish: true,
+    customDomain: true,
+    trackEveryDays: 3,
+    syncEveryDays: 2,
+    pagesPerMonth: 8,
+    faqRefresh: true,
+    indexNow: true,
+    features: [
+      "Everything in Pro",
+      "AI visibility tracking every 3 days",
+      "8 new AI answer pages a month",
+      "FAQ re-tuned to what customers ask AI",
+      "Review sync every 2 days",
+    ],
+  },
+};

@@ -117,6 +117,27 @@ const sampleProvider: BusinessProvider = {
   },
 };
 
+/** A place's Google photos (names expire, so fetch fresh; show authors as attribution). */
+export async function placePhotos(placeId: string): Promise<{ name: string; author?: string; width: number; height: number }[]> {
+  if (!placesConfigured()) return [];
+  const p = await places<{ photos?: { name: string; widthPx: number; heightPx: number; authorAttributions?: { displayName?: string }[] }[] }>(
+    `/places/${encodeURIComponent(placeId)}`,
+    { method: "GET", fieldMask: "photos" },
+  );
+  return (p.photos ?? []).map((ph) => ({ name: ph.name, author: ph.authorAttributions?.[0]?.displayName, width: ph.widthPx, height: ph.heightPx }));
+}
+
+/** A short-lived Google image URL for one photo (keeps the API key on the server). */
+export async function photoUrl(name: string, maxWidth = 1600): Promise<string | null> {
+  if (!placesConfigured() || !/^places\/[\w-]+\/photos\/[\w-]+$/.test(name)) return null;
+  const res = await fetch(`${PLACES}/${name}/media?maxWidthPx=${maxWidth}&skipHttpRedirect=true`, {
+    headers: { "X-Goog-Api-Key": process.env.GOOGLE_PLACES_API_KEY! },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) return null;
+  return ((await res.json()) as { photoUri?: string }).photoUri ?? null;
+}
+
 export const placesConfigured = () => Boolean(process.env.GOOGLE_PLACES_API_KEY);
 
 export function businessProvider(): BusinessProvider {

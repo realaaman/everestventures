@@ -139,12 +139,13 @@ export function BillingView({ clients, subs, selectedId, checkout, ready, credit
       <Reveal className={`${card} p-6 sm:p-7`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-[22px] font-bold">Your plans</h2>
-          <span className="text-sm text-muted">Billed per business location</span>
+          <span className="text-sm text-muted">Pro covers 1 business · Growth covers up to 5</span>
         </div>
         <ul className="mt-4 divide-y divide-line/70">
           {clients.map((c) => {
             const s = liveSub(c.id);
-            const [label, tone] = s ? STATUS[s.status] : ["Free", "bg-cream2 text-muted"];
+            const covered = !s && c.plan !== "free";
+            const [label, tone] = s ? STATUS[s.status] : covered ? ["Included", "bg-good/10 text-good"] : ["Free", "bg-cream2 text-muted"];
             return (
               <li key={c.id} className={`flex flex-wrap items-center gap-3 py-3.5 ${c.id === loc ? "" : ""}`}>
                 <button onClick={() => setLoc(c.id)} className={`flex min-w-0 flex-1 items-center gap-3 text-left ${c.id === loc ? "text-accent" : ""}`}>
@@ -154,7 +155,9 @@ export function BillingView({ clients, subs, selectedId, checkout, ready, credit
                     <span className="block text-xs text-muted">
                       {s
                         ? `${PLANS[s.plan as PaidPlan]?.name ?? s.plan} · $${Number(s.amount ?? 0).toLocaleString("en-US")}/${s.billing_interval === "year" ? "yr" : "mo"} · ${s.status === "canceling" ? "ends" : "renews"} ${date(s.current_period_end)}`
-                        : "Free plan"}
+                        : covered
+                          ? `Covered by your ${c.plan === "growth" ? "Growth" : "Pro"} plan`
+                          : "Free plan"}
                     </span>
                   </span>
                 </button>
@@ -171,7 +174,7 @@ export function BillingView({ clients, subs, selectedId, checkout, ready, credit
       </Reveal>
 
       {/* Plan picker for the selected business */}
-      {current && !sub && (
+      {current && !sub && current.plan !== "growth" && (
         <Reveal className={`${card} p-6 sm:p-8`}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -236,6 +239,10 @@ const REASON: Record<string, string> = {
   new_business: "Added a business",
   refund: "Refund (scan didn’t finish)",
   content: "AI content",
+  gift: "Gift from Visibloom",
+  adjustment: "Adjustment",
+  site_rewrite: "Website rewrite",
+  answer_page: "AI answer page",
 };
 
 function CreditsCard({ credits, ready, busy, onBuy }: { credits: Credits; ready: boolean; busy: string | null; onBuy: (p: PackId) => void }) {

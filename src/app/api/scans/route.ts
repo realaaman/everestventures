@@ -6,7 +6,9 @@ import { businessProvider } from "@/lib/scan/business";
 import { dispatchScan } from "@/lib/scan/dispatch";
 import { planScan } from "@/lib/scan/pipeline";
 import { InsufficientCredits, creditBalance, spendCredits } from "@/lib/billing/credits";
-import { CREDIT_COSTS } from "@/lib/billing/plans";
+import { CREDIT_COSTS, PLAN_LOCATIONS } from "@/lib/billing/plans";
+import { applyOrgPlans, orgPlan } from "@/lib/billing/org-plan";
+import { isAdminEmail } from "@/lib/admin";
 import { createScan, failScan, findOrgLocation, orgLocationCount, recentScanCount, recentScanFor, requesterHash } from "@/lib/scan/store";
 import type { Business } from "@/lib/scan/types";
 import { readIdentity, scanWebsite } from "@/lib/scan/website";
@@ -45,14 +47,15 @@ export async function POST(req: NextRequest) {
   let userId: string | undefined;
   let orgId: string | undefined;
   const { data } = await (await supabaseServer()).auth.getClaims();
+  const admin = isAdminEmail(data?.claims?.email as string | undefined); // the Visibloom team scans without limits
   if (data?.claims?.sub) {
     userId = data.claims.sub;
     const { data: m } = await supabaseAdmin().from("org_members").select("org_id").eq("user_id", userId).eq("role", "owner").limit(1).maybeSingle();
     orgId = m?.org_id;
   }
   const balance = orgId ? await creditBalance(orgId) : null;
-  const paying = balance !== null; // members with credits set up: credits are the limit, not the daily cap
-  if (paying && balance < CREDIT_COSTS.rescan) return noCredits(CREDIT_COSTS.rescan, balance);
+  // Signed-in accounts are limited by their plan and credits, not the daily cap.
+  const paying = admin || balance !== null;
 
   if (!paying && (await recentScanCount(hash)) >= limit) {
     return NextResponse.json({ error: "You've reached today's free scan limit. Create an account or try again tomorrow." }, { status: 429 });
@@ -67,19 +70,21 @@ export async function POST(req: NextRequest) {
       business = await businessProvider().details(placeId);
     } catch (e) {
       console.error("place details failed", e);
-      return NextResponse.json({ error: "We couldn't load that business from Google. Please try again." }, { status: 502 });
+      const why = e instanceof Error ? e.message.replace(/key=[^&\s]+/gi, "key=…").slice(0, 160) : "";
+      return NextResponse.json({ error: `We couldn't load that business from Google. ${why ? `(${why})` : "Please try again."}` }, { status: 502 });
     }
   } else {
     // No Google profile: the business as its website (and the visitor) describe it.
     const id = await readIdentity(websiteIn!);
     const name = str(body.name, 120) ?? id?.identity.name;
-    const city = str(body.city, 80) ?? id?.identity.city;
-    if (!name || !city) {
-      return NextResponse.json({ error: "Tell us your business name and city so we can ask local questions." }, { status: 422 });
+    // City is optional: online and nationwide businesses get country-wide questions.
+    const city = str(body.city, 80) ?? (body.city === "" ? "" : id?.identity.city) ?? "";
+    if (!name) {
+      return NextResponse.json({ error: "Tell us your business name." }, { status: 422 });
     }
     business = {
       name,
-      category: str(body.category, 80) ?? id?.identity.category ?? "Local business",
+      category: shortCategory(str(body.category, 120) ?? id?.identity.category) ?? "Business",
       city,
       region: str(body.region, 40) ?? id?.identity.region,
       country: (id?.identity.country && id.identity.country.length === 2 ? id.identity.country : "US").toUpperCase(),
@@ -87,9 +92,6 @@ export async function POST(req: NextRequest) {
       phone: id?.identity.phone,
       website: id?.origin ?? websiteIn,
     };
-  }
-  if (!business.city) {
-    return NextResponse.json({ error: "This listing has no city, so we can't ask local questions about it." }, { status: 422 });
   }
 
   // Read their whole website (bounded in time): services, crawler access and the full audit.
@@ -117,20 +119,44 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // What this scan costs: re-scanning a tracked business, adding another one, or free for the first.
+  // What this scan costs. Free: the first scan only (more need credits). Each plan
+  // covers a number of businesses: new ones within it scan free, re-scans use credits.
   let locationId: string | undefined;
   let cost = 0;
   let reason = "scan";
   if (orgId && paying) {
     locationId = await findOrgLocation(orgId, { placeId: business.placeId ?? placeId, name: business.name, city: business.city });
-    if (locationId) [cost, reason] = [CREDIT_COSTS.rescan, "rescan"];
-    else if ((await orgLocationCount(orgId)) > 0) [cost, reason] = [CREDIT_COSTS.newBusiness, "new_business"];
-    if (cost > balance!) return noCredits(cost, balance!);
+    if (!admin) {
+      const tier = await orgPlan(orgId);
+      if (locationId) [cost, reason] = [CREDIT_COSTS.rescan, "rescan"];
+      else {
+        const count = await orgLocationCount(orgId);
+        if (count >= PLAN_LOCATIONS[tier]) {
+          return NextResponse.json(
+            {
+              error: tier === "growth"
+                ? "Your Growth plan covers 5 businesses and all 5 are in use."
+                : `Your ${tier === "pro" ? "Pro" : "free"} account covers one business. Upgrade to Growth to track up to 5.`,
+              upgrade: true,
+              needCredits: true,
+              buyUrl: "/dashboard?view=billing",
+            },
+            { status: 402 },
+          );
+        }
+      }
+      if (cost > (balance ?? 0)) {
+        return tier === "free"
+          ? NextResponse.json({ error: "Free accounts include one scan. Upgrade to keep tracking, or add credits.", needCredits: true, upgrade: true, buyUrl: "/dashboard?view=billing" }, { status: 402 })
+          : noCredits(cost, balance ?? 0);
+      }
+    }
   }
 
   const plan = planScan(business, { runs: 2, maxPrompts: 10 });
   try {
     const { scanId, token } = await createScan({ business, plan, requesterHash: hash, userId, orgId, locationId });
+    if (orgId && !locationId && !admin) await applyOrgPlans(orgId); // a new business joins the org's plan
     if (cost > 0 && orgId) {
       try {
         await spendCredits(orgId, cost, reason, `scan:${scanId}`);
@@ -148,6 +174,14 @@ export async function POST(req: NextRequest) {
     console.error("create scan failed", e);
     return NextResponse.json({ error: "We couldn't start the scan. Please try again." }, { status: 500 });
   }
+}
+
+/** "US ADDRESS FOR BANKING. A real US residential…" → "US address for banking": prompts need a short noun. */
+function shortCategory(raw?: string) {
+  if (!raw) return undefined;
+  const first = raw.split(/[.|:;!?\n–—]/)[0].trim();
+  const words = first.split(/\s+/).slice(0, 5).join(" ");
+  return words === words.toUpperCase() ? words.charAt(0) + words.slice(1).toLowerCase() : words;
 }
 
 function noCredits(need: number, have: number) {

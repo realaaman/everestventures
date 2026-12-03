@@ -1,0 +1,136 @@
+/* eslint-disable @next/next/no-img-element */
+import { mapsUrl, telHref } from "@/lib/sites/view";
+import { CallButton, Credits, Faq, HoursTable, Icon, MapFrame, MobileBar, PageLinks, Stars, TopicArticle, firstName, home, initials, type SiteProps } from "./parts";
+
+export function Forge({ site, base, photos, page, badge }: SiteProps) {
+  const c = site.content;
+  const ticker = [...c.services.map((s) => s.name), ...c.areas];
+  return (
+    <>
+      {c.phone && (
+        <a className="fg-urgent" href={telHref(c.phone)}>
+          <span className="fg-dot" /> Call {c.name}: <b>{c.phone}</b> <Icon name="arrow" size={16} />
+        </a>
+      )}
+      <header className="fg-head">
+        <div className="vb-wrap">
+          <a className="fg-brand" href={home(base)}>{c.name}</a>
+          <nav className="fg-nav">
+            <a href={home(base, "#services")}>Services</a>
+            <a href={home(base, "#reviews")}>Reviews</a>
+            <a href={home(base, "#faq")}>FAQ</a>
+            <a href={home(base, "#area")}>Area</a>
+          </nav>
+          <CallButton c={c} className="fg-btn" label={c.phone ? "Call now" : undefined} />
+        </div>
+      </header>
+
+      {page ? (
+        <main className="vb-wrap fg-page"><TopicArticle site={site} base={base} page={page} /></main>
+      ) : (
+        <main>
+          <section className="fg-hero">
+            <div className="vb-wrap fg-hero-in">
+              <div className="fg-hero-copy">
+                <p className="fg-tag">{c.tagline}</p>
+                <h1>{c.headline}</h1>
+                <p className="fg-lede">{c.subheadline}</p>
+                <div className="fg-ctas">
+                  <CallButton c={c} className="fg-btn fg-btn-xl" label={c.phone ? `Call ${c.phone}` : undefined} />
+                  <a className="fg-btn fg-btn-xl fg-btn-ghost" href={mapsUrl(c)} target="_blank" rel="noopener">Directions</a>
+                </div>
+              </div>
+              <div className="fg-visual">
+                {photos[0] ? <img src={photos[0]} alt={c.name} /> : <div className="fg-art"><span>{initials(c.name)}</span></div>}
+                {c.rating ? (
+                  <div className="fg-sticker"><b>{c.rating}★</b><span>{c.reviewCount} Google reviews</span></div>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
+          {ticker.length > 1 && (
+            <div className="fg-ticker" aria-hidden>
+              <div>{[...ticker, ...ticker, ...ticker].map((t, i) => <span key={i}>{t} <Icon name="spark" size={14} /></span>)}</div>
+            </div>
+          )}
+
+          <section className="fg-section vb-wrap rv" id="services">
+            <h2 className="fg-h2">Services</h2>
+            <div className="fg-services">
+              {c.services.map((s, i) => (
+                <article key={i}><span>{String(i + 1).padStart(2, "0")}</span><h3>{s.name}</h3><p>{s.description}</p></article>
+              ))}
+            </div>
+          </section>
+
+          {c.highlights.length > 0 && (
+            <section className="fg-why rv">
+              <div className="vb-wrap">
+                <h2 className="fg-h2">Why {c.city} calls us</h2>
+                <div className="fg-whygrid">
+                  {c.highlights.map((h, i) => <div key={i}><Icon name="check" size={26} /><h3>{h.title}</h3><p>{h.body}</p></div>)}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {c.reviews.length > 0 && (
+            <section className="fg-section vb-wrap rv" id="reviews">
+              <h2 className="fg-h2">Real reviews{c.rating ? <small> · {c.rating}★ on Google</small> : null}</h2>
+              <div className="fg-reviews">
+                {c.reviews.map((r, i) => (
+                  <figure key={i}>
+                    <Stars rating={r.rating} size={18} />
+                    <blockquote>&ldquo;{r.quote}&rdquo;</blockquote>
+                    <figcaption>— {firstName(r.author)}, Google</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="fg-section vb-wrap rv" id="about">
+            <div className="fg-about">
+              <h2 className="fg-h2">About us</h2>
+              <div>{c.about.map((p, i) => <p key={i}>{p}</p>)}</div>
+            </div>
+          </section>
+
+          <section className="fg-section vb-wrap rv" id="faq">
+            <h2 className="fg-h2">FAQ</h2>
+            <Faq items={c.faqs} className="vb-faq fg-faq" />
+          </section>
+
+          <section className="fg-section vb-wrap rv" id="area">
+            <div className="fg-area">
+              <div>
+                <h2 className="fg-h2">Where we work</h2>
+                {c.areas.length > 0 && <ul className="fg-chips">{c.areas.map((a) => <li key={a}>{a}</li>)}</ul>}
+                {c.address && <p className="fg-addr"><Icon name="pin" /> {c.address}</p>}
+                <HoursTable hours={c.hours} />
+              </div>
+              <MapFrame c={c} className="vb-map fg-map" />
+            </div>
+          </section>
+
+          <section className="fg-final">
+            <div className="vb-wrap">
+              <p>Need {c.category.toLowerCase()} help in {c.city}?</p>
+              {c.phone ? <a href={telHref(c.phone)} className="fg-bignum">{c.phone}</a> : <CallButton c={c} className="fg-btn fg-btn-xl" />}
+            </div>
+          </section>
+        </main>
+      )}
+
+      <footer className="fg-foot">
+        <div className="vb-wrap">
+          <span className="fg-brand">{c.name}</span>
+          <PageLinks site={site} base={base} />
+          <Credits site={site} badge={badge} />
+        </div>
+      </footer>
+      <MobileBar c={c} />
+    </>
+  );
+}

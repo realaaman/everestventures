@@ -154,7 +154,7 @@ function WebsiteOnly({
 }) {
   const [b, setB] = useState(initial);
   const host = website.replace(/^https?:\/\/(www\.)?/, "");
-  const ready = b.name.trim() && b.city.trim();
+  const ready = b.name.trim();
   const field = "h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
   return (
     <form
@@ -178,15 +178,15 @@ function WebsiteOnly({
           <input className={`${field} mt-1`} value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="e.g. The Residential Address" required />
         </label>
         <label className="text-xs font-semibold text-muted">
-          What you do
+          What you do <span className="font-normal">(a few words)</span>
           <input className={`${field} mt-1`} value={b.category} onChange={(e) => setB({ ...b, category: e.target.value })} placeholder="e.g. Real estate agent" />
         </label>
         <label className="text-xs font-semibold text-muted">
-          City
-          <input className={`${field} mt-1`} value={b.city} onChange={(e) => setB({ ...b, city: e.target.value })} placeholder="e.g. Austin" required />
+          City <span className="font-normal">(optional)</span>
+          <input className={`${field} mt-1`} value={b.city} onChange={(e) => setB({ ...b, city: e.target.value })} placeholder="Leave empty if you serve the whole country or work online" />
         </label>
         <label className="text-xs font-semibold text-muted">
-          State
+          State <span className="font-normal">(optional)</span>
           <input className={`${field} mt-1`} value={b.region} onChange={(e) => setB({ ...b, region: e.target.value })} placeholder="e.g. TX" />
         </label>
       </div>
