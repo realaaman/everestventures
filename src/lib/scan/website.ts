@@ -123,6 +123,8 @@ export async function scanWebsite(website: string, maxPages = 6): Promise<Websit
   const services = [...new Set(headings)]
     .filter((h) => h.length >= 4 && h.length <= 40 && h.split(" ").length <= 5)
     .filter((h) => !/welcome|about|contact|home|menu|faq|review|testimonial|team|blog|news|call|book|hours|location|why|our story/i.test(h))
+    // Bare section labels ("Services", "Our services", "What we do") aren't services.
+    .filter((h) => !/^(our |all |more |view |see )?(services|treatments|specialties|solutions|products|offerings|what we (do|offer)|patient (info|resources)|resources|gallery|careers|specials|offers)$/i.test(h.trim()))
     .slice(0, 8);
 
   return { origin, pages, blockedBots, services, businessName: businessName ?? pages[0]?.title.split(/[|–—-]/)[0].trim() };
