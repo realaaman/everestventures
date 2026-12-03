@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { queueConfigured } from "@/lib/scan/dispatch";
+import { sendWeeklyReports } from "@/lib/email/weekly";
 import { automateSite, dueTracking, trackLocation } from "@/lib/sites/automation";
 
 export const maxDuration = 300;
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
     .from("sites")
     .select("id, automated_at, locations!inner(plan)")
     .eq("published", true)
-    .in("locations.plan", ["pro", "growth"])
+    .in("locations.plan", ["starter", "pro", "growth", "agency"])
     .order("automated_at", { ascending: true, nullsFirst: true })
     .limit(40);
   const automated: Record<string, string[]> = {};
@@ -32,5 +33,7 @@ export async function GET(req: NextRequest) {
     if (s.automated_at && Date.now() - new Date(s.automated_at).getTime() < 20 * 3600_000) continue;
     automated[s.id] = await automateSite(s.id).catch((e) => (console.error("automation failed", s.id, e), ["failed"]));
   }
-  return NextResponse.json({ tracked: tracked.length, automated });
+  // Mondays: the weekly report email (score changes, the brief, website visits).
+  const weekly = new Date().getUTCDay() === 1 ? await sendWeeklyReports().catch((e) => (console.error("weekly reports failed", e), { sent: 0 })) : null;
+  return NextResponse.json({ tracked: tracked.length, automated, weekly });
 }

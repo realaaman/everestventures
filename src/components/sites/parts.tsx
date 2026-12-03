@@ -179,3 +179,9 @@ export function Sections({ site, template, blocks }: { site: SiteRow; template: 
 
 /** Marks the hero so the studio can select it. */
 export const heroMark = { "data-vb-section": "hero" } as const;
+
+/** Counts a view of the live site (no cookies, nothing personal). Not used in previews. */
+export function ViewBeacon({ siteId }: { siteId: string }) {
+  const js = `(function(){try{if(navigator.webdriver)return;var u=new URLSearchParams(location.search).get("utm_source");navigator.sendBeacon("/api/t",new Blob([JSON.stringify({k:"s:${siteId}",p:location.pathname,r:document.referrer,u:u})],{type:"text/plain"}))}catch(e){}})()`;
+  return <script dangerouslySetInnerHTML={{ __html: js }} />;
+}

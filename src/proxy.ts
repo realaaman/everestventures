@@ -8,6 +8,8 @@ import { hostEnv, siteKeyForHost } from "@/lib/sites/hosts";
 // query still verifies the user on the server (and RLS enforces access).
 export async function proxy(request: NextRequest) {
   // Businesses' websites: <slug>.<sites root> and their own connected domains.
+  // The view counter answers on every host, businesses' sites included.
+  if (request.nextUrl.pathname === "/api/t") return NextResponse.next();
   const key = siteKeyForHost(request.headers.get("host"), hostEnv());
   if (key === "root") return NextResponse.redirect(siteUrl());
   if (key) {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { JsonLd } from "@/components/sites/parts";
+import { JsonLd, ViewBeacon } from "@/components/sites/parts";
 import { SiteView } from "@/components/sites/site-view";
 import { pageJsonLd } from "@/lib/sites/view";
 import { publicSite, publicUrl } from "@/lib/sites/store";
@@ -40,7 +40,8 @@ async function Topic({ params }: Params) {
   return (
     <>
       <JsonLd data={pageJsonLd(site, live.url, page)} />
-      <SiteView site={site} base={live.base} photos={[]} page={page} badge={live.tier !== "growth"} />
+      <SiteView site={site} base={live.base} photos={[]} page={page} badge={live.tier !== "growth" && live.tier !== "agency"} />
+      <ViewBeacon siteId={site.id} />
     </>
   );
 }

@@ -105,3 +105,42 @@ ${p("No contracts. Cancel anytime.")}
     text: `Want us to do the fixes for you?\n\nVisibloom Pro does the work every month and re-scans so you can see your score move.\n\nSee plans: ${o.site}/#pricing${footText}`,
   };
 }
+
+export type WeeklyEmail = {
+  site: string;
+  url: string;
+  businesses: { name: string; score: number | null; delta: number | null; visits: number; ai: number; items: { tone: "good" | "bad" | "info"; title: string }[] }[];
+};
+
+export function weeklyEmail(w: WeeklyEmail) {
+  const mark = { good: ["&#9650;", "#2E9E6B"], bad: ["&#9660;", "#C0392B"], info: ["&#9679;", "#F2641E"] } as const;
+  const blocks = w.businesses
+    .map(
+      (b) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#FBF7F2;border-radius:18px"><tr><td style="padding:20px 22px">
+<div style="font-family:'Space Grotesk',Arial,sans-serif;font-size:18px;font-weight:700;color:#15130F">${esc(b.name)}</div>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0 4px"><tr>
+<td style="padding-right:26px"><div style="font-size:28px;font-weight:700;color:#15130F;font-family:'Space Grotesk',Arial,sans-serif">${b.score ?? "–"}<span style="font-size:14px;color:#8A867C">/100</span></div><div style="font-size:12px;color:#6C695F">AI visibility${b.delta ? ` <b style="color:${b.delta > 0 ? "#2E9E6B" : "#C0392B"}">${b.delta > 0 ? "+" : ""}${b.delta}</b>` : ""}</div></td>
+<td style="padding-right:26px"><div style="font-size:28px;font-weight:700;color:#15130F;font-family:'Space Grotesk',Arial,sans-serif">${b.visits}</div><div style="font-size:12px;color:#6C695F">website visits</div></td>
+<td><div style="font-size:28px;font-weight:700;color:#F2641E;font-family:'Space Grotesk',Arial,sans-serif">${b.ai}</div><div style="font-size:12px;color:#6C695F">sent by AI</div></td>
+</tr></table>
+${b.items
+  .slice(0, 4)
+  .map((i) => `<div style="margin-top:8px;font-size:14px;line-height:1.5;color:#3D3A33"><span style="color:${mark[i.tone][1]};font-size:11px">${mark[i.tone][0]}</span>&nbsp; ${esc(i.title)}</div>`)
+  .join("")}
+</td></tr></table>`,
+    )
+    .join("");
+  const body = `${h1("Your week in AI search")}
+${p("Here&rsquo;s what changed for your business this week: how AI assistants talk about you, and who visited your website.")}
+${blocks}
+<div style="margin:22px 0 6px">${btn(w.url, "Open your dashboard")}</div>`;
+  const text = `Your week in AI search\n\n${w.businesses
+    .map((b) => `${b.name}\nAI visibility: ${b.score ?? "-"}/100${b.delta ? ` (${b.delta > 0 ? "+" : ""}${b.delta})` : ""}\nWebsite visits: ${b.visits} (${b.ai} sent by AI)\n${b.items.slice(0, 4).map((i) => `- ${i.title}`).join("\n")}`)
+    .join("\n\n")}\n\nOpen your dashboard: ${w.url}\n`;
+  const first = w.businesses[0];
+  return {
+    subject: first ? `Your week: ${first.name}${first.ai ? `, ${first.ai} visits from AI` : first.delta ? `, visibility ${first.delta > 0 ? "up" : "down"} ${Math.abs(first.delta)}` : ""}` : "Your week in AI search",
+    html: layout({ site: w.site, preheader: first ? `${first.visits} website visits, ${first.ai} sent by AI assistants.` : "Your weekly report", body, footer: "You get this weekly report because you have a Visibloom plan. It covers the last 7 days." }),
+    text,
+  };
+}

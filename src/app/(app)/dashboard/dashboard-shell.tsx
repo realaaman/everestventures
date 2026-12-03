@@ -7,6 +7,9 @@ import { Logo } from "@/components/app/logo";
 import { BloomMascot, type ExampleAnswer, type HistoryPoint } from "@/components/report/overview";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import type { FixStatus } from "./actions";
+import { TodaysBrief, TrafficCard } from "./brief";
+import type { Brief } from "@/lib/brief";
+import type { Traffic } from "@/lib/traffic";
 import { ClientsView, CompetitorsView, ExecutiveOverview, RANGES, RecentReports, TasksView, card, type RangeId } from "./executive";
 import { BillingView, type BillingSetup, type Credits, type Sub } from "./billing";
 import type { OrgTier } from "@/lib/billing/org-plan";
@@ -45,6 +48,9 @@ type Props = {
   billingSetup: BillingSetup;
   engineIssues: EngineIssue[];
   website: WebsiteData | null;
+  brief: Brief | null;
+  traffic: Traffic | null;
+  appUrl: string;
 };
 
 type NavItem = { id: string; label: string; icon: ReactNode; badge?: number; tone?: "accent"; soon?: boolean };
@@ -178,7 +184,15 @@ export function DashboardShell(p: Props) {
           ) : p.clients.length === 0 ? (
             <EmptyState />
           ) : view === "overview" ? (
-            <ExecutiveOverview clients={p.clients} members={p.members} range={range} />
+            <>
+              {p.selected && (p.brief || p.traffic) && (
+                <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                  {p.brief ? <TodaysBrief brief={p.brief} business={p.selected.name} locationId={p.selected.id} /> : <div />}
+                  <TrafficCard traffic={p.traffic} locationId={p.selected.id} appUrl={p.appUrl} hasSite={Boolean(p.website?.site?.published)} compact />
+                </div>
+              )}
+              <ExecutiveOverview clients={p.clients} members={p.members} range={range} />
+            </>
           ) : view === "visibility" ? (
             <LocationView scans={p.scans} report={p.report} business={p.business} engines={p.engines} history={p.history} example={p.example} fixes={p.fixes} setFixStatus={p.setFixStatus} />
           ) : view === "clients" ? (
@@ -198,7 +212,14 @@ export function DashboardShell(p: Props) {
               <HistoryCard scans={p.scans} />
             </>
           ) : view === "website" ? (
-            p.website && p.selected ? <WebsiteView key={p.selected.id} data={p.website} locationId={p.selected.id} locationName={p.selected.name} /> : <EmptyState />
+            p.website && p.selected ? (
+              <>
+                <WebsiteView key={p.selected.id} data={p.website} locationId={p.selected.id} locationName={p.selected.name} />
+                <TrafficCard traffic={p.traffic} locationId={p.selected.id} appUrl={p.appUrl} hasSite={Boolean(p.website.site?.published)} />
+              </>
+            ) : (
+              <EmptyState />
+            )
           ) : view === "billing" ? (
             <BillingView clients={p.clients} subs={p.subs} checkout={p.checkout} ready={p.billingReady} credits={p.credits} setup={p.billingSetup} />
           ) : (

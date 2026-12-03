@@ -23,6 +23,9 @@ import { enginesForScan } from "@/lib/scan/engines";
 import { trialAvailable } from "@/lib/billing/service";
 import { CADENCES, DEFAULT_CADENCE, isPaidPlan } from "@/lib/billing/plans";
 import { DashboardShell } from "./dashboard-shell";
+import { buildBrief, type Brief } from "@/lib/brief";
+import { summarizeTraffic, type Traffic, type ViewRow } from "@/lib/traffic";
+import { siteUrl } from "@/lib/env";
 import type { DashFix, DashScan } from "./types";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -160,6 +163,29 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
     },
   };
 
+  // Website traffic (the last 8 weeks) and today's brief for the selected business.
+  const today = new Date().toISOString().slice(0, 10);
+  let traffic: Traffic | null = null;
+  if (loc) {
+    const since = new Date(Date.parse(today) - 56 * 86_400_000).toISOString().slice(0, 10);
+    const { data: rows, error } = await supabase.from("site_views").select("day, property, source, path, views").eq("location_id", loc.id).gte("day", since);
+    if (!error) traffic = summarizeTraffic((rows ?? []) as ViewRow[], today);
+  }
+  let brief: Brief | null = null;
+  if (report && latestDone && !latestDone.is_sample) {
+    const prevScan = scans.filter((x) => x.status === "done" && !x.is_sample && x.id !== latestDone.id)[0];
+    const { data: prev } = prevScan ? await supabase.from("scans").select("report").eq("id", prevScan.id).maybeSingle() : { data: null };
+    const weekAgo = Date.parse(today) - 7 * 86_400_000;
+    brief = buildBrief({
+      latest: report,
+      prev: (prev?.report as ScanReport | null) ?? null,
+      prevAt: prevScan ? (prevScan.finished_at ?? prevScan.created_at) : null,
+      fixes: loc?.fixes ?? [],
+      traffic,
+      siteActions: (website?.site?.automation ?? []).filter((r) => Date.parse(r.at) >= weekAgo).flatMap((r) => r.actions),
+    });
+  }
+
   const admin = isAdminEmail(user.email);
   const accountPlan = org?.id ? await orgPlan(org.id).catch(() => "free" as const) : "free";
   const fullName = meta.full_name || meta.name || "";
@@ -191,6 +217,9 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
       accountPlan={accountPlan}
       engineIssues={engineIssues}
       website={website}
+      brief={brief}
+      traffic={traffic}
+      appUrl={siteUrl()}
     />
   );
 }
