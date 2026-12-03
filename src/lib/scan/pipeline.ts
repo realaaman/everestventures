@@ -1,6 +1,6 @@
 import { enginesForScan } from "./engines";
 import { nameMatcher } from "./names";
-import { parseAnswer } from "./parse";
+import { looksLikeClarification, parseAnswer } from "./parse";
 import { buildPrompts } from "./prompts";
 import { buildReport } from "./score";
 import type { Business, EngineId, Prompt, ScanReport, ScoredAnswer } from "./types";
@@ -28,14 +28,40 @@ async function pool<T>(jobs: (() => Promise<T>)[], limit: number): Promise<T[]> 
   return out;
 }
 
+// At most this many requests in flight per engine (per server process), so a
+// new API account's rate limits aren't hit all at once.
+const PER_ENGINE = 4;
+const inFlight = new Map<EngineId, number>();
+const waiting = new Map<EngineId, (() => void)[]>();
+async function acquire(id: EngineId) {
+  if ((inFlight.get(id) ?? 0) >= PER_ENGINE) {
+    await new Promise<void>((r) => waiting.set(id, [...(waiting.get(id) ?? []), r]));
+  }
+  inFlight.set(id, (inFlight.get(id) ?? 0) + 1);
+}
+function release(id: EngineId) {
+  inFlight.set(id, (inFlight.get(id) ?? 1) - 1);
+  const next = waiting.get(id)?.shift();
+  next?.();
+}
+
 /** Ask one engine one prompt (one run), and read the answer. Never throws. */
 export async function askOne(business: Business, engineId: EngineId, prompt: Prompt, promptIndex: number, run: number): Promise<ScoredAnswer> {
   const { engines } = enginesForScan();
   const engine = engines.find((e) => e.id === engineId)!;
   const matcher = nameMatcher(business.name, { city: business.city, website: business.website });
   try {
-    const raw = await engine.ask(prompt.text, business);
-    return { ...raw, ...parseAnswer(raw, business, matcher), promptIndex, run };
+    await acquire(engineId);
+    let raw;
+    try {
+      raw = await engine.ask(prompt.text, business);
+    } finally {
+      release(engineId);
+    }
+    const parsed = parseAnswer(raw, business, matcher);
+    // "Which kind of dentist do you need?" isn't a recommendation either way: don't score it.
+    if (!parsed.targetNamed && !parsed.businesses.length && looksLikeClarification(raw.text)) raw = { ...raw, noAnswer: true };
+    return { ...raw, ...parsed, promptIndex, run };
   } catch (e) {
     return {
       engine: engineId,

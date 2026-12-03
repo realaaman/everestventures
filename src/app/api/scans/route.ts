@@ -54,7 +54,13 @@ export async function POST(req: NextRequest) {
     ]).catch(() => null);
     if (w) {
       business.website ??= w.origin;
-      business.services = [...new Set([...(business.services ?? []), ...w.services])].slice(0, 6);
+      const seen = new Set<string>();
+      business.services = [...(business.services ?? []), ...w.services]
+        .filter((x) => {
+          const k = x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          return k && !seen.has(k) && (seen.add(k), true);
+        })
+        .slice(0, 6);
       business.site = {
         origin: w.origin,
         pagesRead: w.pages.length,

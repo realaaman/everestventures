@@ -1,6 +1,7 @@
 import { domainOf } from "../names";
 import type { Citation } from "../types";
 import { postJson } from "./http";
+import { answerStyle } from "./style";
 import type { Engine } from "./types";
 
 // ChatGPT with web search on and the business's city as the user's location,
@@ -18,6 +19,7 @@ export const openaiEngine: Engine = {
       "https://api.openai.com/v1/responses",
       {
         model,
+        instructions: answerStyle(b),
         input: prompt,
         tools: [
           {

@@ -133,3 +133,26 @@ describe("score", () => {
     expect(r.sources[0]).toMatchObject({ domain: "yelp.com", citations: 2, mentionsTarget: 1 });
   });
 });
+
+describe("real-answer quirks", () => {
+  it("a follow-up question is not an answer", async () => {
+    const { looksLikeClarification } = await import("@/lib/scan/parse");
+    expect(looksLikeClarification("Do you mean general/family dentists, pediatric, or cosmetic? Any preferred neighborhood?")).toBe(true);
+    expect(looksLikeClarification("Sure — a couple quick questions so I give the best recommendations:\n1. Do you need a pediatric dentist?")).toBe(true);
+    expect(looksLikeClarification("1. **Lone Star Smiles** – gentle with kids.\n2. **Bright Dental** – open late.")).toBe(false);
+  });
+
+  it("list labels are not competitors, real names are", async () => {
+    const { extractBusinesses } = await import("@/lib/scan/parse");
+    const text = [
+      "- Address & phone: 7002 Menchaca Rd #100, Austin, TX 78745",
+      "- Ownership/branding note: Dr. Shvets renamed the practice.",
+      "- Booking: they offer online booking.",
+      "- Any insurance or language preferences?",
+      "- Emergency Dentist of Austin – open same day",
+      "1. Craft of Dentistry: cosmetic focus",
+      "- Lone Star Smiles",
+    ].join("\n");
+    expect(extractBusinesses(text)).toEqual(["Emergency Dentist of Austin", "Craft of Dentistry"]);
+  });
+});

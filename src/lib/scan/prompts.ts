@@ -35,7 +35,7 @@ export function buildPrompts(b: Business, max = 10): Prompt[] {
   ];
   if (area) {
     list.push({ text: `Best ${n} near ${area}, ${city}`, intent: "near", weight: 0.8 });
-    list.push({ text: `Who is a good ${n} in ${area}?`, intent: "near", weight: 0.55 });
+    list.push({ text: `Who is a good ${n} in ${area}, ${city}?`, intent: "near", weight: 0.55 });
   } else {
     list.push({ text: `${ns} near me in ${city}`.replace(/^./, (c) => c.toUpperCase()), intent: "near", weight: 0.8 });
   }
@@ -46,7 +46,12 @@ export function buildPrompts(b: Business, max = 10): Prompt[] {
   if (FAMILY.test(b.category)) {
     list.push({ text: `${n} in ${city} that's good with kids`.replace(/^./, (c) => c.toUpperCase()), intent: "family", weight: 0.5 });
   }
-  for (const service of (b.services ?? []).slice(0, 3)) {
+  const own = b.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const services = (b.services ?? []).filter((s) => {
+    const k = s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    return k && k !== own && !own.includes(k) && !k.includes(own);
+  });
+  for (const service of services.slice(0, 3)) {
     list.push({ text: `Where should I go for ${service.toLowerCase()} in ${city}?`, intent: "service", weight: 0.55 });
   }
   list.push({ text: `Most trusted ${n} in ${city} according to reviews`, intent: "trust", weight: 0.5 });

@@ -1,6 +1,7 @@
 import { domainOf } from "../names";
 import type { Citation } from "../types";
 import { postJson } from "./http";
+import { answerStyle } from "./style";
 import type { Engine } from "./types";
 
 // Gemini grounded with Google Search (the same retrieval Google's AI uses).
@@ -20,8 +21,8 @@ export const geminiEngine: Engine = {
     const res = await postJson<GeminiRes>(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
-        // Gemini has no location parameter; tell it where the user is, as the app would.
-        systemInstruction: { parts: [{ text: `The user is located in ${b.city}${b.region ? `, ${b.region}` : ""}, ${b.country}.` }] },
+        // Gemini has no location parameter; the instruction says where the user is.
+        systemInstruction: { parts: [{ text: answerStyle(b) }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         tools: [{ google_search: {} }],
       },

@@ -1,6 +1,7 @@
 import { domainOf } from "../names";
 import type { Citation } from "../types";
 import { postJson } from "./http";
+import { answerStyle } from "./style";
 import type { Engine } from "./types";
 
 type PplxRes = {
@@ -19,7 +20,10 @@ export const perplexityEngine: Engine = {
       "https://api.perplexity.ai/chat/completions",
       {
         model,
-        messages: [{ role: "user", content: prompt }],
+        messages: [
+          { role: "system", content: answerStyle(b) },
+          { role: "user", content: prompt },
+        ],
         ...(b.lat !== undefined && b.lng !== undefined
           ? { web_search_options: { user_location: { latitude: b.lat, longitude: b.lng, country: b.country } } }
           : {}),
