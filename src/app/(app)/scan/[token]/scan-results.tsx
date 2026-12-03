@@ -435,8 +435,8 @@ function FixList({ fixes, prompts, full, saveHref, sample }: { fixes: Fix[]; pro
         {shown.map((f, n) => {
           const helps = f.promptIndexes.length && f.promptIndexes.length < prompts.length ? f.promptIndexes.map((i) => prompts[i]).filter(Boolean) : [];
           return (
-            <li key={f.key} className="flex gap-4 rounded-xl bg-cream2 p-4">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-display text-sm font-bold text-white">{n + 1}</span>
+            <li key={f.key} className="flex gap-3 rounded-xl bg-cream2 p-3.5 sm:gap-4 sm:p-4">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent font-display text-sm font-bold text-white sm:size-8">{n + 1}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-semibold">{f.title}</h3>

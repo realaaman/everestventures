@@ -1,3 +1,5 @@
+/* This script can load after the page's load event (next/script), so run now if it already fired. */
+function onReady(fn){if(document.readyState==='complete'){fn()}else{window.addEventListener('load',fn)}}
 
 // mobile menu
 var burger=document.getElementById('burger'),hdr=document.getElementById('hdr');
@@ -72,9 +74,9 @@ function counters(){
     });
   }
 }
-window.addEventListener('scroll',counters);window.addEventListener('load',counters);
+window.addEventListener('scroll',counters);onReady(counters);
 // reveal hero rows initially
-window.addEventListener('load',function(){document.querySelectorAll('#result .rowq').forEach(function(r,i){setTimeout(function(){r.classList.add('show')},300+i*180)})});
+onReady(function(){animateScore(42);document.querySelectorAll('#result .rowq').forEach(function(r,i){setTimeout(function(){r.classList.add('show')},300+i*180)})});
 
 /* ===== scroll progress bar ===== */
 var sb=document.getElementById('scrollbar');
