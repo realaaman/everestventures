@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* Visibloom brand tokens (kept in sync with the landing page). */
+@theme {
+  --color-cream: #efebe3;
+  --color-cream2: #f7f4ee;
+  --color-card: #ffffff;
+  --color-ink: #15130f;
+  --color-muted: #6c695f;
+  --color-faint: #8a877e;
+  --color-line: rgb(21 19 15 / 0.09);
+  --color-accent: #f2641e;
+  --color-accent2: #ff7a2e;
+  --color-black: #141210;
+  --color-lilac: #e7d9f4;
+  --color-good: #2e9e6b;
+  --color-warn: #b26a00;
+  --color-bad: #c0392b;
+
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 20px;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
