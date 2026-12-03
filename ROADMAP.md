@@ -35,6 +35,10 @@ product decisions made since the brief.
       results → shareable report.
 - [ ] **M2 Diagnosis** — cited-source gaps, review-topic gaps, listing
       consistency, website/crawler audit → ranked fix list.
+      *Ranked fix list built (2026-12-03): crawler access, website, schema,
+      citation gaps, reviews, lost question types, dominant competitor,
+      profile basics. Still to do: review-topic gaps and listing consistency,
+      which need real review text and listing data.*
 - [ ] **M3 Dashboard** — score over time with fix markers, prompt × engine grid,
       competitor share, fix statuses, scheduled re-scans + digest.
 - [ ] **M4 Billing** — Stripe per-location plans, portal, webhooks.
