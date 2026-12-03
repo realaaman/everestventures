@@ -5,7 +5,8 @@ import { clientIp } from "@/lib/request";
 import { businessProvider } from "@/lib/scan/business";
 import { dispatchScan } from "@/lib/scan/dispatch";
 import { planScan } from "@/lib/scan/pipeline";
-import { previousPrompts, writePrompts } from "@/lib/scan/ai-prompts";
+import { previousPrompts } from "@/lib/scan/ai-prompts";
+import { aiConfigured } from "@/lib/sites/ai";
 import { InsufficientCredits, creditBalance, spendCredits } from "@/lib/billing/credits";
 import { CREDIT_COSTS, PLAN_LOCATIONS } from "@/lib/billing/plans";
 import { applyOrgPlans, orgPlan } from "@/lib/billing/org-plan";
@@ -158,7 +159,11 @@ export async function POST(req: NextRequest) {
 
   // Questions: a tracked business keeps its own (comparable scores); a new one gets
   // questions written by AI from what the owner says they do.
-  const prompts = (locationId && (await previousPrompts(locationId))) || (plan0.sample ? undefined : await writePrompts(business, 10));
+  // Re-scans keep their questions so results compare over time. A new business gets
+  // provisional template questions now; the scan job researches real customer
+  // phrasing on the web and replaces them before any AI is asked.
+  const prompts = (locationId && (await previousPrompts(locationId))) || undefined;
+  if (!prompts && !plan0.sample && aiConfigured()) business.research = { status: "pending" };
   const plan = planScan(business, { runs: 2, maxPrompts: 10, prompts });
   try {
     const { scanId, token } = await createScan({ business, plan, requesterHash: hash, userId, orgId, locationId });

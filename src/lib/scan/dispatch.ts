@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { inngest } from "@/inngest/client";
 import { runScan } from "./pipeline";
+import { prepareScan } from "./research";
 import { failScan, finishScan, loadScan, markRunning, saveAnswer } from "./store";
 
 /** True when scans should go through the Inngest queue (prod keys or local dev server). */
@@ -20,6 +21,7 @@ export async function dispatchScan(scanId: string) {
   after(async () => {
     try {
       await markRunning(scanId);
+      await prepareScan(scanId).catch((e) => console.error("research failed", e));
       const scan = await loadScan(scanId);
       const { report, answers } = await runScan(scan.business, scan.plan, (a) => saveAnswer(scan, a));
       await finishScan(scan, report, answers);

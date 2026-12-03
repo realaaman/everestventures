@@ -16,7 +16,8 @@ type Data = {
   engines: EngineId[];
   done: number;
   total: number;
-  grid: { text: string; cells: Record<EngineId, Cell> }[];
+  grid: { text: string; basis?: string; cells: Record<EngineId, Cell> }[];
+  research?: { status: "pending" | "done" | "skipped"; by: string[]; summary: string; sources: { url: string; title?: string }[] } | null;
   report: ScanReport | null;
   error: string | null;
   claimed: boolean;
@@ -113,12 +114,15 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
   const askEngine = data.engines[tick % Math.max(1, data.engines.length)];
   const askQ = visibleQs.length ? visibleQs[tick % visibleQs.length] : "";
   const gated = data.status === "done" && Boolean(data.gated);
+  const researching = data.research?.status === "pending" && data.status !== "failed";
   const bubble = gated
     ? "Your report is ready! Pop in your email to see it."
     : !done
     ? data.status === "failed"
       ? "Oh no, something went wrong."
-      : askEngine
+      : researching
+        ? "Reading Reddit, forums and Google to learn how your customers really ask…"
+        : askEngine
         ? `Asking ${ENGINE_SHORT[askEngine]}${askQ ? `: “${askQ}”` : " a customer question…"}`
         : "Getting ready…"
     : score! >= 70
@@ -166,6 +170,8 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         </div>
       )}
 
+      {researching && <ResearchPending />}
+
       {done && <AuditSummary report={report!} />}
 
       {!gated && (
@@ -211,6 +217,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
           <div>
             <h2 className="text-xl font-bold">The questions we asked</h2>
             <p className="mt-1 text-sm text-muted">
+              {data.research?.status === "done" ? "Written for your business from what real customers ask online. " : ""}
               Each question was asked {runs} time{runs === 1 ? "" : "s"} per AI. A tick means AI named you; the number is your best rank.
             </p>
           </div>
@@ -223,7 +230,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         <ul className="mt-5 space-y-2 sm:hidden">
           {data.grid.map((row, i) => (
             <li key={i} className="rounded-xl bg-cream2 p-3">
-              <QuestionText text={row.text} />
+              <QuestionText text={row.text} basis={row.basis} />
               <div className="mt-2 grid gap-1 text-center" style={{ gridTemplateColumns: `repeat(${data.engines.length}, minmax(0,1fr))` }}>
                 {data.engines.map((e) => (
                   <div key={e} className="flex flex-col items-center gap-1">
@@ -256,7 +263,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
                 <FragmentRow key={i} show={i === 2 && lockedRows > 0} cols={data.engines.length + 1} banner={<LockBanner count={lockedRows} href={saveHref} />}>
                   <tr>
                     <td className="rounded-l-xl bg-cream2 px-3 py-2.5">
-                      <QuestionText text={row.text} />
+                      <QuestionText text={row.text} basis={row.basis} />
                     </td>
                     {data.engines.map((e, j) => (
                       <td key={e} className={`bg-cream2 px-1 text-center ${j === data.engines.length - 1 ? "rounded-r-xl" : ""}`}>
@@ -269,6 +276,7 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
             </tbody>
           </table>
         </div>
+        {data.research?.status === "done" && !researching && <ResearchNote research={data.research} />}
       </Reveal>
       )}
 
@@ -328,8 +336,14 @@ function FragmentRow({ children, show, cols, banner }: { children: React.ReactNo
   );
 }
 
-function QuestionText({ text }: { text: string }) {
-  if (text) return <span className="text-sm">{text}</span>;
+function QuestionText({ text, basis }: { text: string; basis?: string }) {
+  if (text)
+    return (
+      <span className="block">
+        <span className="text-sm">{text}</span>
+        {basis && <span className="mt-0.5 block text-xs text-faint">{basis}</span>}
+      </span>
+    );
   return (
     <span className="flex items-center gap-2 text-sm">
       <LockIcon />
@@ -632,6 +646,54 @@ function Skeleton() {
     <div className="space-y-6" aria-busy>
       <div className="h-72 rounded-card shimmer" />
       <div className="h-80 rounded-card shimmer" />
+    </div>
+  );
+}
+
+function ResearchPending() {
+  return (
+    <Reveal className="rounded-card border border-line bg-card p-6 sm:p-7">
+      <div className="flex items-start gap-4">
+        <span className="mt-1 inline-block size-3 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
+        <div>
+          <h2 className="text-lg font-bold">Researching what your customers actually ask</h2>
+          <p className="mt-1 max-w-[62ch] text-sm text-muted">
+            Before we ask any AI about you, Claude and Perplexity search Reddit, Quora, forums, Google&rsquo;s
+            &ldquo;People also ask&rdquo; and your competitors&rsquo; FAQs. Then we write questions for your business,
+            in your customers&rsquo; own words. This takes about a minute.
+          </p>
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
+function ResearchNote({ research }: { research: NonNullable<Data["research"]> }) {
+  const host = (u: string) => {
+    try {
+      return new URL(u).hostname.replace(/^www\./, "");
+    } catch {
+      return u;
+    }
+  };
+  return (
+    <div className="mt-6 rounded-2xl bg-cream2 p-5">
+      <h3 className="text-sm font-bold">How we chose these questions</h3>
+      <p className="mt-1 text-sm text-muted">
+        {research.by.length ? `${research.by.join(" and ")} researched the web` : "We researched"} for how people look for a business like yours.
+        {research.summary ? ` ${research.summary}` : ""}
+      </p>
+      {research.sources.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {research.sources.map((s) => (
+            <li key={s.url}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-block max-w-[260px] truncate rounded-full border border-line bg-card px-3 py-1 text-xs hover:border-accent" title={s.title ?? s.url}>
+                {s.title ? `${s.title} · ${host(s.url)}` : host(s.url)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

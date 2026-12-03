@@ -27,6 +27,7 @@ export type Business = {
   name: string;
   category: string;          // human label, e.g. "Dentist"
   description?: string;      // what they do, in the owner's words (drives the questions we ask AI)
+  research?: PromptResearch; // how this scan's questions were found
   address?: string;
   neighborhood?: string;
   city: string;
@@ -50,6 +51,16 @@ export type Business = {
     checks?: SiteCheck[];    // full audit (scans from M2 on)
     error?: string;
   };
+};
+
+/** Live web research into how real customers ask about this business, done before the scan. */
+export type PromptResearch = {
+  status: "pending" | "done" | "skipped";
+  by?: string[];                                   // which AIs researched (e.g. ["Claude", "Perplexity"])
+  summary?: string;                                // what customers care about, in two or three sentences
+  sources?: { url: string; title?: string }[];     // threads, forums and pages the questions came from
+  basis?: string[];                                // per question (same order as the prompts): where it came from
+  ms?: number;
 };
 
 export type CheckId =

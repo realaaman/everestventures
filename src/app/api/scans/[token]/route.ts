@@ -26,8 +26,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
   const engines = scan.engines as EngineId[];
 
   // Live grid: for each prompt × engine, how many runs are in and how many named the business.
-  const grid = prompts.map((p) => ({
+  const research = (scan.business as Business).research;
+  const grid = prompts.map((p, i) => ({
     text: p.text,
+    basis: research?.status === "done" ? (research.basis?.[i] ?? "") : "",
     cells: Object.fromEntries(
       engines.map((e) => {
         const runs = answers.filter((a) => a.prompt_id === p.id && a.engine === e);
@@ -69,7 +71,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
   const fullFixes = report?.fixes?.length ?? 0;
   if (!full) {
     grid.forEach((g, i) => {
-      if (i >= FREE_QUESTIONS) g.text = "";
+      if (i >= FREE_QUESTIONS) g.text = g.basis = "";
     });
     report = redactReport(report);
   }
@@ -105,6 +107,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
       full,
       totalFixes: fullFixes,
       issues,
+      // How the questions were chosen: live web research, never the raw notes.
+      research: research
+        ? { status: research.status, by: research.by ?? [], summary: gated ? "" : (research.summary ?? ""), sources: gated ? [] : (research.sources ?? []).slice(0, full ? 12 : 5) }
+        : null,
       createdAt: scan.created_at,
       history,
       example,

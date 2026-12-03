@@ -1,4 +1,5 @@
 import { askOne } from "@/lib/scan/pipeline";
+import { prepareScan } from "@/lib/scan/research";
 import { buildReport } from "@/lib/scan/score";
 import { failScan, finishScan, loadScan, markRunning, saveAnswer } from "@/lib/scan/store";
 import { inngest } from "./client";
@@ -28,6 +29,8 @@ export const runScanJob = inngest.createFunction(
   },
   async ({ event, step }) => {
     const scanId = (event.data as { scanId: string }).scanId;
+    // New businesses: research how their customers really ask, then write their own questions.
+    await step.run("research", () => prepareScan(scanId).catch((e) => console.error("research step failed", e)));
     const scan = await step.run("load", async () => {
       await markRunning(scanId);
       return loadScan(scanId);
