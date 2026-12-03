@@ -26,8 +26,9 @@ product decisions made since the brief.
 ## Milestones
 
 - [x] **Sound** — original ambient loop + win fanfare (`scripts/gen_audio.py`).
-- [ ] **M0 Foundation** — Next.js + brand theme, landing ported, Supabase auth +
-      schema with RLS, Inngest jobs, CI. *Code done; needs Supabase project + Vercel to go live.*
+- [x] **M0 Foundation** — Next.js + brand theme, landing ported, Supabase auth +
+      schema with RLS, Inngest jobs, CI. Live at https://everestventures.vercel.app
+      (email sign-in verified end to end on 2026-12-03).
 - [ ] **M1 Free scan** — find business (Google and/or website) → crawl website →
       demand-weighted prompts → ChatGPT / Gemini / Perplexity / AI Overviews in
       parallel × 3 runs → parse mentions + citations → score → live streaming
