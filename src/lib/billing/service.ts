@@ -19,7 +19,7 @@ export async function startCheckout(o: { orgId: string; locationId: string; loca
   const db = supabaseAdmin();
   const { data: live } = await db.from("subscriptions").select("id").eq("location_id", o.locationId).in("status", LIVE).limit(1).maybeSingle();
   if (live) return { error: "This business already has a paid plan. Cancel it first to switch plans." } as const;
-  const invoice = `VB${randomBytes(8).toString("hex").toUpperCase()}`; // 18 chars (max 20)
+  const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`; // 12 chars: fits on one line of the payment page
   const amount = chargeFor(o.plan, o.interval);
   await db.from("billing_checkouts").insert({ invoice, org_id: o.orgId, location_id: o.locationId, user_id: o.userId, plan: o.plan, billing_interval: o.interval, amount });
   const back = `${siteUrl()}/billing/cancel`;
@@ -38,7 +38,7 @@ export async function startCheckout(o: { orgId: string; locationId: string; loca
 export async function startPackCheckout(o: { orgId: string; userId: string; email: string | null; pack: PackId }) {
   const pack = CREDIT_PACKS.find((p) => p.id === o.pack);
   if (!pack) return { error: "Unknown pack." } as const;
-  const invoice = `VB${randomBytes(8).toString("hex").toUpperCase()}`;
+  const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`;
   await supabaseAdmin().from("billing_checkouts").insert({ invoice, kind: "credits", credits: pack.credits, org_id: o.orgId, user_id: o.userId, amount: pack.price });
   const back = `${siteUrl()}/billing/cancel`;
   const token = await hostedPaymentToken({
@@ -49,7 +49,7 @@ export async function startPackCheckout(o: { orgId: string; userId: string; emai
     returnUrl: `${siteUrl()}/billing/return/${invoice}`,
     cancelUrl: back,
     saveCard: false,
-    button: "Pay",
+    button: "Pay now",
   });
   return { token, url: hostedPageUrl() } as const;
 }

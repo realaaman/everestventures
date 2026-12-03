@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims?.sub) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const { invoice } = (await req.json().catch(() => ({}))) as { invoice?: string };
-  if (!invoice || !/^VB[0-9A-F]{16}$/.test(invoice)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  if (!invoice || !/^VB[0-9A-F]{10,16}$/.test(invoice)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
   const { data: co } = await supabaseAdmin().from("billing_checkouts").select("org_id").eq("invoice", invoice).maybeSingle();
   // Only members of the checkout's org may confirm (RLS on orgs).
   const { data: org } = co ? await supabase.from("orgs").select("id").eq("id", co.org_id).maybeSingle() : { data: null };

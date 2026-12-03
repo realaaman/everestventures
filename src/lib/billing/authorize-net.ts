@@ -45,6 +45,7 @@ export async function hostedPaymentToken(o: { amount: number; invoice: string; d
   const settings = [
     { settingName: "hostedPaymentReturnOptions", settingValue: JSON.stringify({ showReceipt: false, url: o.returnUrl, urlText: "Continue", cancelUrl: o.cancelUrl, cancelUrlText: "Cancel" }) },
     { settingName: "hostedPaymentButtonOptions", settingValue: JSON.stringify({ text: o.button ?? "Subscribe" }) },
+    { settingName: "hostedPaymentStyleOptions", settingValue: JSON.stringify({ bgColor: "#F2641E" }) },
     { settingName: "hostedPaymentOrderOptions", settingValue: JSON.stringify({ show: true, merchantName: "Visibloom" }) },
     { settingName: "hostedPaymentPaymentOptions", settingValue: JSON.stringify({ cardCodeRequired: true, showCreditCard: true, showBankAccount: false }) },
     { settingName: "hostedPaymentBillingAddressOptions", settingValue: JSON.stringify({ show: true, required: false }) },

@@ -106,7 +106,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
       fixes={loc?.fixes ?? []}
       setFixStatus={setFixStatus}
       subs={(subs ?? []) as Sub[]}
-      checkout={checkout && /^VB[0-9A-F]{16}$/.test(checkout) ? checkout : null}
+      checkout={checkout && /^VB[0-9A-F]{10,16}$/.test(checkout) ? checkout : null}
       billingReady={isBillingConfigured()}
       credits={credits}
     />
