@@ -1,0 +1,221 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import type { ScanPlan } from "./pipeline";
+import type { Business, ScanReport, ScoredAnswer } from "./types";
+
+// Persistence for scans. Uses the service role: callers must already have
+// decided the request is allowed (rate limit, ownership, share token).
+
+export function requesterHash(ip: string) {
+  const salt = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "dev-salt";
+  return createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 32);
+}
+
+/** Scans started from this requester in the last 24h. */
+export async function recentScanCount(hash: string) {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { count } = await supabaseAdmin()
+    .from("scans")
+    .select("id", { count: "exact", head: true })
+    .eq("requester_hash", hash)
+    .gte("created_at", since);
+  return count ?? 0;
+}
+
+/** A finished scan of the same place in the last 24h, to reuse instead of re-asking every AI. */
+export async function recentScanFor(placeId: string, sample: boolean) {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { data } = await supabaseAdmin()
+    .from("scans")
+    .select("share_token, locations!inner(google_place_id)")
+    .eq("locations.google_place_id", placeId)
+    .eq("status", "done")
+    .eq("is_sample", sample)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  return data?.[0]?.share_token as string | undefined;
+}
+
+export async function createScan(input: {
+  business: Business;
+  plan: ScanPlan;
+  requesterHash: string;
+  userId?: string;
+  orgId?: string;
+}) {
+  const db = supabaseAdmin();
+  const b = input.business;
+  const { data: loc, error: locErr } = await db
+    .from("locations")
+    .insert({
+      org_id: input.orgId ?? null,
+      google_place_id: b.placeId ?? null,
+      name: b.name,
+      category: b.category,
+      address: b.address ?? null,
+      neighborhood: b.neighborhood ?? null,
+      city: b.city,
+      region: b.region ?? null,
+      country: b.country,
+      lat: b.lat ?? null,
+      lng: b.lng ?? null,
+      phone: b.phone ?? null,
+      website: b.website ?? null,
+      hours: b.hours ?? null,
+      rating: b.rating ?? null,
+      review_count: b.reviewCount ?? null,
+    })
+    .select("id")
+    .single();
+  if (locErr) throw new Error(`Could not save location: ${locErr.message}`);
+
+  const { data: scan, error: scanErr } = await db
+    .from("scans")
+    .insert({
+      location_id: loc.id,
+      status: "queued",
+      business: b,
+      runs_per_prompt: input.plan.runs,
+      engines: input.plan.engines,
+      is_sample: input.plan.sample,
+      total_answers: input.plan.total,
+      requester_hash: input.requesterHash,
+      requested_by: input.userId ?? null,
+    })
+    .select("id, share_token")
+    .single();
+  if (scanErr) throw new Error(`Could not start scan: ${scanErr.message}`);
+
+  const { error: pErr } = await db.from("scan_prompts").insert(
+    input.plan.prompts.map((p, i) => ({ scan_id: scan.id, text: p.text, intent: p.intent, demand_weight: p.weight, position: i })),
+  );
+  if (pErr) throw new Error(`Could not save prompts: ${pErr.message}`);
+  return { scanId: scan.id as string, token: scan.share_token as string };
+}
+
+export type LoadedScan = {
+  id: string;
+  status: string;
+  business: Business;
+  plan: ScanPlan;
+  promptIds: string[];
+};
+
+export async function loadScan(scanId: string): Promise<LoadedScan> {
+  const db = supabaseAdmin();
+  const { data: s, error } = await db
+    .from("scans")
+    .select("id, status, business, runs_per_prompt, engines, is_sample, total_answers, scan_prompts(id, text, intent, demand_weight, position)")
+    .eq("id", scanId)
+    .single();
+  if (error || !s) throw new Error(`Scan ${scanId} not found`);
+  const prompts = [...(s.scan_prompts as { id: string; text: string; intent: string; demand_weight: number; position: number }[])]
+    .sort((a, b) => a.position - b.position);
+  return {
+    id: s.id,
+    status: s.status,
+    business: s.business as Business,
+    promptIds: prompts.map((p) => p.id),
+    plan: {
+      prompts: prompts.map((p) => ({ text: p.text, intent: p.intent, weight: p.demand_weight })),
+      engines: s.engines,
+      runs: s.runs_per_prompt,
+      sample: s.is_sample,
+      total: s.total_answers,
+    },
+  };
+}
+
+export async function markRunning(scanId: string) {
+  await supabaseAdmin().from("scans").update({ status: "running", started_at: new Date().toISOString() }).eq("id", scanId);
+}
+
+export async function saveAnswer(scan: LoadedScan, a: ScoredAnswer) {
+  const db = supabaseAdmin();
+  const { data, error } = await db
+    .from("scan_answers")
+    .upsert(
+      {
+        scan_id: scan.id,
+        prompt_id: scan.promptIds[a.promptIndex],
+        engine: a.engine,
+        run_index: a.run,
+        model: a.model,
+        raw_text: a.text,
+        target_named: a.targetNamed,
+        target_position: a.targetPosition,
+        latency_ms: a.latencyMs,
+        error: a.error ?? null,
+        no_answer: Boolean(a.noAnswer),
+      },
+      { onConflict: "scan_id,prompt_id,engine,run_index" },
+    )
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(`Could not save answer: ${error?.message}`);
+  // Children are replaced on retry.
+  await db.from("answer_mentions").delete().eq("answer_id", data.id);
+  await db.from("answer_citations").delete().eq("answer_id", data.id);
+  if (a.businesses.length) {
+    await db.from("answer_mentions").insert(
+      a.businesses.map((name, i) => ({ answer_id: data.id, name, position: i + 1, is_target: name === scan.business.name })),
+    );
+  }
+  if (a.citations.length) {
+    await db.from("answer_citations").insert(
+      a.citations.slice(0, 20).map((c) => ({ answer_id: data.id, url: c.url, domain: c.domain, title: c.title ?? null })),
+    );
+  }
+}
+
+export async function finishScan(scanId: string, report: ScanReport) {
+  await supabaseAdmin()
+    .from("scans")
+    .update({
+      status: "done",
+      score: report.score,
+      engine_scores: report.engineScores,
+      report,
+      finished_at: new Date().toISOString(),
+    })
+    .eq("id", scanId);
+}
+
+export async function failScan(scanId: string, message: string) {
+  await supabaseAdmin()
+    .from("scans")
+    .update({ status: "failed", error: message.slice(0, 500), finished_at: new Date().toISOString() })
+    .eq("id", scanId);
+}
+
+/** Everything the results page needs, looked up by share token. */
+export async function scanByToken(token: string) {
+  const db = supabaseAdmin();
+  const { data: s } = await db
+    .from("scans")
+    .select("id, status, score, report, error, is_sample, total_answers, engines, business, created_at, finished_at, location_id, locations(org_id), scan_prompts(id, text, position)")
+    .eq("share_token", token)
+    .maybeSingle();
+  if (!s) return null;
+  const { data: answers } = await db
+    .from("scan_answers")
+    .select("prompt_id, engine, run_index, target_named, target_position, error, no_answer, answer_mentions(name, position, is_target)")
+    .eq("scan_id", s.id);
+  return { scan: s, answers: answers ?? [] };
+}
+
+/** Attach an unclaimed (anonymous) location to the signed-in user's org. */
+export async function claimScan(token: string, userId: string) {
+  const db = supabaseAdmin();
+  const { data: s } = await db.from("scans").select("location_id, locations(org_id)").eq("share_token", token).maybeSingle();
+  if (!s) return { ok: false as const, reason: "not_found" };
+  const loc = s.locations as unknown as { org_id: string | null } | null;
+  if (loc?.org_id) return { ok: true as const };   // already claimed (by them or someone else)
+  const { data: m } = await db.from("org_members").select("org_id").eq("user_id", userId).eq("role", "owner").limit(1).maybeSingle();
+  if (!m) return { ok: false as const, reason: "no_org" };
+  await db.from("locations").update({ org_id: m.org_id }).eq("id", s.location_id).is("org_id", null);
+  await db.from("scans").update({ requested_by: userId }).eq("share_token", token).is("requested_by", null);
+  return { ok: true as const };
+}

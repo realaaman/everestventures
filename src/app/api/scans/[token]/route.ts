@@ -1,0 +1,55 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { scanByToken } from "@/lib/scan/store";
+import type { EngineId } from "@/lib/scan/types";
+
+// Live progress + result for the results page (polled every ~1.5s while running).
+export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
+  const { token } = await ctx.params;
+  if (!/^[a-f0-9]{64}$/.test(token)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const found = await scanByToken(token);
+  if (!found) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const { scan, answers } = found;
+
+  const prompts = [...(scan.scan_prompts as { id: string; text: string; position: number }[])].sort((a, b) => a.position - b.position);
+  const engines = scan.engines as EngineId[];
+
+  // Live grid: for each prompt × engine, how many runs are in and how many named the business.
+  const grid = prompts.map((p) => ({
+    text: p.text,
+    cells: Object.fromEntries(
+      engines.map((e) => {
+        const runs = answers.filter((a) => a.prompt_id === p.id && a.engine === e);
+        const scored = runs.filter((a) => !a.error && !a.no_answer);
+        const positions = scored.filter((a) => a.target_named && a.target_position).map((a) => a.target_position as number);
+        return [
+          e,
+          {
+            done: runs.length,
+            scored: scored.length,
+            named: scored.filter((a) => a.target_named).length,
+            best: positions.length ? Math.min(...positions) : null,
+            failed: runs.length - scored.length,
+          },
+        ];
+      }),
+    ),
+  }));
+
+  const loc = scan.locations as unknown as { org_id: string | null } | null;
+  return NextResponse.json(
+    {
+      status: scan.status,
+      sample: scan.is_sample,
+      business: scan.business,
+      engines,
+      done: answers.length,
+      total: scan.total_answers,
+      grid,
+      report: scan.status === "done" ? scan.report : null,
+      error: scan.status === "failed" ? scan.error : null,
+      claimed: Boolean(loc?.org_id),
+      createdAt: scan.created_at,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

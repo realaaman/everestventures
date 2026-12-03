@@ -51,11 +51,21 @@ async function Overview() {
   const supabase = await supabaseServer();
   const { data: memberships } = await supabase
     .from("org_members")
-    .select("role, orgs(id, name, locations(id, name, city, plan))")
+    .select("role, orgs(id, name, locations(id, name, city, plan, scans(score, status, share_token, created_at, is_sample)))")
     .limit(1);
 
   const org = memberships?.[0]?.orgs as unknown as
-    | { id: string; name: string; locations: { id: string; name: string; city: string | null; plan: string }[] }
+    | {
+        id: string;
+        name: string;
+        locations: {
+          id: string;
+          name: string;
+          city: string | null;
+          plan: string;
+          scans: { score: number | null; status: string; share_token: string; created_at: string; is_sample: boolean }[];
+        }[];
+      }
     | undefined;
   const locations = org?.locations ?? [];
 
@@ -74,14 +84,12 @@ async function Overview() {
               Find your business on Google and we&rsquo;ll ask ChatGPT, Gemini, Perplexity and
               Google&rsquo;s AI the questions your customers ask, then show you who they recommend.
             </p>
-            <button
-              disabled
-              className="mt-6 h-12 rounded-full bg-black px-6 font-semibold text-[#FBF7F0] opacity-60"
-              title="Arrives with the scan (milestone 1)"
+            <Link
+              href="/scan"
+              className="mt-6 inline-flex h-12 items-center rounded-full bg-black px-6 font-semibold text-[#FBF7F0] hover:bg-accent"
             >
               Run my free scan
-            </button>
-            <p className="mt-2 text-xs text-faint">The scan arrives in the next milestone.</p>
+            </Link>
           </div>
           <ol className="space-y-3 text-sm">
             {["Find your business", "We ask 4 AI engines", "See your score & fixes"].map((s, i) => (
@@ -96,14 +104,29 @@ async function Overview() {
         </section>
       ) : (
         <ul className="mt-8 grid gap-4 md:grid-cols-2">
-          {locations.map((l) => (
-            <li key={l.id} className="rounded-card border border-line bg-card p-6">
-              <p className="font-display text-lg font-bold">{l.name}</p>
-              <p className="text-sm text-muted">
-                {l.city ?? "—"} · {l.plan} plan
-              </p>
-            </li>
-          ))}
+          {locations.map((l) => {
+            const latest = [...(l.scans ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+            return (
+              <li key={l.id} className="flex items-center justify-between gap-4 rounded-card border border-line bg-card p-6">
+                <div className="min-w-0">
+                  <p className="truncate font-display text-lg font-bold">{l.name}</p>
+                  <p className="text-sm text-muted">
+                    {l.city ?? "—"} · {l.plan} plan
+                    {latest?.is_sample ? " · demo scan" : ""}
+                  </p>
+                  {latest && (
+                    <Link href={`/scan/${latest.share_token}`} className="mt-3 inline-block text-sm font-semibold text-accent hover:underline">
+                      {latest.status === "done" ? "View latest report" : "Scan in progress…"}
+                    </Link>
+                  )}
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-display text-4xl font-bold leading-none">{latest?.score ?? "—"}</p>
+                  <p className="mt-1 text-xs text-faint">AI visibility</p>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

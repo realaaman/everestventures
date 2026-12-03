@@ -30,9 +30,14 @@ billSwitch.addEventListener('click',function(){
 // hero scan simulation
 function runScan(e){
   e.preventDefault();
+  // Hero form → the real scan, carrying whatever they typed (name, Maps link or website).
   var url=document.getElementById('url').value.trim();
-  if(url){ // naive: pull a name hint from the input, else keep default
-  }
+  window.location.href='/scan'+(url?'?q='+encodeURIComponent(url):'');
+  return false;
+}
+/* Original hero demo animation, kept for reference (no longer triggered by the form). */
+function runScanDemo(e){
+  e.preventDefault();
   var scanning=document.getElementById('scanning'),result=document.getElementById('result'),badge=document.getElementById('scanBadge');
   result.style.display='none';scanning.style.display='flex';badge.textContent='Scanning…';
   // reset ring

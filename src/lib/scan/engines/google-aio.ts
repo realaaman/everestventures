@@ -1,0 +1,63 @@
+import { domainOf } from "../names";
+import type { Citation } from "../types";
+import { postJson } from "./http";
+import type { Engine } from "./types";
+
+// Google AI Overviews have no official API. DataForSEO returns the live Google
+// results page for a location, including the AI Overview when Google shows one.
+type AioItem = {
+  type?: string;
+  text?: string;
+  markdown?: string;
+  items?: AioItem[];
+  references?: { url?: string; title?: string; domain?: string }[];
+};
+type DfsRes = { tasks?: { status_code?: number; status_message?: string; result?: { items?: AioItem[] }[] }[] };
+
+function collectText(item: AioItem): string {
+  if (item.markdown) return item.markdown;
+  return [item.text ?? "", ...(item.items ?? []).map(collectText)].filter(Boolean).join("\n");
+}
+function collectRefs(item: AioItem): Citation[] {
+  const own = (item.references ?? [])
+    .filter((r) => r.url)
+    .map((r) => ({ url: r.url!, title: r.title, domain: (r.domain ?? domainOf(r.url!)).replace(/^www\./, "") }));
+  return [...own, ...(item.items ?? []).flatMap(collectRefs)];
+}
+
+export const googleAioEngine: Engine = {
+  id: "google_aio",
+  available: () => Boolean(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD),
+  async ask(prompt, b) {
+    const started = Date.now();
+    const auth = Buffer.from(`${process.env.DATAFORSEO_LOGIN}:${process.env.DATAFORSEO_PASSWORD}`).toString("base64");
+    const task: Record<string, unknown> = {
+      keyword: prompt,
+      language_code: "en",
+      device: "mobile",
+      load_async_ai_overview: true,
+    };
+    if (b.lat !== undefined && b.lng !== undefined) task.location_coordinate = `${b.lat},${b.lng}`;
+    else task.location_name = "United States";
+
+    const res = await postJson<DfsRes>(
+      "https://api.dataforseo.com/v3/serp/google/organic/live/advanced",
+      [task],
+      { Authorization: `Basic ${auth}` },
+      120_000,
+    );
+    const t = res.tasks?.[0];
+    if (t?.status_code && t.status_code >= 40000) throw new Error(`DataForSEO: ${t.status_message}`);
+    const aio = (t?.result?.[0]?.items ?? []).find((i) => i.type === "ai_overview");
+    if (!aio) {
+      return { engine: "google_aio", model: "google-serp", text: "", citations: [], noAnswer: true, latencyMs: Date.now() - started };
+    }
+    return {
+      engine: "google_aio",
+      model: "google-serp",
+      text: collectText(aio),
+      citations: collectRefs(aio),
+      latencyMs: Date.now() - started,
+    };
+  },
+};
