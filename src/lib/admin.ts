@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 // The Visibloom team ("master dashboard"): emails listed in ADMIN_EMAILS.
 export function isAdminEmail(email: string | null | undefined) {
   if (!email) return false;
-  const list = (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const list = (process.env.ADMIN_EMAILS ?? "").split(/[,;\s]+/).map((s) => s.replace(/^["'<]+|[">']+$/g, "").trim().toLowerCase()).filter(Boolean);
   return list.includes(email.trim().toLowerCase());
 }
 
