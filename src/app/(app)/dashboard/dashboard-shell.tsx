@@ -8,7 +8,8 @@ import { BloomMascot, type ExampleAnswer, type HistoryPoint } from "@/components
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import type { FixStatus } from "./actions";
 import { ClientsView, CompetitorsView, ExecutiveOverview, RANGES, RecentReports, TasksView, card, type RangeId } from "./executive";
-import { BillingView, type Credits, type Sub } from "./billing";
+import { BillingView, type BillingSetup, type Credits, type Sub } from "./billing";
+import type { OrgTier } from "@/lib/billing/org-plan";
 import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view";
 import type { Client, DashFix, DashScan, EngineIssue } from "./types";
 import { AdminView } from "./admin";
@@ -40,7 +41,8 @@ type Props = {
   billingReady: boolean;
   credits: Credits | null;
   admin: boolean;
-  accountPlan: "free" | "pro" | "growth";
+  accountPlan: OrgTier;
+  billingSetup: BillingSetup;
   engineIssues: EngineIssue[];
   website: WebsiteData | null;
 };
@@ -198,7 +200,7 @@ export function DashboardShell(p: Props) {
           ) : view === "website" ? (
             p.website && p.selected ? <WebsiteView key={p.selected.id} data={p.website} locationId={p.selected.id} locationName={p.selected.name} /> : <EmptyState />
           ) : view === "billing" ? (
-            <BillingView clients={p.clients} subs={p.subs} selectedId={p.selected?.id ?? null} checkout={p.checkout} ready={p.billingReady} credits={p.credits} />
+            <BillingView clients={p.clients} subs={p.subs} checkout={p.checkout} ready={p.billingReady} credits={p.credits} setup={p.billingSetup} />
           ) : (
             <TasksView clients={p.clients} />
           )}

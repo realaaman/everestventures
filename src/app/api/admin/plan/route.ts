@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   const admin = await currentAdmin();
   if (!admin) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const { email, plan } = (await req.json().catch(() => ({}))) as { email?: string; plan?: string };
-  if (!email || !["free", "pro", "growth"].includes(String(plan))) return NextResponse.json({ error: "Pick an account and a plan." }, { status: 400 });
+  if (!email || !["free", "starter", "pro", "growth", "agency"].includes(String(plan))) return NextResponse.json({ error: "Pick an account and a plan." }, { status: 400 });
   const target = await orgForEmail(email);
   if (!target) return NextResponse.json({ error: "No account with that email." }, { status: 404 });
   const db = supabaseAdmin();

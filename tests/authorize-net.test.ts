@@ -50,6 +50,6 @@ describe("authorize.net client", () => {
   it("prices per period", () => {
     expect(chargeFor("pro", "month")).toBe(149);
     expect(chargeFor("pro", "year")).toBe(1488);
-    expect(chargeFor("growth", "year")).toBe(4992);
+    expect(chargeFor("growth", "year")).toBe(2988);
   });
 });

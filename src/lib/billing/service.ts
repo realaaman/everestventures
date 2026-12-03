@@ -1,43 +1,55 @@
-import { applyOrgPlans } from "./org-plan";
 import "server-only";
+import { LIVE_STATUSES, applyOrgPlans } from "./org-plan";
 import { randomBytes } from "node:crypto";
 import { siteUrl } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { cancelSubscription, createSubscription, hostedPageUrl, hostedPaymentToken, recentTransactions, transactionDetails, type TxDetails } from "./authorize-net";
+import { cancelSubscription, createSubscription, hostedPageUrl, hostedPaymentToken, recentTransactions, transactionDetails, voidTransaction, type TxDetails } from "./authorize-net";
 import { grantCredits } from "./credits";
-import { CREDIT_PACKS, PLAN_CREDITS, PLANS, chargeFor, type Interval, type PackId, type PaidPlan } from "./plans";
+import { CREDIT_PACKS, PLAN_CREDITS, PLANS, TRIAL_DAYS, TRIAL_HOLD, chargeFor, trialCredits, type Interval, type PackId, type PaidPlan } from "./plans";
 
-const LIVE = ["active", "canceling", "suspended"]; // statuses that still hold a paid plan (suspended = card retrying)
 const PAID_TX = new Set(["capturedPendingSettlement", "settledSuccessfully"]);
+const HELD_TX = new Set(["authorizedPendingCapture", "voided"]); // a trial's card check
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000).toISOString().slice(0, 10);
 
 const addMonths = (d: Date, n: number) => {
   const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), 28)));
   return x.toISOString().slice(0, 10);
 };
 
-/** Open a hosted payment page for one location's plan. */
-export async function startCheckout(o: { orgId: string; locationId: string; locationName: string; userId: string; email: string | null; plan: PaidPlan; interval: Interval; embedded?: boolean }) {
+/** May this account start a free trial? Once per account, never after a paid plan. */
+export async function trialAvailable(orgId: string) {
+  const { count } = await supabaseAdmin().from("subscriptions").select("id", { count: "exact", head: true }).eq("org_id", orgId);
+  return !count;
+}
+
+/**
+ * Open a hosted payment page for the account's plan. With a trial the card is
+ * only verified (a small hold, released at once) and the first charge comes
+ * when the trial ends; otherwise the first period is charged now.
+ */
+export async function startCheckout(o: { orgId: string; userId: string; email: string | null; plan: PaidPlan; interval: Interval; trial?: boolean; embedded?: boolean }) {
   const db = supabaseAdmin();
-  const { data: live } = await db.from("subscriptions").select("id").eq("location_id", o.locationId).in("status", LIVE).limit(1).maybeSingle();
-  if (live) return { error: "This business already has a paid plan. Cancel it first to switch plans." } as const;
-  const { data: loc } = await db.from("locations").select("plan").eq("id", o.locationId).maybeSingle();
-  if (loc?.plan && loc.plan !== "free" && !(loc.plan === "pro" && o.plan === "growth")) {
-    return { error: `This business is already covered by your ${loc.plan === "growth" ? "Growth" : "Pro"} plan.` } as const;
-  }
+  const { data: live } = await db.from("subscriptions").select("plan, billing_interval").eq("org_id", o.orgId).in("status", LIVE_STATUSES).limit(1).maybeSingle();
+  if (live?.plan === o.plan && live.billing_interval === o.interval) return { error: `You’re already on ${PLANS[o.plan].name}.` } as const;
+  const trial = Boolean(o.trial) && !live && (await trialAvailable(o.orgId));
   const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`; // 12 chars: fits on one line of the payment page
-  const amount = chargeFor(o.plan, o.interval);
-  await db.from("billing_checkouts").insert({ invoice, org_id: o.orgId, location_id: o.locationId, user_id: o.userId, plan: o.plan, billing_interval: o.interval, amount });
+  const charge = chargeFor(o.plan, o.interval);
+  const amount = trial ? TRIAL_HOLD : charge;
+  await db.from("billing_checkouts").insert({ invoice, org_id: o.orgId, user_id: o.userId, plan: o.plan, billing_interval: o.interval, amount, charge_amount: charge, trial });
   const back = `${siteUrl()}/billing/cancel`;
+  const name = `Visibloom ${PLANS[o.plan].name} ${o.interval === "month" ? "monthly" : "yearly"}`;
   const token = await hostedPaymentToken({
     amount,
     invoice,
-    description: `Visibloom ${PLANS[o.plan].name} ${o.interval === "month" ? "monthly" : "yearly"} - ${o.locationName}`,
+    description: trial ? `${name} - ${TRIAL_DAYS} days free, then ${charge} USD. 1 USD card check, released` : name,
     email: o.email,
     returnUrl: `${siteUrl()}/billing/return/${invoice}`,
     cancelUrl: back,
+    authOnly: trial,
+    button: trial ? "Start free trial" : "Subscribe",
     communicatorUrl: o.embedded ? `${siteUrl()}/anet/communicator.html` : undefined,
   });
-  return { token, url: hostedPageUrl(), invoice } as const;
+  return { token, url: hostedPageUrl(), invoice, trial } as const;
 }
 
 /** One-off credit pack: a single charge, no saved card. */
@@ -79,7 +91,8 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
     if (!hit) return { status: "waiting" as const };
     tx = await transactionDetails(hit.transId);
   }
-  if (tx.responseCode !== 1 || !PAID_TX.has(tx.transactionStatus)) {
+  const ok = co.trial ? HELD_TX.has(tx.transactionStatus) : PAID_TX.has(tx.transactionStatus);
+  if (tx.responseCode !== 1 || !ok) {
     if (["declined", "voided", "expired", "generalError", "failedReview"].includes(tx.transactionStatus)) {
       await db.from("billing_checkouts").update({ status: "failed", trans_id: tx.transId, error: tx.transactionStatus }).eq("id", co.id);
       return { status: "failed" as const };
@@ -113,14 +126,20 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
   const plan = co.plan as PaidPlan;
   const interval = co.billing_interval as Interval;
   const months = interval === "year" ? 12 : 1;
-  const next = addMonths(new Date(), months);
+  const trial = Boolean(co.trial);
+  const charge = Number(co.charge_amount ?? co.amount);
+  // Trial: release the card check now; the subscription's first charge is the trial's end.
+  if (trial) await voidTransaction(tx.transId).catch((e) => console.error(`checkout ${invoice}: could not release card check`, e));
+  const firstCharge = trial ? addDays(new Date(), TRIAL_DAYS) : addMonths(new Date(), months);
+  const grant = trial ? trialCredits(plan) : PLAN_CREDITS[plan] * months;
+  // Switching plans: the old subscription stops billing; credits already granted stay.
+  const { data: old } = await db.from("subscriptions").select("id, subscription_ref").eq("org_id", co.org_id).in("status", LIVE_STATUSES);
   try {
-    const { data: loc } = await db.from("locations").select("name").eq("id", co.location_id).maybeSingle();
     const subscriptionId = await createSubscription({
-      name: `Visibloom ${PLANS[plan].name} - ${loc?.name ?? "Business"}`,
+      name: `Visibloom ${PLANS[plan].name}`,
       months,
-      startDate: next,
-      amount: Number(co.amount),
+      startDate: firstCharge,
+      amount: charge,
       invoice,
       description: `Visibloom ${PLANS[plan].name} ${interval === "month" ? "monthly" : "yearly"}`,
       customerProfileId: profileId,
@@ -128,27 +147,32 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
     });
     await db.from("subscriptions").insert({
       org_id: co.org_id,
-      location_id: co.location_id,
+      location_id: null,
       customer_ref: profileId,
       payment_profile_ref: paymentProfileId,
       subscription_ref: subscriptionId,
       plan,
       billing_interval: interval,
-      amount: co.amount,
-      status: "active",
-      current_period_end: `${next}T00:00:00Z`,
+      amount: charge,
+      status: trial ? "trialing" : "active",
+      trial_ends_at: trial ? `${firstCharge}T00:00:00Z` : null,
+      current_period_end: `${firstCharge}T00:00:00Z`,
     });
+    for (const s of old ?? []) {
+      if (s.subscription_ref) await cancelSubscription(s.subscription_ref as string).catch((e) => console.error("old plan cancel failed", e));
+      await db.from("subscriptions").update({ status: "ended", updated_at: new Date().toISOString() }).eq("id", s.id);
+    }
     await applyOrgPlans(co.org_id as string);
-    await grantCredits(co.org_id as string, PLAN_CREDITS[plan] * months, "plan", `plan:${invoice}`);
+    await grantCredits(co.org_id as string, grant, trial ? "trial" : "plan", `plan:${invoice}`);
     await db.from("billing_checkouts").update({ status: "subscribed", subscription_ref: subscriptionId, completed_at: new Date().toISOString() }).eq("id", co.id);
-    return { status: "subscribed" as const };
+    return { status: "subscribed" as const, trial };
   } catch (e) {
     console.error(`checkout ${invoice}: subscription create failed`, e);
-    // The first period is paid: give the plan now and flag for follow-up.
+    // Paid (or trial card checked): give the plan now and flag for follow-up.
     await applyOrgPlans(co.org_id as string).catch(() => {});
-    await grantCredits(co.org_id as string, PLAN_CREDITS[plan] * months, "plan", `plan:${invoice}`).catch(() => {});
+    await grantCredits(co.org_id as string, grant, trial ? "trial" : "plan", `plan:${invoice}`).catch(() => {});
     await db.from("billing_checkouts").update({ status: "needs_attention", error: String(e).slice(0, 500) }).eq("id", co.id);
-    return { status: "subscribed" as const };
+    return { status: "subscribed" as const, trial };
   }
 }
 
@@ -163,7 +187,7 @@ export async function recordRenewal(tx: TxDetails) {
   await grantCredits(sub.org_id as string, (PLAN_CREDITS[sub.plan as PaidPlan] ?? 0) * months, "renewal", `renew:${tx.transId}`);
   await db
     .from("subscriptions")
-    .update({ current_period_end: `${addMonths(new Date(), sub.billing_interval === "year" ? 12 : 1)}T00:00:00Z`, status: sub.status === "suspended" ? "active" : sub.status, updated_at: new Date().toISOString() })
+    .update({ current_period_end: `${addMonths(new Date(), sub.billing_interval === "year" ? 12 : 1)}T00:00:00Z`, status: sub.status === "suspended" || sub.status === "trialing" ? "active" : sub.status, updated_at: new Date().toISOString() })
     .eq("id", sub.id);
 }
 
@@ -178,16 +202,16 @@ export async function subscriptionEvent(subscriptionRef: string, event: string) 
   if (status === "ended") await applyOrgPlans(sub.org_id as string);
 }
 
-/** Owner cancels: stop future charges, keep the plan until the paid period ends. */
-export async function cancelPlan(locationId: string) {
+/** Owner cancels: stop future charges, keep the plan until the paid period (or trial) ends. */
+export async function cancelPlan(orgId: string) {
   const db = supabaseAdmin();
-  const { data: sub } = await db.from("subscriptions").select("id, subscription_ref").eq("location_id", locationId).in("status", ["active", "suspended"]).limit(1).maybeSingle();
+  const { data: sub } = await db.from("subscriptions").select("id, subscription_ref, status").eq("org_id", orgId).neq("provider", "comp").in("status", ["trialing", "active", "suspended"]).limit(1).maybeSingle();
   if (!sub) return { error: "No active plan to cancel." };
   await db.from("subscriptions").update({ status: "canceling", updated_at: new Date().toISOString() }).eq("id", sub.id);
   try {
     await cancelSubscription(sub.subscription_ref as string);
   } catch (e) {
-    await db.from("subscriptions").update({ status: "active" }).eq("id", sub.id);
+    await db.from("subscriptions").update({ status: sub.status }).eq("id", sub.id);
     throw e;
   }
   return { ok: true };

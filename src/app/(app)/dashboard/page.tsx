@@ -14,16 +14,22 @@ import { domainsConfigured } from "@/lib/sites/domains";
 import { promptsToWin } from "@/lib/sites/automation";
 import { publicUrl, sitesRoot } from "@/lib/sites/store";
 import type { SiteRow } from "@/lib/sites/types";
+import { tierOf } from "@/lib/sites/tiers";
 import { setFixStatus } from "./actions";
 import type { EngineIssue } from "./types";
 import type { WebsiteData } from "./website";
-import type { Sub } from "./billing";
+import type { BillingSetup, Sub } from "./billing";
+import { enginesForScan } from "@/lib/scan/engines";
+import { trialAvailable } from "@/lib/billing/service";
+import { CADENCES, DEFAULT_CADENCE, isPaidPlan } from "@/lib/billing/plans";
 import { DashboardShell } from "./dashboard-shell";
 import type { DashFix, DashScan } from "./types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string; checkout?: string }> }) {
+type Params = { loc?: string; view?: string; checkout?: string; plan?: string; q?: string; e?: string; b?: string; d?: string; i?: string };
+
+export default function DashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
   if (!isSupabaseConfigured) {
     return <p className="m-10 rounded-card bg-card p-6 text-muted">Supabase isn&rsquo;t configured yet.</p>;
   }
@@ -46,9 +52,14 @@ type Loc = {
   fixes: DashFix[];
 };
 
-async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: string; view?: string; checkout?: string }> }) {
-  const { loc: wanted, view, checkout } = await searchParams;
-  const user = await requireUser(view && /^[a-z]+$/.test(view) ? `/dashboard?view=${view}` : "/dashboard");
+async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams;
+  const { loc: wanted, view, checkout } = params;
+  // Keep a picked plan through sign-in, so checkout opens when they land.
+  const keep = new URLSearchParams();
+  if (view && /^[a-z]+$/.test(view)) keep.set("view", view);
+  for (const k of ["plan", "q", "e", "b", "d", "i"] as const) if (params[k] && /^[a-z0-9_,]{1,80}$/.test(params[k]!)) keep.set(k, params[k]!);
+  const user = await requireUser(keep.size ? `/dashboard?${keep}` : "/dashboard");
   const supabase = await supabaseServer();
   const { data: claims } = await supabase.auth.getClaims();
   const meta = (claims?.claims?.user_metadata ?? {}) as { full_name?: string; name?: string };
@@ -104,7 +115,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
     website = {
       site,
       url: site ? publicUrl(site) : null,
-      tier: loc.plan === "growth" ? "growth" : loc.plan === "pro" ? "pro" : "free",
+      tier: tierOf(loc.plan),
       toWin: promptsToWin(report, site?.content.pages ?? []),
       hasScan: Boolean(latestDone),
       domainsReady: domainsConfigured(),
@@ -116,7 +127,11 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
     .map((s) => ({ date: s.finished_at ?? s.created_at, score: s.score as number }))
     .reverse();
 
-  const { data: subs } = await supabase.from("subscriptions").select("location_id, plan, billing_interval, status, current_period_end, amount").order("created_at", { ascending: false });
+  // trial_ends_at arrives with the credit-pool migration; read without it until then.
+  const withTrial = await supabase.from("subscriptions").select("location_id, plan, billing_interval, status, current_period_end, amount, trial_ends_at").order("created_at", { ascending: false });
+  const subs: Sub[] = withTrial.error
+    ? (((await supabase.from("subscriptions").select("location_id, plan, billing_interval, status, current_period_end, amount").order("created_at", { ascending: false })).data ?? []) as Sub[])
+    : ((withTrial.data ?? []) as Sub[]);
 
   // Credits (starter credits are granted once per org).
   let credits: { balance: number; history: { delta: number; reason: string; created_at: string }[] } | null = null;
@@ -125,6 +140,25 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
     const balance = await creditBalance(org.id).catch(() => null);
     if (balance !== null) credits = { balance, history: await creditHistory(org.id) };
   }
+
+  // Coverage: what this account tracks now, or what the pricing page sent over.
+  const available = enginesForScan().engines.map((e) => e.id);
+  const { data: tracking } = org?.id ? await supabase.from("locations").select("track_every_days, engines").eq("org_id", org.id).limit(1).maybeSingle() : { data: null };
+  const num = (v: string | undefined, lo: number, hi: number) => (v && /^\d+$/.test(v) ? Math.min(hi, Math.max(lo, Number(v))) : undefined);
+  const askedEngines = params.e?.split(",").filter((x): x is EngineId => (available as string[]).includes(x));
+  const savedEngines = (tracking?.engines as EngineId[] | null)?.filter((x) => available.includes(x));
+  const setup: BillingSetup = {
+    available,
+    trialOk: org?.id ? await trialAvailable(org.id).catch(() => false) : false,
+    want: isPaidPlan(params.plan) ? params.plan : undefined,
+    coverage: {
+      engines: askedEngines?.length ? askedEngines : savedEngines?.length ? savedEngines : available,
+      questions: num(params.q, 3, 200) ?? Math.max(10, scans.length ? 10 : 10),
+      businesses: num(params.b, 1, 100) ?? Math.max(1, locations.length),
+      everyDays: CADENCES.find((c) => String(c.days) === params.d)?.days ?? (tracking?.track_every_days as number | null) ?? DEFAULT_CADENCE,
+      interval: params.i === "year" ? "year" : "month",
+    },
+  };
 
   const admin = isAdminEmail(user.email);
   const accountPlan = org?.id ? await orgPlan(org.id).catch(() => "free" as const) : "free";
@@ -148,10 +182,11 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ loc?: strin
       example={example}
       fixes={loc?.fixes ?? []}
       setFixStatus={setFixStatus}
-      subs={(subs ?? []) as Sub[]}
+      subs={subs}
       checkout={checkout && /^VB[0-9A-F]{10,16}$/.test(checkout) ? checkout : null}
       billingReady={isBillingConfigured()}
       credits={credits}
+      billingSetup={setup}
       admin={admin}
       accountPlan={accountPlan}
       engineIssues={engineIssues}

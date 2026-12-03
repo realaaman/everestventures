@@ -36,7 +36,7 @@ export function AdminView() {
     setBusy("plan");
     const r = await post("/api/admin/plan", { email, plan });
     setBusy(null);
-    setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: plan === "free" ? `${email} is back on Free.` : `${email} now has ${plan === "growth" ? "Growth" : "Pro"} (no charge).` });
+    setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: plan === "free" ? `${email} is back on Free.` : `${email} now has ${plan.charAt(0).toUpperCase() + plan.slice(1)} (no charge).` });
     if (!r.error) load();
   };
   const runDiag = async () => {
@@ -62,8 +62,10 @@ export function AdminView() {
             <button onClick={send} disabled={!email || !amount || !!busy} className="h-11 rounded-xl bg-accent px-4 text-sm font-bold text-white disabled:opacity-50">{busy === "credits" ? "Sending…" : "Send credits"}</button>
             <span className="mx-1 self-center text-muted">or</span>
             <select className={field} value={plan} onChange={(e) => setPlan(e.target.value)}>
-              <option value="pro">Pro (1 business)</option>
-              <option value="growth">Growth (5 businesses)</option>
+              <option value="starter">Starter (1,500 credits/mo)</option>
+              <option value="pro">Pro (5,000 credits/mo)</option>
+              <option value="growth">Growth (12,000 credits/mo)</option>
+              <option value="agency">Agency (30,000 credits/mo)</option>
               <option value="free">Back to Free</option>
             </select>
             <button onClick={comp} disabled={!email || !!busy} className="h-11 rounded-xl bg-ink px-4 text-sm font-bold text-white disabled:opacity-50">{busy === "plan" ? "Saving…" : "Set plan"}</button>

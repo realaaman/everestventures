@@ -1,8 +1,9 @@
 // What each plan gets from the website + SEO automation. One place to change it.
 
-export type Tier = "free" | "pro" | "growth";
+export type Tier = "free" | "starter" | "pro" | "growth" | "agency";
 
-export const tierOf = (plan: string | null | undefined): Tier => (plan === "growth" ? "growth" : plan === "pro" ? "pro" : "free");
+export const tierOf = (plan: string | null | undefined): Tier =>
+  plan === "starter" || plan === "pro" || plan === "growth" || plan === "agency" ? plan : "free";
 
 export const SITE_TIERS: Record<Tier, {
   publish: boolean;          // site live on the web
@@ -23,6 +24,22 @@ export const SITE_TIERS: Record<Tier, {
     faqRefresh: false,
     indexNow: false,
     features: ["Free AI visibility report", "Website preview"],
+  },
+  starter: {
+    publish: true,
+    customDomain: false,
+    trackEveryDays: 7,
+    syncEveryDays: 14,
+    pagesPerMonth: 1,
+    faqRefresh: false,
+    indexNow: true,
+    features: [
+      "Website live on your Visibloom address",
+      "AI visibility tracking on every engine",
+      "Competitor + source tracking",
+      "1 new AI answer page a month",
+      "Schema, sitemap, llms.txt & instant indexing",
+    ],
   },
   pro: {
     publish: true,
@@ -55,6 +72,20 @@ export const SITE_TIERS: Record<Tier, {
       "8 new AI answer pages a month",
       "FAQ re-tuned to what customers ask AI",
       "Review sync every 2 days",
+    ],
+  },
+  agency: {
+    publish: true,
+    customDomain: true,
+    trackEveryDays: 3,
+    syncEveryDays: 2,
+    pagesPerMonth: 15,
+    faqRefresh: true,
+    indexNow: true,
+    features: [
+      "Everything in Growth",
+      "15 new AI answer pages a month",
+      "Client-ready reports",
     ],
   },
 };

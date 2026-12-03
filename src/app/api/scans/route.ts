@@ -6,7 +6,7 @@ import { previousPrompts } from "@/lib/scan/ai-prompts";
 import { aiConfigured } from "@/lib/sites/ai";
 import { InsufficientCredits, spendCredits } from "@/lib/billing/credits";
 import { applyOrgPlans } from "@/lib/billing/org-plan";
-import { noCredits, overDailyLimit, requester, scanCharge } from "@/lib/scan/access";
+import { noCredits, overDailyLimit, requester, scanCharge, scanCost } from "@/lib/scan/access";
 import { MAX_QUESTIONS, readDraft, type Draft } from "@/lib/scan/draft";
 import { ResolveError, businessInput, clean, resolveBusiness } from "@/lib/scan/resolve";
 import { cleanDomain } from "@/lib/scan/research";
@@ -66,17 +66,21 @@ export async function POST(req: NextRequest) {
 
   const charge = await scanCharge(r, business, input.placeId);
   if ("response" in charge) return charge.response;
-  const { locationId, cost, reason } = charge;
+  const { locationId, tier } = charge;
 
   // Re-scans keep their questions so results compare over time. Questions the
   // owner reviewed in onboarding come next. Otherwise the scan job researches
   // real customer phrasing on the web and replaces the provisional questions.
   const prompts = (locationId && (await previousPrompts(locationId))) || chosen;
   if (!prompts && !r.sample && aiConfigured()) business.research = { status: "pending" };
-  const plan = planScan(business, { runs: 2, maxPrompts: MAX_QUESTIONS, prompts });
+  const plan = planScan(business, { runs: 2, maxPrompts: MAX_QUESTIONS, prompts, engines: charge.engines });
+  // Paid plans: one credit per question per AI (each is asked twice; you pay once).
+  const cost = scanCost(r, tier, plan.prompts.length, plan.engines.length);
+  const reason = locationId ? "rescan" : "scan";
+  if (cost > (r.balance ?? 0)) return noCredits(cost, r.balance ?? 0);
   try {
     const { scanId, token } = await createScan({ business, plan, requesterHash: r.hash, userId: r.userId, orgId: r.orgId, locationId });
-    if (r.orgId && !locationId && !r.admin) await applyOrgPlans(r.orgId); // a new business joins the org's plan
+    if (r.orgId && !locationId) await applyOrgPlans(r.orgId); // a new business joins the account's plan
     if (cost > 0 && r.orgId) {
       try {
         await spendCredits(r.orgId, cost, reason, `scan:${scanId}`);

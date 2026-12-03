@@ -506,7 +506,7 @@ function PlanLadder({ tier }: { tier: Tier }) {
     <section className={`${card} p-6`}>
       <h3 className="font-display text-lg font-bold">What your plan automates</h3>
       <div className="mt-4 space-y-4">
-        {(["pro", "growth"] as const).map((t) => (
+        {(["starter", "pro", "growth", "agency"] as const).map((t) => (
           <div key={t} className={`rounded-2xl border p-4 ${tier === t ? "border-accent bg-accent/[.04]" : "border-line"}`}>
             <p className="flex items-center justify-between font-bold capitalize">
               {t} {tier === t && <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] text-white">Your plan</span>}

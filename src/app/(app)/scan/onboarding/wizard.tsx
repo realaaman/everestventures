@@ -41,6 +41,7 @@ type Analysis = {
   by?: string[];
   engines: EngineId[];
   cost: number;
+  creditsPerQuestion?: number;
   existing?: boolean;
   questions?: { text: string }[];
 };
@@ -235,7 +236,7 @@ function ProblemNote({ problem }: { problem: Problem }) {
     <div className="mt-6 rounded-2xl border border-bad/25 bg-bad/5 p-4 text-sm text-bad" role="alert">
       {problem.message}{" "}
       {problem.billing && (
-        <Link href="/dashboard?view=billing" className="font-semibold underline">
+        <Link href="/plans" className="font-semibold underline">
           See plans
         </Link>
       )}
@@ -1009,11 +1010,14 @@ function NextStep({ analysis, questions, engines, rivals, starting, onStart, ban
       <PrimaryButton onClick={onStart} busy={starting} disabled={starting} className="mt-9">
         {starting ? "Starting your scan…" : "Get my AI Visibility Score →"}
       </PrimaryButton>
-      <Link href="/#pricing" target="_blank" className="mt-3 flex h-12 w-full items-center justify-center rounded-full border border-line bg-card text-[15px] font-semibold hover:border-ink/30">
-        Compare plans
+      <Link
+        href={`/plans?${new URLSearchParams({ q: String(Math.max(questions, 3)), e: engines.join(",") })}`}
+        className="mt-3 flex h-12 w-full items-center justify-center rounded-full border border-line bg-card text-[15px] font-semibold hover:border-ink/30"
+      >
+        Track this automatically: start a 7-day free trial
       </Link>
       <p className="mt-3 text-center text-sm text-muted">
-        {analysis.cost > 0 ? `Uses ${analysis.cost} credits.` : "Free. No card needed."}
+        {analysis.cost > 0 ? `Uses ${analysis.cost.toLocaleString("en-US")} credits from your plan.` : (analysis.creditsPerQuestion ?? 0) > 0 ? `Uses ${((analysis.creditsPerQuestion ?? 0) * questions).toLocaleString("en-US")} credits from your plan.` : "Your first scan is free. No card needed."}
       </p>
     </div>
   );

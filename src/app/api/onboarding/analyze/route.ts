@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/env";
-import { overDailyLimit, requester, researchThrottled, scanCharge } from "@/lib/scan/access";
+import { overDailyLimit, requester, researchThrottled, scanCharge, scanCost } from "@/lib/scan/access";
 import { previousPrompts } from "@/lib/scan/ai-prompts";
 import { signDraft } from "@/lib/scan/draft";
 import { enginesForScan } from "@/lib/scan/engines";
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const charge = await scanCharge(r, business, input.placeId);
   if ("response" in charge) return charge.response;
 
-  const engines = r.sample ? [] : enginesForScan().engines.map((e) => e.id);
+  const engines = r.sample ? [] : enginesForScan().engines.map((e) => e.id).filter((e) => !charge.engines || charge.engines.includes(e));
   const card = {
     name: business.name,
     category: business.category,
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const kept = charge.locationId ? await previousPrompts(charge.locationId) : null;
   if (kept) {
     const research: Research = { by: [], notes: "", sources: [] };
-    return NextResponse.json({ existing: true, draft: signDraft({ business, research }), business: card, questions: kept, engines, cost: charge.cost });
+    return NextResponse.json({ existing: true, draft: signDraft({ business, research }), business: card, questions: kept, engines, cost: scanCost(r, charge.tier, kept.length, engines.length), plan: charge.tier });
   }
 
   const research = r.sample ? { by: [], notes: "", sources: [] } : await researchMarket(business);
@@ -66,6 +66,9 @@ export async function POST(req: NextRequest) {
     sources: research.sources,
     by: research.by,
     engines,
-    cost: charge.cost,
+    // Per question, so the setup screen can show what the chosen questions cost.
+    creditsPerQuestion: scanCost(r, charge.tier, 1, engines.length),
+    cost: 0,
+    plan: charge.tier,
   });
 }

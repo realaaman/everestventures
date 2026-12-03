@@ -5,7 +5,9 @@ import { businessProvider, placesConfigured } from "@/lib/scan/business";
 import { dispatchScan } from "@/lib/scan/dispatch";
 import { planScan } from "@/lib/scan/pipeline";
 import { previousPrompts } from "@/lib/scan/ai-prompts";
-import { createScan } from "@/lib/scan/store";
+import { createScan, failScan } from "@/lib/scan/store";
+import { InsufficientCredits, creditBalance, spendCredits } from "@/lib/billing/credits";
+import { scanCredits } from "@/lib/billing/plans";
 import type { Business, ScanReport } from "@/lib/scan/types";
 import { aiConfigured, arr, obj, str, structured } from "./ai";
 import { GROUND_RULES, factSheet } from "./facts";
@@ -191,10 +193,16 @@ export async function automateSite(siteId: string, opts: { force?: boolean } = {
 /** Locations on paid plans whose last scan is older than their plan's tracking interval. */
 export async function dueTracking(limit: number) {
   const db = supabaseAdmin();
-  const { data } = await db.from("locations").select("id, org_id, plan, scans(created_at, status)").in("plan", ["pro", "growth"]).not("org_id", "is", null).limit(500);
+  const { data } = await db
+    .from("locations")
+    .select("id, org_id, plan, track_every_days, scans(created_at, status)")
+    .in("plan", ["starter", "pro", "growth", "agency"])
+    .not("org_id", "is", null)
+    .limit(1000);
   return (data ?? [])
     .map((l) => {
-      const every = SITE_TIERS[tierOf(l.plan as string)].trackEveryDays ?? 30;
+      // The owner's chosen cadence, else the plan's default.
+      const every = (l.track_every_days as number | null) ?? SITE_TIERS[tierOf(l.plan as string)].trackEveryDays ?? 30;
       const scans = (l.scans as { created_at: string; status: string }[]) ?? [];
       const busy = scans.some((s) => s.status === "queued" || s.status === "running");
       const last = scans.map((s) => s.created_at).sort().pop();
@@ -205,14 +213,33 @@ export async function dueTracking(limit: number) {
     .slice(0, limit);
 }
 
-/** Re-scan a tracked location (included in the plan: no credits). */
+/**
+ * Re-check a tracked business: its usual questions, on its chosen AIs, asked
+ * once each, paid from the account's credit pool. Skipped (not failed) when
+ * the pool can't cover it.
+ */
 export async function trackLocation(locationId: string, orgId: string) {
   const facts = await locationFacts(locationId);
   if (!facts) return null;
   let business = facts.business;
-  if (business.placeId && placesConfigured()) business = { ...(await businessProvider().details(business.placeId).catch(() => business)), services: business.services, site: business.site };
-  const plan = planScan(business, { runs: 2, maxPrompts: 10, prompts: (await previousPrompts(locationId)) ?? undefined });
+  if (business.placeId && placesConfigured()) business = { ...(await businessProvider().details(business.placeId).catch(() => business)), services: business.services, site: business.site, competitors: business.competitors, description: business.description, audience: business.audience };
+  const { data: loc } = await supabaseAdmin().from("locations").select("engines").eq("id", locationId).maybeSingle();
+  const plan = planScan(business, { runs: 1, maxPrompts: 12, prompts: (await previousPrompts(locationId)) ?? undefined, engines: (loc?.engines as string[] | null) ?? undefined });
+  const cost = scanCredits(plan.prompts.length, plan.engines.length);
+  if (((await creditBalance(orgId)) ?? 0) < cost) {
+    console.warn(`tracking ${locationId}: skipped, needs ${cost} credits`);
+    return null;
+  }
   const { scanId } = await createScan({ business, plan, requesterHash: "tracking", orgId, locationId });
+  try {
+    await spendCredits(orgId, cost, "tracking", `scan:${scanId}`);
+  } catch (e) {
+    if (e instanceof InsufficientCredits) {
+      await failScan(scanId, "Not enough credits.");
+      return null;
+    }
+    throw e;
+  }
   await dispatchScan(scanId);
   await supabaseAdmin().from("sites").update({ tracked_at: new Date().toISOString() }).eq("location_id", locationId);
   return scanId;

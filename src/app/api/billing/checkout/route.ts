@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AnetError, isBillingConfigured } from "@/lib/billing/authorize-net";
-import { CREDIT_PACKS, type PackId } from "@/lib/billing/plans";
+import { CREDIT_PACKS, isPaidPlan, type PackId } from "@/lib/billing/plans";
 import { startCheckout, startPackCheckout } from "@/lib/billing/service";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
   if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
-  const body = (await req.json().catch(() => ({}))) as { locationId?: string; plan?: string; interval?: string; pack?: string; embedded?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { locationId?: string; plan?: string; interval?: string; pack?: string; embedded?: boolean; trial?: boolean };
   const embedded = body.embedded === true;
   const email = (auth.claims.email as string | undefined) ?? null;
 
@@ -29,20 +29,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const plan = body.plan === "growth" ? "growth" : body.plan === "pro" ? "pro" : null;
-  if (!plan || !body.locationId) return NextResponse.json({ error: "Pick a plan and a business." }, { status: 400 });
-  // RLS: the location is only returned to members of its org.
-  const { data: loc } = await supabase.from("locations").select("id, org_id, name").eq("id", body.locationId).maybeSingle();
-  if (!loc) return NextResponse.json({ error: "Business not found." }, { status: 404 });
+  if (!isPaidPlan(body.plan)) return NextResponse.json({ error: "Pick a plan." }, { status: 400 });
+  const plan = body.plan;
+  // RLS: only the user's own org comes back.
+  const { data: m } = await supabase.from("org_members").select("org_id").eq("user_id", userId).limit(1).maybeSingle();
+  if (!m) return NextResponse.json({ error: "Run your first scan to set up your account." }, { status: 404 });
   try {
     const r = await startCheckout({
-      orgId: loc.org_id as string,
-      locationId: loc.id as string,
-      locationName: loc.name as string,
+      orgId: m.org_id as string,
       userId,
       email,
       plan,
       interval: body.interval === "year" ? "year" : "month",
+      trial: body.trial === true,
       embedded,
     });
     if ("error" in r) return NextResponse.json({ error: r.error }, { status: 409 });

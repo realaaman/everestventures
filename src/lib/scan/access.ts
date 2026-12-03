@@ -4,8 +4,8 @@ import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { clientIp } from "@/lib/request";
 import { isAdminEmail } from "@/lib/admin";
 import { creditBalance } from "@/lib/billing/credits";
-import { CREDIT_COSTS, PLAN_LOCATIONS } from "@/lib/billing/plans";
-import { orgPlan } from "@/lib/billing/org-plan";
+import { PLAN_LOCATIONS, scanCredits } from "@/lib/billing/plans";
+import { orgPlan, type OrgTier } from "@/lib/billing/org-plan";
 import { planScan } from "./pipeline";
 import { findOrgLocation, orgLocationCount, recentScanCount, requesterHash } from "./store";
 import type { Business } from "./types";
@@ -48,46 +48,42 @@ export async function overDailyLimit(r: Requester) {
 }
 
 /**
- * What scanning this business costs this account: free for a new business
- * within the plan's limit, credits for a re-scan. Returns a 402 response when
- * the account can't scan it.
+ * Whether this account may scan this business, and where it goes. Paid plans
+ * cover unlimited businesses and pay per answer from their credit pool (see
+ * `scanCost`); a free account gets one scan of one business.
  */
-export async function scanCharge(r: Requester, business: Business, placeId?: string): Promise<{ locationId?: string; cost: number; reason: string } | { response: NextResponse }> {
-  if (!r.orgId || !r.paying) return { cost: 0, reason: "scan" };
+export async function scanCharge(r: Requester, business: Business, placeId?: string): Promise<{ locationId?: string; tier: OrgTier; engines?: string[] } | { response: NextResponse }> {
+  if (!r.orgId || !r.paying) return { tier: "free" };
   const locationId = await findOrgLocation(r.orgId, { placeId: business.placeId ?? placeId, name: business.name, city: business.city });
-  if (r.admin) return { locationId, cost: 0, reason: "scan" };
+  const engines = locationId ? await locationEngines(locationId) : undefined;
+  if (r.admin) return { locationId, tier: "agency", engines };
   const tier = await orgPlan(r.orgId);
-  let cost = 0;
-  let reason = "scan";
-  if (locationId) [cost, reason] = [CREDIT_COSTS.rescan, "rescan"];
-  else if ((await orgLocationCount(r.orgId)) >= PLAN_LOCATIONS[tier]) {
+  if (tier === "free" && (locationId || (await orgLocationCount(r.orgId)) >= PLAN_LOCATIONS.free)) {
     return {
       response: NextResponse.json(
-        {
-          error: tier === "growth"
-            ? "Your Growth plan covers 5 businesses and all 5 are in use."
-            : `Your ${tier === "pro" ? "Pro" : "free"} account covers one business. Upgrade to Growth to track up to 5.`,
-          upgrade: true,
-          needCredits: true,
-          buyUrl: "/dashboard?view=billing",
-        },
+        { error: "Free accounts include one scan. Start a 7-day free trial to keep tracking, with unlimited businesses.", needCredits: true, upgrade: true, buyUrl: "/plans" },
         { status: 402 },
       ),
     };
   }
-  if (cost > (r.balance ?? 0)) {
-    return {
-      response: tier === "free"
-        ? NextResponse.json({ error: "Free accounts include one scan. Upgrade to keep tracking, or add credits.", needCredits: true, upgrade: true, buyUrl: "/dashboard?view=billing" }, { status: 402 })
-        : noCredits(cost, r.balance ?? 0),
-    };
-  }
-  return { locationId, cost, reason };
+  return { locationId, tier, engines };
+}
+
+/** Credits this scan uses: every question on every AI (free first scans and the team: none). */
+export function scanCost(r: Requester, tier: OrgTier, questions: number, engines: number) {
+  if (r.admin || !r.orgId || tier === "free") return 0;
+  return scanCredits(questions, engines);
+}
+
+async function locationEngines(locationId: string) {
+  const { data } = await supabaseAdmin().from("locations").select("engines").eq("id", locationId).maybeSingle();
+  const e = data?.engines as string[] | null | undefined;
+  return e?.length ? e : undefined;
 }
 
 export function noCredits(need: number, have: number) {
   return NextResponse.json(
-    { error: `This scan needs ${need} credits and you have ${have}. Top up in Billing to keep scanning.`, needCredits: true, buyUrl: "/dashboard?view=billing" },
+    { error: `This scan needs ${need.toLocaleString()} credits and you have ${have.toLocaleString()}. Add credits or move to a bigger plan to keep scanning.`, needCredits: true, buyUrl: "/plans" },
     { status: 402 },
   );
 }

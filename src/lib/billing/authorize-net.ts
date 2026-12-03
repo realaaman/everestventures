@@ -41,7 +41,7 @@ const money = (n: number) => n.toFixed(2);
 const plain = (t: string, max: number) => t.normalize("NFKD").replace(/[^A-Za-z0-9 .,()\-]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** Token for the Accept Hosted payment page. Charges the first period and saves the card as a profile. */
-export async function hostedPaymentToken(o: { amount: number; invoice: string; description: string; email: string | null; returnUrl: string; cancelUrl: string; saveCard?: boolean; button?: string; communicatorUrl?: string }) {
+export async function hostedPaymentToken(o: { amount: number; invoice: string; description: string; email: string | null; returnUrl: string; cancelUrl: string; saveCard?: boolean; button?: string; communicatorUrl?: string; authOnly?: boolean }) {
   const settings = [
     { settingName: "hostedPaymentReturnOptions", settingValue: JSON.stringify({ showReceipt: false, url: o.returnUrl, urlText: "Continue", cancelUrl: o.cancelUrl, cancelUrlText: "Cancel" }) },
     { settingName: "hostedPaymentButtonOptions", settingValue: JSON.stringify({ text: o.button ?? "Subscribe" }) },
@@ -55,7 +55,8 @@ export async function hostedPaymentToken(o: { amount: number; invoice: string; d
   ];
   const r = await call<{ token: string }>("getHostedPaymentPageRequest", {
     transactionRequest: {
-      transactionType: "authCaptureTransaction",
+      // Trials only verify the card (a hold we release); everything else is charged.
+      transactionType: o.authOnly ? "authOnlyTransaction" : "authCaptureTransaction",
       amount: money(o.amount),
       ...(o.saveCard === false ? {} : { profile: { createProfile: true } }),
       order: { invoiceNumber: o.invoice, description: plain(o.description, 255) },
@@ -101,6 +102,11 @@ export async function createSubscription(o: { name: string; months: 1 | 12; star
     },
   });
   return r.subscriptionId;
+}
+
+/** Release a card hold (an authorization that was never captured). */
+export async function voidTransaction(transId: string) {
+  await call("createTransactionRequest", { transactionRequest: { transactionType: "voidTransaction", refTransId: transId } });
 }
 
 export async function cancelSubscription(subscriptionId: string) {

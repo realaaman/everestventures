@@ -7,8 +7,12 @@ import type { Business, EngineId, Prompt, ScanReport, ScoredAnswer } from "./typ
 
 export type ScanPlan = { prompts: Prompt[]; engines: EngineId[]; runs: number; sample: boolean; total: number };
 
-export function planScan(business: Business, opts: { runs?: number; maxPrompts?: number; prompts?: Prompt[] } = {}): ScanPlan {
-  const { engines, sample } = enginesForScan();
+export function planScan(business: Business, opts: { runs?: number; maxPrompts?: number; prompts?: Prompt[]; engines?: string[] } = {}): ScanPlan {
+  const all = enginesForScan();
+  const sample = all.sample;
+  // The owner can pick which AIs a business is checked on (sample mode shows them all).
+  const chosen = !sample && opts.engines?.length ? all.engines.filter((e) => opts.engines!.includes(e.id)) : [];
+  const engines = chosen.length ? chosen : all.engines;
   const prompts = opts.prompts?.length ? opts.prompts.slice(0, opts.maxPrompts ?? 10) : buildPrompts(business, opts.maxPrompts ?? 10);
   const runs = opts.runs ?? 2;
   return { prompts, engines: engines.map((e) => e.id), runs, sample, total: prompts.length * engines.length * runs };
