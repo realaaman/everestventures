@@ -9,9 +9,10 @@ export const metadata: Metadata = { title: "Your AI visibility report", robots: 
 
 export default function ScanPage({ params }: { params: Promise<{ token: string }> }) {
   return (
-    <div className="min-h-dvh">
+    <div className="relative min-h-dvh overflow-x-clip">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] bg-[radial-gradient(70%_60%_at_72%_22%,rgba(255,170,110,.38),rgba(239,235,227,0)_70%)]" />
       <BrandHeader />
-      <main className="mx-auto max-w-[1080px] px-5 py-8 sm:py-12">
+      <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8">
         <Suspense fallback={<div className="h-56 animate-pulse rounded-card bg-card" />}>
           <Results params={params} />
         </Suspense>

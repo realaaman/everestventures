@@ -1,18 +1,12 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { Reveal, confetti } from "@/components/app/motion";
 import { hasLocalSchema as isLocalSchema, type Fix } from "@/lib/scan/fixes";
-import { ENGINE_LABELS, ENGINE_SHORT, type Business, type EngineId, type ScanReport } from "@/lib/scan/types";
-
-// three.js only loads in the browser, after the page is usable.
-const BloomMascot = dynamic(() => import("@/components/app/bloom-mascot").then((m) => m.BloomMascot), {
-  ssr: false,
-  loading: () => <div className="mx-auto size-40 animate-pulse rounded-full bg-accent/15" />,
-});
+import { CompetitorCard, CtaBar, InsightsCard, PlatformCard, RecommendationsCard, ReportBar, ReportHero, ScoreCard } from "./report-overview";
+import { ENGINE_SHORT, type Business, type EngineId, type ScanReport } from "@/lib/scan/types";
 
 type Cell = { done: number; scored: number; named: number; best: number | null; failed: number };
 type Data = {
@@ -28,13 +22,8 @@ type Data = {
   claimed: boolean;
   full: boolean;
   totalFixes: number;
+  createdAt?: string;
 };
-
-function scoreWord(s: number) {
-  if (s >= 70) return { word: "AI recommends you", tone: "text-good" };
-  if (s >= 40) return { word: "Sometimes recommended", tone: "text-warn" };
-  return { word: "Mostly invisible to AI", tone: "text-bad" };
-}
 
 export function ScanResults({ token, signedIn }: { token: string; signedIn: boolean }) {
   const [data, setData] = useState<Data | null>(null);
@@ -109,7 +98,6 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
   const done = Boolean(report);
   const pct = data.total ? Math.min(100, Math.round((data.done / data.total) * 100)) : 0;
   const score = report ? report.score : null;
-  const verdict = score !== null ? scoreWord(score) : null;
   const runs = data.grid.length && data.engines.length ? Math.max(1, Math.round(data.total / (data.grid.length * data.engines.length))) : 2;
   const mood = data.status === "failed" ? "low" : !done ? "scanning" : score! >= 70 ? "high" : score! >= 40 ? "mid" : "low";
   const saveHref = signedIn ? `/scan/${token}/claim` : `/login?next=${encodeURIComponent(`/scan/${token}/claim`)}`;
@@ -131,8 +119,13 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         ? "You’re on AI’s radar. Let’s get you to the top."
         : "AI barely knows you yet. I’ve got a plan.";
 
+  const progressOf = (e: EngineId) => ({ got: data.grid.reduce((s, g) => s + (g.cells[e]?.done ?? 0), 0), need: data.grid.length * runs });
+  const actionHref = data.full ? "/dashboard" : saveHref;
+
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      <ReportBar date={data.createdAt} full={data.full} />
+
       {data.sample && (
         <Reveal className="rounded-2xl border border-[#d9c6ee] bg-lilac/70 px-5 py-3 text-sm">
           <b>Demo scan with sample answers.</b> The AI engines aren&rsquo;t connected yet, so these answers are
@@ -140,105 +133,54 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         </Reveal>
       )}
 
-      {/* Hero: business, verdict, live engines + Bloom and the score */}
-      <section className="reveal in relative grid gap-6 overflow-hidden rounded-card border border-line bg-card p-6 shadow-[0_30px_60px_-40px_rgba(21,19,15,.45)] sm:p-8 md:grid-cols-[1fr_300px] md:items-center">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-lilac/60 blur-3xl glow" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-64 rounded-full bg-accent/10 blur-3xl glow" />
-        <div className="relative min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                data.status === "failed" ? "bg-bad/10 text-bad" : done ? "bg-good/10 text-good" : "bg-accent/10 text-accent"
-              }`}
-            >
-              {!done && data.status !== "failed" && <span className="size-1.5 rounded-full bg-accent pulse-ring" />}
-              {data.status === "failed" ? "Scan failed" : done ? "Scan complete" : "Live scan"}
-            </span>
-            {b.rating ? (
-              <span className="text-xs text-muted">
-                {b.rating.toFixed(1)}★ · {b.reviewCount ?? 0} Google reviews
-              </span>
-            ) : null}
-          </div>
-          <h1 className="mt-3 text-[clamp(26px,4vw,40px)] leading-[1.06] font-bold text-balance">{b.name}</h1>
-          <p className="mt-1 text-muted">
-            {b.category} · {[b.neighborhood, b.city, b.region].filter(Boolean).join(", ")}
-          </p>
+      <ReportHero
+        business={b}
+        engines={data.engines}
+        mood={mood}
+        openness={score === null ? 0.3 : Math.max(0.08, score / 100)}
+        celebrate={done && score! >= 40 ? 1 : 0}
+        bubble={bubble}
+        scanning={!done && data.status !== "failed"}
+      />
 
-          {done ? (
-            <p className="mt-5 text-lg">
-              <b className={verdict!.tone}>{verdict!.word}.</b> Named in{" "}
-              <b>
-                {report!.namedCount} of {report!.answeredCount}
-              </b>{" "}
-              AI answers.
-            </p>
-          ) : data.status === "failed" ? (
-            <p className="mt-5 text-bad">{data.error ?? "Something went wrong."}</p>
-          ) : (
-            <div className="mt-5">
-              <div className="relative h-2.5 overflow-hidden rounded-full bg-cream" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full rounded-full bg-gradient-to-r from-accent to-accent2 transition-[width] duration-700" style={{ width: `${Math.max(4, pct)}%` }} />
-                <div className="absolute inset-0 shimmer opacity-30 mix-blend-multiply" />
-              </div>
-              <p className="mt-1.5 text-xs text-faint">
-                {data.done} of {data.total} AI answers in · real AI with live web search takes 1–3 minutes
-              </p>
-            </div>
-          )}
-
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {data.engines.map((e, i) => {
-              const got = data.grid.reduce((s, g) => s + (g.cells[e]?.done ?? 0), 0);
-              const need = data.grid.length * runs;
-              const finished = done || got >= need;
-              return (
-                <li
-                  key={e}
-                  className={`pop inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${finished ? "border-line bg-cream2" : "border-accent/30 bg-white"}`}
-                  style={{ ["--d" as string]: `${i * 70}ms` }}
-                  title={ENGINE_LABELS[e]}
-                >
-                  <span className={`relative grid size-6 place-items-center rounded-full bg-white ${finished ? "" : "pulse-ring"}`}>
-                    <EngineLogo engine={e} className="size-4" />
-                  </span>
-                  <span className="font-medium">{ENGINE_SHORT[e]}</span>
-                  {done ? (
-                    <b className="tabular-nums">{report!.engineScores[e] ?? "—"}</b>
-                  ) : finished ? (
-                    <span className="text-good">✓</span>
-                  ) : (
-                    <span className="tabular-nums text-xs text-faint">
-                      {got}/{need}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+      {data.status === "failed" && (
+        <div className="rounded-2xl border border-bad/30 bg-bad/5 px-5 py-4 text-sm text-bad">
+          {data.error ?? "Something went wrong."}{" "}
+          <Link href="/scan" className="font-semibold underline">
+            Try again
+          </Link>
         </div>
-
-        <div className="relative mx-auto flex w-full max-w-[300px] flex-col items-center">
-          <div className="relative mb-1 w-full">
-            <p key={bubble} className="typein relative mx-auto w-fit max-w-[280px] rounded-2xl bg-black px-4 py-2.5 text-center text-[13px] leading-snug text-[#FBF7F0] shadow-lg">
-              {bubble}
-              <span aria-hidden className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-black" />
-            </p>
-          </div>
-          <BloomMascot mood={mood} openness={score === null ? 0.3 : Math.max(0.08, score / 100)} celebrate={done && score! >= 40 ? 1 : 0} className="h-[200px] w-full sm:h-[230px]" />
-          <div ref={ring} className="-mt-4">
-            <ScoreRing score={score} />
-          </div>
-        </div>
-      </section>
-
-      {/* Fix list: the reason to sign up */}
-      {report?.fixes && report.fixes.length > 0 && (
-        <FixList fixes={report.fixes} total={data.totalFixes} prompts={data.grid.map((g) => g.text)} full={data.full} saveHref={saveHref} sample={data.sample} />
       )}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,.62fr)_minmax(0,1fr)]">
+        <ScoreCard
+          score={score}
+          named={report?.namedCount ?? 0}
+          answered={report?.answeredCount ?? 0}
+          pct={pct}
+          done={done}
+          failed={data.status === "failed"}
+          ring={ring}
+          progress={`${data.done} of ${data.total} AI answers in · real AI with live web search takes 1–3 minutes`}
+        />
+        <PlatformCard engines={data.engines} scores={report ? report.engineScores : null} progress={progressOf} />
+      </div>
+
+      {done && (
+        <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr_1.05fr]">
+          <CompetitorCard report={report!} you={b.name} />
+          <InsightsCard report={report!} business={b} engines={data.engines} />
+          <RecommendationsCard fixes={report!.fixes ?? []} />
+        </div>
+      )}
+
+      {done && <CtaBar href={actionHref} full={data.full} />}
+
+      {/* ---- The detail behind the summary ---- */}
 
       {/* Prompt × engine grid */}
       <Reveal as="section" className="rounded-card border border-line bg-card p-6 sm:p-8">
+
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-xl font-bold">The questions we asked</h2>
@@ -303,28 +245,14 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
         </div>
       </Reveal>
 
-      {done && (
-        <div className="grid gap-6 md:grid-cols-2">
-          <Reveal as="section" className="rounded-card border border-line bg-card p-6 sm:p-8">
-            <h2 className="text-xl font-bold">Who AI recommends instead</h2>
-            <p className="mt-1 text-sm text-muted">Share of AI answers that name each business.</p>
-            <ul className="mt-5 space-y-3">
-              {report!.competitors.slice(0, 6).map((c, i) => (
-                <li key={c.name}>
-                  <div className="flex justify-between gap-3 text-sm">
-                    <span className="truncate font-semibold">{c.name}</span>
-                    <span className="shrink-0 text-muted tabular-nums">{Math.round(c.share * 100)}%</span>
-                  </div>
-                  <div className="mt-1 h-2 rounded-full bg-cream">
-                    <div className="bar-grow h-full rounded-full bg-gradient-to-r from-ink to-ink/70" style={{ width: `${Math.max(4, c.share * 100)}%`, ["--d" as string]: `${200 + i * 120}ms` }} />
-                  </div>
-                </li>
-              ))}
-              {report!.competitors.length === 0 && <li className="text-sm text-muted">No other businesses were named.</li>}
-            </ul>
-          </Reveal>
+      {/* Full fix list */}
+      {report?.fixes && report.fixes.length > 0 && (
+        <FixList fixes={report.fixes} total={data.totalFixes} prompts={data.grid.map((g) => g.text)} full={data.full} saveHref={saveHref} sample={data.sample} />
+      )}
 
-          <Reveal as="section" delay={120} className="rounded-card border border-line bg-card p-6 sm:p-8">
+      {done && (
+        <div>
+          <Reveal as="section" className="rounded-card border border-line bg-card p-6 sm:p-8">
             <h2 className="text-xl font-bold">Where AI gets its answers</h2>
             <p className="mt-1 text-sm text-muted">Websites the AIs cited. Being listed on these is how you get named.</p>
             <ul className="mt-5 divide-y divide-line text-sm">
@@ -347,32 +275,6 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
       )}
 
       {done && b.site && <WebsiteFindings site={b.site} full={data.full} saveHref={saveHref} />}
-
-      {done && !data.full && (
-        <Reveal as="section" className="relative flex flex-col items-start gap-4 overflow-hidden rounded-card bg-black p-6 text-[#FBF7F0] sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div aria-hidden className="pointer-events-none absolute -top-16 right-10 size-56 rounded-full bg-accent/30 blur-3xl glow" />
-          <div className="relative">
-            <h2 className="text-xl font-bold">Want AI to recommend you?</h2>
-            <p className="mt-1 text-[#cfc9bd]">
-              Save this report (free) to unlock every question, every fix{data.totalFixes ? ` (${data.totalFixes})` : ""} and what each AI actually said.
-            </p>
-          </div>
-          <Link href={saveHref} className="relative inline-flex h-12 shrink-0 items-center rounded-full bg-accent px-6 font-semibold text-white hover:bg-accent2 pulse-ring">
-            Unlock my full report
-          </Link>
-        </Reveal>
-      )}
-      {done && data.full && (
-        <Reveal as="section" className="flex flex-col items-start gap-4 rounded-card bg-black p-6 text-[#FBF7F0] sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div>
-            <h2 className="text-xl font-bold">Your full report is saved</h2>
-            <p className="mt-1 text-[#cfc9bd]">Track your score and work through your fixes from your dashboard.</p>
-          </div>
-          <Link href="/dashboard" className="inline-flex h-12 shrink-0 items-center rounded-full bg-accent px-6 font-semibold text-white hover:bg-accent2">
-            Go to my dashboard
-          </Link>
-        </Reveal>
-      )}
 
       <div className="flex items-center justify-between gap-4 text-xs text-faint">
         <button onClick={() => writeSound(!sound)} className="shrink-0 whitespace-nowrap rounded-full border border-line px-3 py-1.5 hover:bg-card">
@@ -487,43 +389,6 @@ function CellBadge({ cell, compact = false }: { cell?: Cell; compact?: boolean }
       ✓{cell.best ? `${compact ? "" : " "}#${cell.best}` : ""}
       {!compact && cell.scored > 1 && cell.named < cell.scored ? <span className="text-[10px] font-medium text-muted">{cell.named}/{cell.scored}</span> : null}
     </span>
-  );
-}
-
-function ScoreRing({ score }: { score: number | null }) {
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (score === null) return;
-    let raf = 0;
-    const start = performance.now();
-    const step = (t: number) => {
-      const k = Math.min(1, (t - start) / 1400);
-      setShown(Math.round(score * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [score]);
-  const c = 2 * Math.PI * 52;
-  const color = score === null ? "#EDE8DF" : score >= 70 ? "#2E9E6B" : score >= 40 ? "#F2641E" : "#C0392B";
-  return (
-    <div className="relative">
-      {score === null && <div aria-hidden className="sweep absolute inset-2 rounded-full border-2 border-transparent border-t-accent/60" />}
-      <svg viewBox="0 0 128 128" className="relative size-[132px] drop-shadow-[0_10px_20px_rgba(21,19,15,.12)]" role="img" aria-label={score === null ? "Score pending" : `AI visibility score ${score} out of 100`}>
-        <circle cx="64" cy="64" r="58" fill="#fff" />
-        <circle cx="64" cy="64" r="52" fill="none" stroke="#EDE8DF" strokeWidth="11" />
-        <circle
-          cx="64" cy="64" r="52" fill="none" stroke={color} strokeWidth="11" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c - (c * shown) / 100} transform="rotate(-90 64 64)"
-        />
-        <text x="64" y="68" textAnchor="middle" className="font-display" fontSize="34" fontWeight="700" fill="#15130F">
-          {score === null ? "…" : shown}
-        </text>
-        <text x="64" y="88" textAnchor="middle" fontSize="11" fill="#8A877E">
-          / 100
-        </text>
-      </svg>
-    </div>
   );
 }
 
