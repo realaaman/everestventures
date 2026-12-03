@@ -34,7 +34,7 @@ const PER_ENGINE = 8;
 const inFlight = new Map<EngineId, number>();
 const waiting = new Map<EngineId, (() => void)[]>();
 async function acquire(id: EngineId) {
-  if ((inFlight.get(id) ?? 0) >= PER_ENGINE) {
+  if ((inFlight.get(id) ?? 0) >= (id === "google_aio" || id === "google_ai_mode" ? 4 : PER_ENGINE)) {
     await new Promise<void>((r) => waiting.set(id, [...(waiting.get(id) ?? []), r]));
   }
   inFlight.set(id, (inFlight.get(id) ?? 0) + 1);
