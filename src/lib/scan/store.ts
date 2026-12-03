@@ -359,7 +359,13 @@ export async function saveLead(input: { email: string; scanId: string; business?
 
 /** Has this browser already given us an email (cookie holds a lead id)? */
 export async function isKnownLead(leadId: string | undefined) {
-  if (!leadId || !/^[0-9a-f-]{36}$/i.test(leadId)) return false;
-  const { data } = await supabaseAdmin().from("leads").select("id").eq("id", leadId).maybeSingle();
-  return Boolean(data);
+  const valid = Boolean(leadId && /^[0-9a-f-]{36}$/i.test(leadId));
+  const { data, error } = await supabaseAdmin()
+    .from("leads")
+    .select("id")
+    .eq("id", valid ? leadId! : "00000000-0000-0000-0000-000000000000")
+    .maybeSingle();
+  // Until the leads table exists (migration not run yet), don't lock anyone out.
+  if (error && /42P01|PGRST205|does not exist|could not find the table/i.test(`${error.code} ${error.message}`)) return true;
+  return valid && Boolean(data);
 }
