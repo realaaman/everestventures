@@ -40,6 +40,17 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
   let report = scan.status === "done" ? (scan.report as ScanReport | null) : null;
   if (report && !report.fixes) report = { ...report, fixes: buildFixes(scan.business as Business, report) };
 
+  // Why engines failed, as a short code only (status + provider error code),
+  // never the raw provider message.
+  const issues: Partial<Record<EngineId, string>> = {};
+  for (const a of answers) {
+    const e = a.engine as EngineId;
+    if (!a.error || issues[e]) continue;
+    const status = /\b([45]\d\d)\b/.exec(a.error)?.[1];
+    const code = /"(?:code|type)"\s*:\s*"([\w.-]{1,60})"/.exec(a.error)?.[1];
+    issues[e] = [status ?? (/timeout|abort/i.test(a.error) ? "timeout" : "error"), code].filter(Boolean).join(" ");
+  }
+
   const loc = scan.locations as unknown as { org_id: string | null } | null;
   return NextResponse.json(
     {
@@ -53,6 +64,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
       report,
       error: scan.status === "failed" ? scan.error : null,
       claimed: Boolean(loc?.org_id),
+      issues,
       createdAt: scan.created_at,
     },
     { headers: { "Cache-Control": "no-store" } },

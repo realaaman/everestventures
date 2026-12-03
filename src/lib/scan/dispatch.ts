@@ -21,8 +21,8 @@ export async function dispatchScan(scanId: string) {
     try {
       await markRunning(scanId);
       const scan = await loadScan(scanId);
-      const { report } = await runScan(scan.business, scan.plan, (a) => saveAnswer(scan, a));
-      await finishScan(scan, report);
+      const { report, answers } = await runScan(scan.business, scan.plan, (a) => saveAnswer(scan, a));
+      await finishScan(scan, report, answers);
     } catch (e) {
       await failScan(scanId, e instanceof Error ? e.message : "Scan failed");
     }

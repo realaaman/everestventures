@@ -176,8 +176,15 @@ export async function saveAnswer(scan: LoadedScan, a: ScoredAnswer) {
  * Re-scans replace the location's open (todo) fixes; fixes the owner already
  * started, finished or dismissed are kept and not re-added.
  */
-export async function finishScan(scan: LoadedScan, report: ScanReport) {
+export async function finishScan(scan: LoadedScan, report: ScanReport, answers: { error?: string; engine: string }[] = []) {
   const db = supabaseAdmin();
+  // Nothing answered (keys rejected, quota, outage): a 0 score would be a lie.
+  if (report.answeredCount === 0) {
+    const errs = [...new Set(answers.filter((a) => a.error).map((a) => `${a.engine}: ${a.error}`))];
+    console.error(`Scan ${scan.id}: no engine answered`, errs.slice(0, 4));
+    await failScan(scan.id, "The AI engines didn't answer this time, so we couldn't score you. Please try again in a few minutes.");
+    return;
+  }
   const fixes = buildFixes(scan.business, report);
   const full: ScanReport = { ...report, fixes };
   await db
