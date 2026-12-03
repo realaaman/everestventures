@@ -1,7 +1,10 @@
 // Central place for env lookups, so missing keys fail loudly in one spot
 // and pages can render a friendly "not configured yet" state in development.
 export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-export const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+// Supabase now calls the browser-safe key a "publishable" key (sb_publishable_…);
+// older projects call it the "anon" key. Either works.
+export const supabaseAnonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 

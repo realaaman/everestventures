@@ -1,0 +1,473 @@
+-- Visibloom: full database setup. Paste into Supabase → SQL Editor → New query → Run.
+
+-- ===== supabase/migrations/20261203000000_init.sql
+-- Visibloom core schema (M0).
+-- Access model: a user belongs to orgs through org_members; everything else
+-- hangs off an org (directly or via a location). Browsers read through RLS;
+-- background jobs (scans, Stripe webhooks) write with the service role.
+
+create extension if not exists pgcrypto;
+
+-- ---------------------------------------------------------------- enums
+create type org_kind      as enum ('business', 'agency');
+create type member_role   as enum ('owner', 'admin', 'member');
+create type plan_tier     as enum ('free', 'pro', 'growth');
+create type scan_status   as enum ('queued', 'running', 'done', 'failed');
+create type ai_engine     as enum ('chatgpt', 'gemini', 'perplexity', 'google_aio', 'claude', 'copilot');
+create type fix_lever     as enum ('citations', 'reviews', 'listings', 'content', 'technical', 'profile');
+create type fix_status    as enum ('todo', 'in_progress', 'done', 'verified', 'dismissed');
+
+-- ---------------------------------------------------------------- people & orgs
+create table profiles (
+  id          uuid primary key references auth.users on delete cascade,
+  full_name   text,
+  created_at  timestamptz not null default now()
+);
+
+create table orgs (
+  id             uuid primary key default gen_random_uuid(),
+  name           text not null,
+  kind           org_kind not null default 'business',
+  parent_org_id  uuid references orgs on delete set null,   -- agency → client (M8)
+  created_at     timestamptz not null default now()
+);
+
+create table org_members (
+  org_id      uuid not null references orgs on delete cascade,
+  user_id     uuid not null references auth.users on delete cascade,
+  role        member_role not null default 'member',
+  created_at  timestamptz not null default now(),
+  primary key (org_id, user_id)
+);
+create index on org_members (user_id);
+
+-- ---------------------------------------------------------------- locations
+create table locations (
+  id               uuid primary key default gen_random_uuid(),
+  org_id           uuid not null references orgs on delete cascade,
+  google_place_id  text,
+  name             text not null,
+  category         text,
+  address          text,
+  neighborhood     text,
+  city             text,
+  region           text,
+  country          text default 'US',
+  lat              double precision,
+  lng              double precision,
+  phone            text,
+  website          text,
+  hours            jsonb,
+  rating           numeric(2,1),
+  review_count     integer,
+  plan             plan_tier not null default 'free',
+  created_at       timestamptz not null default now(),
+  unique (org_id, google_place_id)
+);
+create index on locations (org_id);
+
+create table subscriptions (
+  id                      uuid primary key default gen_random_uuid(),
+  org_id                  uuid not null references orgs on delete cascade,
+  location_id             uuid references locations on delete set null,
+  stripe_customer_id      text,
+  stripe_subscription_id  text unique,
+  plan                    plan_tier not null,
+  billing_interval        text check (billing_interval in ('month', 'year')),
+  status                  text not null,
+  current_period_end      timestamptz,
+  updated_at              timestamptz not null default now()
+);
+create index on subscriptions (org_id);
+
+-- ---------------------------------------------------------------- scans
+create table scans (
+  id             uuid primary key default gen_random_uuid(),
+  location_id    uuid not null references locations on delete cascade,
+  status         scan_status not null default 'queued',
+  score          smallint check (score between 0 and 100),
+  engine_scores  jsonb,              -- { chatgpt: 62, gemini: 40, ... }
+  runs_per_prompt smallint not null default 3,
+  cost_cents     integer,
+  error          text,
+  created_at     timestamptz not null default now(),
+  started_at     timestamptz,
+  finished_at    timestamptz
+);
+create index on scans (location_id, created_at desc);
+
+create table scan_prompts (
+  id             uuid primary key default gen_random_uuid(),
+  scan_id        uuid not null references scans on delete cascade,
+  text           text not null,
+  intent         text,                -- e.g. 'best', 'emergency', 'price'
+  demand_weight  real not null default 1,
+  position       smallint not null
+);
+create index on scan_prompts (scan_id);
+
+create table scan_answers (
+  id              uuid primary key default gen_random_uuid(),
+  scan_id         uuid not null references scans on delete cascade,
+  prompt_id       uuid not null references scan_prompts on delete cascade,
+  engine          ai_engine not null,
+  run_index       smallint not null default 0,
+  model           text,
+  raw_text        text,
+  target_named    boolean,
+  target_position smallint,           -- 1 = named first
+  sentiment       real,               -- -1..1 about the target, when named
+  latency_ms      integer,
+  error           text,
+  created_at      timestamptz not null default now()
+);
+create index on scan_answers (scan_id);
+create index on scan_answers (prompt_id);
+
+create table answer_mentions (
+  id         uuid primary key default gen_random_uuid(),
+  answer_id  uuid not null references scan_answers on delete cascade,
+  name       text not null,
+  place_id   text,
+  position   smallint,
+  is_target  boolean not null default false
+);
+create index on answer_mentions (answer_id);
+create index on answer_mentions (place_id);
+
+create table answer_citations (
+  id               uuid primary key default gen_random_uuid(),
+  answer_id        uuid not null references scan_answers on delete cascade,
+  url              text not null,
+  domain           text not null,
+  title            text,
+  mentions_target  boolean          -- filled by the diagnosis step (M2)
+);
+create index on answer_citations (answer_id);
+create index on answer_citations (domain);
+
+create table competitors (
+  id           uuid primary key default gen_random_uuid(),
+  location_id  uuid not null references locations on delete cascade,
+  name         text not null,
+  place_id     text,
+  first_seen   timestamptz not null default now(),
+  unique (location_id, place_id)
+);
+
+-- ---------------------------------------------------------------- fixes & proof
+create table fixes (
+  id                 uuid primary key default gen_random_uuid(),
+  location_id        uuid not null references locations on delete cascade,
+  scan_id            uuid references scans on delete set null,
+  lever              fix_lever not null,
+  title              text not null,
+  detail             text,
+  impact             smallint check (impact between 0 and 100),
+  effort             text check (effort in ('low', 'medium', 'high')),
+  status             fix_status not null default 'todo',
+  target_prompt_ids  uuid[] not null default '{}',
+  done_at            timestamptz,
+  created_at         timestamptz not null default now()
+);
+create index on fixes (location_id, status);
+
+-- Timeline of everything that happened to a location (fix applied, scan done,
+-- review received…). Powers the "this fix → +12" proof view (M7).
+create table events (
+  id           bigint generated always as identity primary key,
+  org_id       uuid not null references orgs on delete cascade,
+  location_id  uuid references locations on delete cascade,
+  type         text not null,
+  payload      jsonb not null default '{}',
+  created_at   timestamptz not null default now()
+);
+create index on events (location_id, created_at desc);
+
+-- ---------------------------------------------------------------- access helpers
+create or replace function is_org_member(target uuid, roles member_role[] default null)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from org_members m
+    where m.org_id = target and m.user_id = auth.uid()
+      and (roles is null or m.role = any(roles))
+  );
+$$;
+
+create or replace function location_org(loc uuid)
+returns uuid language sql stable security definer set search_path = public as $$
+  select org_id from locations where id = loc;
+$$;
+
+create or replace function scan_org(s uuid)
+returns uuid language sql stable security definer set search_path = public as $$
+  select l.org_id from scans x join locations l on l.id = x.location_id where x.id = s;
+$$;
+
+-- ---------------------------------------------------------------- row-level security
+alter table profiles          enable row level security;
+alter table orgs              enable row level security;
+alter table org_members       enable row level security;
+alter table locations         enable row level security;
+alter table subscriptions     enable row level security;
+alter table scans             enable row level security;
+alter table scan_prompts      enable row level security;
+alter table scan_answers      enable row level security;
+alter table answer_mentions   enable row level security;
+alter table answer_citations  enable row level security;
+alter table competitors       enable row level security;
+alter table fixes             enable row level security;
+alter table events            enable row level security;
+
+create policy "own profile" on profiles
+  for all using (id = auth.uid()) with check (id = auth.uid());
+
+create policy "members read org" on orgs
+  for select using (is_org_member(id));
+create policy "admins rename org" on orgs
+  for update using (is_org_member(id, '{owner,admin}')) with check (is_org_member(id, '{owner,admin}'));
+
+create policy "members see membership" on org_members
+  for select using (is_org_member(org_id));
+create policy "owners manage membership" on org_members
+  for all using (is_org_member(org_id, '{owner}')) with check (is_org_member(org_id, '{owner}'));
+
+create policy "members read locations" on locations
+  for select using (is_org_member(org_id));
+create policy "admins add locations" on locations
+  for insert with check (is_org_member(org_id, '{owner,admin}'));
+-- Plan changes only arrive through the Stripe webhook (service role):
+-- the update policy cannot touch `plan` because it must equal the stored value.
+create policy "admins edit locations" on locations
+  for update using (is_org_member(org_id, '{owner,admin}'))
+  with check (is_org_member(org_id, '{owner,admin}')
+              and plan = (select l.plan from locations l where l.id = locations.id));
+create policy "owners delete locations" on locations
+  for delete using (is_org_member(org_id, '{owner}'));
+
+create policy "members read subscriptions" on subscriptions
+  for select using (is_org_member(org_id));
+
+create policy "members read scans" on scans
+  for select using (is_org_member(location_org(location_id)));
+create policy "members read prompts" on scan_prompts
+  for select using (is_org_member(scan_org(scan_id)));
+create policy "members read answers" on scan_answers
+  for select using (is_org_member(scan_org(scan_id)));
+create policy "members read mentions" on answer_mentions
+  for select using (exists (select 1 from scan_answers a where a.id = answer_id and is_org_member(scan_org(a.scan_id))));
+create policy "members read citations" on answer_citations
+  for select using (exists (select 1 from scan_answers a where a.id = answer_id and is_org_member(scan_org(a.scan_id))));
+create policy "members read competitors" on competitors
+  for select using (is_org_member(location_org(location_id)));
+
+create policy "members read fixes" on fixes
+  for select using (is_org_member(location_org(location_id)));
+create policy "members update fix status" on fixes
+  for update using (is_org_member(location_org(location_id)))
+  with check (is_org_member(location_org(location_id)));
+
+create policy "members read events" on events
+  for select using (is_org_member(org_id));
+
+-- ---------------------------------------------------------------- new user bootstrap
+-- Every new sign-up gets a profile and their own business org (as owner).
+create or replace function handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare new_org uuid;
+begin
+  insert into profiles (id, full_name)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name'));
+
+  insert into orgs (name) values ('My business') returning id into new_org;
+  insert into org_members (org_id, user_id, role) values (new_org, new.id, 'owner');
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function handle_new_user();
+
+-- ===== supabase/migrations/20261203000100_business_brain.sql
+-- The "business brain": everything we learn about a business (its website,
+-- Google profile, reviews, the owner's questionnaire answers, and market
+-- research), and the sites + content generated from it.
+--
+-- Rule enforced in app code: only facts with confirmed_by_owner = true (or
+-- sourced from the owner) may be published as claims on a site.
+
+create type fact_source    as enum ('google', 'website', 'reviews', 'owner', 'market', 'ai_inferred');
+create type intake_status  as enum ('in_progress', 'complete');
+create type site_status    as enum ('draft', 'in_review', 'published', 'paused');
+create type content_kind   as enum ('page', 'service_page', 'post', 'faq', 'gbp_post');
+create type content_status as enum ('draft', 'approved', 'published', 'rejected');
+
+alter table locations add column website_crawled_at timestamptz;
+
+-- ---------------------------------------------------------------- knowledge
+create table knowledge_facts (
+  id                 uuid primary key default gen_random_uuid(),
+  location_id        uuid not null references locations on delete cascade,
+  topic              text not null,      -- 'service', 'problem_solved', 'audience', 'differentiator', 'pricing', 'area', 'credential', 'objection', ...
+  statement          text not null,
+  data               jsonb not null default '{}',
+  source             fact_source not null,
+  source_url         text,
+  confidence         real not null default 0.5 check (confidence between 0 and 1),
+  confirmed_by_owner boolean not null default false,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index on knowledge_facts (location_id, topic);
+
+-- Pages we read from the business's own website (crawled politely, robots.txt respected).
+create table website_pages (
+  id           uuid primary key default gen_random_uuid(),
+  location_id  uuid not null references locations on delete cascade,
+  url          text not null,
+  title        text,
+  text_content text,
+  has_schema   boolean,
+  fetched_at   timestamptz not null default now(),
+  unique (location_id, url)
+);
+
+-- ---------------------------------------------------------------- questionnaire
+-- Adaptive interview: the AI pre-fills a suggested answer from what it already
+-- found, the owner confirms or corrects, and later questions adapt.
+create table intake_sessions (
+  id           uuid primary key default gen_random_uuid(),
+  location_id  uuid not null references locations on delete cascade,
+  status       intake_status not null default 'in_progress',
+  created_at   timestamptz not null default now(),
+  completed_at timestamptz
+);
+create index on intake_sessions (location_id);
+
+create table intake_answers (
+  id             uuid primary key default gen_random_uuid(),
+  session_id     uuid not null references intake_sessions on delete cascade,
+  position       smallint not null,
+  section        text not null,          -- 'customers', 'problems', 'services', 'proof', 'voice', ...
+  question       text not null,
+  why_we_ask     text,
+  ai_suggestion  text,
+  answer         text,
+  skipped        boolean not null default false,
+  answered_at    timestamptz
+);
+create index on intake_answers (session_id, position);
+
+-- ---------------------------------------------------------------- market research
+-- Shared across businesses of the same category + city (it's public-market
+-- data, not customer data), so it's cached once and reused.
+create table market_reports (
+  id          uuid primary key default gen_random_uuid(),
+  category    text not null,
+  city        text not null,
+  region      text,
+  country     text not null default 'US',
+  summary     jsonb not null default '{}',  -- common mistakes, buyer fears, pricing norms, what top competitors cover
+  created_at  timestamptz not null default now()
+);
+create index on market_reports (category, city, created_at desc);
+
+create table market_questions (
+  id            uuid primary key default gen_random_uuid(),
+  report_id     uuid not null references market_reports on delete cascade,
+  text          text not null,
+  cluster       text,                -- the underlying problem this question is about
+  source        text not null,       -- 'search', 'people_also_ask', 'reddit', 'ai_answers', 'competitor_reviews'
+  source_url    text,
+  monthly_volume integer,
+  created_at    timestamptz not null default now()
+);
+create index on market_questions (report_id);
+
+-- ---------------------------------------------------------------- sites & content
+create table site_themes (
+  id           text primary key,     -- 'warm', 'clinical', 'bold', ...
+  name         text not null,
+  description  text,
+  tokens       jsonb not null,       -- colours, fonts, radius, layout variant
+  preview_url  text,
+  active       boolean not null default true
+);
+
+create table sites (
+  id                uuid primary key default gen_random_uuid(),
+  location_id       uuid not null unique references locations on delete cascade,
+  theme_id          text references site_themes,
+  subdomain         text unique,     -- name.visibloom.site
+  custom_domain     text unique,
+  status            site_status not null default 'draft',
+  published_at      timestamptz,
+  created_at        timestamptz not null default now()
+);
+
+create table content_items (
+  id                 uuid primary key default gen_random_uuid(),
+  location_id        uuid not null references locations on delete cascade,
+  site_id            uuid references sites on delete cascade,
+  kind               content_kind not null,
+  title              text not null,
+  slug               text,
+  body               jsonb not null default '{}',   -- structured blocks, rendered by the theme
+  target_question_ids uuid[] not null default '{}', -- market_questions this answers
+  fact_ids           uuid[] not null default '{}',  -- knowledge_facts it relies on
+  status             content_status not null default 'draft',
+  approved_at        timestamptz,
+  published_at       timestamptz,
+  created_at         timestamptz not null default now(),
+  unique (site_id, slug)
+);
+create index on content_items (location_id, status);
+
+-- ---------------------------------------------------------------- RLS
+alter table knowledge_facts  enable row level security;
+alter table website_pages    enable row level security;
+alter table intake_sessions  enable row level security;
+alter table intake_answers   enable row level security;
+alter table market_reports   enable row level security;
+alter table market_questions enable row level security;
+alter table site_themes      enable row level security;
+alter table sites            enable row level security;
+alter table content_items    enable row level security;
+
+create policy "members read facts" on knowledge_facts
+  for select using (is_org_member(location_org(location_id)));
+create policy "members confirm facts" on knowledge_facts
+  for update using (is_org_member(location_org(location_id)))
+  with check (is_org_member(location_org(location_id)));
+
+create policy "members read pages" on website_pages
+  for select using (is_org_member(location_org(location_id)));
+
+create policy "members read intake" on intake_sessions
+  for select using (is_org_member(location_org(location_id)));
+create policy "members read answers" on intake_answers
+  for select using (exists (select 1 from intake_sessions s
+                            where s.id = session_id and is_org_member(location_org(s.location_id))));
+create policy "members answer" on intake_answers
+  for update using (exists (select 1 from intake_sessions s
+                            where s.id = session_id and is_org_member(location_org(s.location_id))))
+  with check (exists (select 1 from intake_sessions s
+                      where s.id = session_id and is_org_member(location_org(s.location_id))));
+
+-- Market research and themes are not private to anyone.
+create policy "signed-in read market" on market_reports   for select to authenticated using (true);
+create policy "signed-in read questions" on market_questions for select to authenticated using (true);
+create policy "anyone reads themes" on site_themes        for select using (active);
+
+create policy "members read sites" on sites
+  for select using (is_org_member(location_org(location_id)));
+create policy "admins choose theme" on sites
+  for update using (is_org_member(location_org(location_id), '{owner,admin}'))
+  with check (is_org_member(location_org(location_id), '{owner,admin}'));
+
+create policy "members read content" on content_items
+  for select using (is_org_member(location_org(location_id)));
+create policy "admins approve content" on content_items
+  for update using (is_org_member(location_org(location_id), '{owner,admin}'))
+  with check (is_org_member(location_org(location_id), '{owner,admin}'));
