@@ -21,7 +21,7 @@ export const PLANS: Record<PaidPlan, { name: string; month: number; year: number
     year: 124,
     credits: 5_000,
     blurb: "Track daily and get fixed for you.",
-    features: ["5,000 credits a month", "Everything in Starter", "Website on your own domain", "20 SEO & AI answer pages a month", "Weekly Google review & hours sync", "Daily email of what we finished"],
+    features: ["5,000 credits a month", "Everything in Starter", "Website on your own domain", "20 SEO & AI answer pages a month", "Weekly Google review & hours sync"],
   },
   growth: {
     name: "Growth",

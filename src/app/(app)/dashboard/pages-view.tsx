@@ -103,7 +103,7 @@ function AutopublishToggle({ locationId, initial }: { locationId: string; initia
       />
       <span className="text-sm">
         <b>Publish autopilot pages without asking me</b>
-        <span className="block text-muted">Off: every page waits here for your approval (recommended). On: pages go live as they’re written; you’ll still get an email listing them.</span>
+        <span className="block text-muted">Off: every page waits here for your approval (recommended). On: pages go live as they’re written and show up under Published.</span>
       </span>
     </label>
   );

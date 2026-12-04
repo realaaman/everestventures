@@ -52,14 +52,13 @@ export const SITE_TIERS: Record<Tier, {
     pagesPerMonth: 20,
     faqRefresh: false,
     indexNow: true,
-    goalEmails: true,
+    goalEmails: false, // off for now (owner decision, 2026-12-04)
     features: [
       "Website live on your own domain",
       "Weekly AI visibility tracking on every engine",
       "Competitor + source tracking",
       "Weekly review, rating & hours sync from Google",
       "20 new SEO & AI answer pages a month",
-      "A daily email of everything we finished for you",
       "Schema, sitemap, llms.txt & instant indexing",
     ],
   },
@@ -71,7 +70,7 @@ export const SITE_TIERS: Record<Tier, {
     pagesPerMonth: 40,
     faqRefresh: true,
     indexNow: true,
-    goalEmails: true,
+    goalEmails: false, // off for now (owner decision, 2026-12-04)
     features: [
       "Everything in Pro",
       "AI visibility tracking every 3 days",
@@ -88,7 +87,7 @@ export const SITE_TIERS: Record<Tier, {
     pagesPerMonth: 60,
     faqRefresh: true,
     indexNow: true,
-    goalEmails: true,
+    goalEmails: false, // off for now (owner decision, 2026-12-04)
     features: [
       "Everything in Growth",
       "60 new SEO & AI answer pages a month",
