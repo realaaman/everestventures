@@ -144,3 +144,42 @@ ${blocks}
     text,
   };
 }
+
+/* ------------------------------------------------------------ sign-in emails (Supabase auth hook) */
+
+export type AuthAction = "magiclink" | "signup" | "invite" | "recovery" | "email_change" | "reauthentication";
+
+const AUTH_COPY: Record<AuthAction, { subject: string; title: string; lead: string; button: string }> = {
+  magiclink: { subject: "Your Visibloom sign-in link", title: "Sign in to Visibloom", lead: "Tap the button to sign in. No password needed.", button: "Sign in to Visibloom" },
+  signup: { subject: "Welcome to Visibloom: confirm your email", title: "Welcome to Visibloom", lead: "Confirm your email and you&rsquo;re in. Your dashboard is ready.", button: "Confirm and sign in" },
+  invite: { subject: "You’re invited to Visibloom", title: "You&rsquo;re invited", lead: "You&rsquo;ve been invited to a team on Visibloom. Tap the button to accept and sign in.", button: "Accept the invite" },
+  recovery: { subject: "Your Visibloom sign-in link", title: "Get back into Visibloom", lead: "Tap the button to sign in to your account.", button: "Sign in to Visibloom" },
+  email_change: { subject: "Confirm your new email for Visibloom", title: "Confirm your new email", lead: "Tap the button to confirm this is the email you want to use for Visibloom.", button: "Confirm email" },
+  reauthentication: { subject: "Your Visibloom confirmation code", title: "Your confirmation code", lead: "Enter this code to confirm it&rsquo;s you.", button: "" },
+};
+
+export function authEmail(o: { site: string; action: AuthAction; url?: string; code?: string }) {
+  const c = AUTH_COPY[o.action];
+  const codeBox = o.code
+    ? `<div style="margin:6px 0 20px;padding:16px;background:#FBF7F2;border-radius:14px;text-align:center;font-family:'Space Grotesk',Arial,sans-serif;font-size:30px;font-weight:700;letter-spacing:8px;color:#15130F">${esc(o.code)}</div>`
+    : "";
+  const body = `
+${h1(c.title)}
+${p(c.lead)}
+${o.url ? `<div style="margin:22px 0 22px">${btn(o.url, c.button)}</div>` : codeBox}
+${p(`<span style="font-size:13px;color:#8A867C">This ${o.url ? "link" : "code"} works once and expires in an hour. If you didn&rsquo;t ask for it, you can ignore this email: nothing changes.</span>`)}
+${o.url ? p(`<span style="font-size:12px;color:#8A867C">Button not working? Copy this link into your browser:<br><a href="${o.url}" style="color:#F2641E;word-break:break-all">${esc(o.url)}</a></span>`) : ""}`;
+  const text = `${c.title.replace(/&rsquo;/g, "’")}
+
+${c.lead.replace(/&rsquo;/g, "’")}
+
+${o.url ? `${c.button}: ${o.url}` : `Code: ${o.code}`}
+
+This ${o.url ? "link" : "code"} works once and expires in an hour. If you didn't ask for it, ignore this email.
+— Visibloom`;
+  return {
+    subject: c.subject,
+    html: layout({ site: o.site, preheader: c.lead.replace(/&rsquo;/g, "’"), body, footer: "Visibloom helps local businesses get recommended by AI. You&rsquo;re getting this because someone entered this email on Visibloom." }),
+    text,
+  };
+}
