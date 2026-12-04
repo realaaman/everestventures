@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogoMark } from "@/components/app/logo";
 import { FONTS, SECTION_LABELS, TEMPLATE_SECTIONS, isHidden, lookOf, sectionOrder } from "@/lib/sites/sections";
-import { TEMPLATES, TEMPLATE_IDS, paletteOf } from "@/lib/sites/themes";
+import { TEMPLATES, TEMPLATE_IDS, isPreset, paletteOf } from "@/lib/sites/themes";
+import { DesignGallery } from "@/components/app/design-gallery";
+import { RECIPES, VARIANT_OPTIONS, type VariantPart } from "@/lib/sites/presets";
 import type { BlockKey, CustomBlock, FontPair, SectionId, SectionLook, SiteContent, SiteRow, SiteStyle, TemplateId, TopicPage } from "@/lib/sites/types";
 import { labelOf, type CanvasIn, type CanvasOut } from "@/app/(sites)/preview/site/[id]/studio-canvas/live-site";
 import { AddSection, BlockEditor, LookControls, MediaPicker, PhotoButton, QuickStart, getPath, newId, setPath, starterBlock } from "./kit";
@@ -37,7 +39,7 @@ const editable = (c: SiteContent) => ({
   showPhotos: c.showPhotos,
   reviews: c.reviews.map((r) => ({ quote: r.quote })),
   layout: { order: c.layout?.order ?? [], hidden: c.layout?.hidden ?? [], titles: c.layout?.titles ?? {}, looks: c.layout?.looks ?? {} },
-  style: { accent: c.style?.accent ?? null, font: c.style?.font ?? null, buttons: c.style?.buttons ?? null },
+  style: { accent: c.style?.accent ?? null, font: c.style?.font ?? null, buttons: c.style?.buttons ?? null, variants: c.style?.variants ?? {} },
   media: c.media ?? {},
   blocks: c.blocks ?? [],
 });
@@ -352,6 +354,7 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
           )}
           {panel === "design" && (
             <DesignPanel
+              siteId={initial.id}
               doc={doc}
               onTemplate={(t) => commit((d) => ({ ...d, template: t, palette: TEMPLATES[t].palettes.some((p) => p.id === d.palette) ? d.palette : "a" }))}
               onPalette={(p) => commit((d) => ({ ...d, palette: p, content: { ...d.content, style: { ...d.content.style, accent: undefined } } }))}
@@ -532,12 +535,14 @@ function Row({ label, active, onClick, fixed }: { id: string; label: string; act
   );
 }
 
-function DesignPanel({ doc, onTemplate, onPalette, onAccent, onStyle, onLogo, onHero, onGallery }: { doc: Doc; onTemplate: (t: TemplateId) => void; onPalette: (p: string) => void; onAccent: (a: string | undefined) => void; onStyle: (s: Partial<SiteStyle>) => void; onLogo: () => void; onHero: () => void; onGallery: () => void }) {
+function DesignPanel({ siteId, doc, onTemplate, onPalette, onAccent, onStyle, onLogo, onHero, onGallery }: { siteId: string; doc: Doc; onTemplate: (t: TemplateId) => void; onPalette: (p: string) => void; onAccent: (a: string | undefined) => void; onStyle: (s: Partial<SiteStyle>) => void; onLogo: () => void; onHero: () => void; onGallery: () => void }) {
   const accent = doc.content.style?.accent;
   const base = paletteOf(doc.template, doc.palette).vars.accent;
   const m = doc.content.media;
   const font = doc.content.style?.font;
   const buttons = doc.content.style?.buttons ?? "pill";
+  const [browse, setBrowse] = useState(false);
+  const cur = TEMPLATES[doc.template];
   return (
     <>
       <PanelHead title="Design" sub="Change the whole look in one click. Your words stay the same." />
@@ -575,29 +580,41 @@ function DesignPanel({ doc, onTemplate, onPalette, onAccent, onStyle, onLogo, on
       </div>
 
       <div className="mt-6">
-      <Label>Layout style</Label>
-      <div className="space-y-2">
-        {TEMPLATE_IDS.map((t) => {
-          const T = TEMPLATES[t];
-          const v = T.palettes[0].vars;
-          const on = doc.template === t;
-          return (
-            <button key={t} onClick={() => onTemplate(t)} className={`w-full overflow-hidden rounded-2xl border text-left transition ${on ? "border-accent ring-4 ring-accent/15" : "border-line hover:border-ink/25"}`}>
-              <div className="flex h-16 items-end gap-2 p-3" style={{ background: v.bg }}>
-                <span className="text-[22px] leading-none font-bold" style={{ color: v.ink, fontFamily: t === "atelier" || t === "hearth" ? "Georgia, serif" : "inherit", fontStyle: t === "atelier" ? "italic" : undefined }}>Aa</span>
-                <span className="mb-1 h-2 w-12 rounded-full" style={{ background: v.accent }} />
-                <span className="mb-1 h-2 w-6 rounded-full" style={{ background: v.deep }} />
+      <Label>Design</Label>
+      <button onClick={() => setBrowse(true)} className="w-full overflow-hidden rounded-2xl border border-line text-left transition hover:border-ink/25">
+        <div className="flex h-16 items-end gap-2 p-3" style={{ background: cur.palettes[0].vars.bg }}>
+          <span className="text-[22px] leading-none font-bold" style={{ color: cur.palettes[0].vars.ink }}>Aa</span>
+          <span className="mb-1 h-2 w-12 rounded-full" style={{ background: cur.palettes[0].vars.accent }} />
+          <span className="mb-1 h-2 w-6 rounded-full" style={{ background: cur.palettes[0].vars.deep }} />
+        </div>
+        <div className="bg-white p-3">
+          <p className="text-[14px] font-bold">{cur.name}</p>
+          <p className="mt-0.5 text-[12px] leading-snug text-muted">{cur.style}</p>
+        </div>
+      </button>
+      <button onClick={() => setBrowse(true)} className="mt-2 w-full rounded-xl bg-ink py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-ink/85">
+        Browse all {TEMPLATE_IDS.length} designs
+      </button>
+      {isPreset(doc.template) && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-[12px] font-semibold text-muted">Top bar</p>
+          <VariantPicker part="header" template={doc.template} value={doc.content.style?.variants?.header} onChange={(v) => onStyle({ variants: { ...doc.content.style?.variants, header: v } as SiteStyle["variants"] })} />
+        </div>
+      )}
+      {browse && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/50 p-4 backdrop-blur-sm sm:p-8" onClick={() => setBrowse(false)}>
+          <div className="w-full max-w-6xl rounded-3xl bg-[#fbfaf7] p-5 shadow-2xl sm:p-7" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Pick a design</h2>
+                <p className="text-sm text-muted">Each one is your own site, with your words and photos. Switching keeps everything you wrote.</p>
               </div>
-              <div className="bg-white p-3">
-                <p className="flex items-center justify-between text-[14px] font-bold">{T.name}{on && <span className="text-[11px] text-accent">● In use</span>}</p>
-                <p className="mt-0.5 text-[12px] leading-snug text-muted">{T.style}</p>
-                <p className="mt-1 text-[11.5px] text-faint">Great for {T.bestFor.toLowerCase()}</p>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
+              <button onClick={() => setBrowse(false)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-line hover:ring-ink/25">Close</button>
+            </div>
+            <DesignGallery siteId={siteId} category={doc.content.category} template={doc.template} palette={doc.palette} onPick={(t, p) => { onTemplate(t); onPalette(p); setBrowse(false); }} />
+          </div>
+        </div>
+      )}
       </div>
 
       <div className="mt-6">
@@ -801,7 +818,13 @@ function Inspector({ id, doc, hasHighlights, edit, setTitle, removed, look, onLo
         )}
         {id === "cta" && <Text label="Button" value={c.cta} max={30} onChange={(v) => edit({ cta: v }, "cta")} />}
         {id === "gallery" && <Toggle on={c.showPhotos} onChange={(v) => edit({ showPhotos: v })} label="Also show Google photos" hint="Your own photos come first. Google photos fill in after them." />}
-        {id === "intro" && <Hint>This strip is built from your details: {doc.template === "atelier" ? "your top review, featured large" : doc.template === "clarity" ? "your rating, reviews and services as numbers" : "your services and areas, scrolling"}. Hide it in Sections if you don&rsquo;t want it.</Hint>}
+        {id === "intro" && <Hint>This strip is built from your details: {isPreset(doc.template) ? "your rating and reviews, your services and areas, or your top review, depending on the layout below" : doc.template === "atelier" ? "your top review, featured large" : doc.template === "clarity" ? "your rating, reviews and services as numbers" : "your services and areas, scrolling"}. Hide it in Sections if you don&rsquo;t want it.</Hint>}
+        {!block && isPreset(doc.template) && (
+          <div>
+            <p className="mb-2 text-[12px] font-bold tracking-wider text-muted uppercase">Layout</p>
+            <VariantPicker part={id as VariantPart} template={doc.template} value={c.style?.variants?.[id as VariantPart]} onChange={(v) => edit({ style: { ...c.style, variants: { ...c.style?.variants, [id]: v } } }, `variant-${id}`)} />
+          </div>
+        )}
         {lookBox}
         {id !== "hero" && (
           <div className="flex gap-2 border-t border-line pt-4">
@@ -982,4 +1005,25 @@ function DeviceIcon({ d }: { d: Device }) {
   if (d === "desktop") return <svg {...p}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>;
   if (d === "tablet") return <svg {...p}><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M11 18h2" /></svg>;
   return <svg {...p}><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M11 18h2" /></svg>;
+}
+
+/** Swap one part of the page to another layout (library designs only). */
+function VariantPicker({ part, template, value, onChange }: { part: VariantPart; template: TemplateId; value?: string; onChange: (v: string | undefined) => void }) {
+  if (!isPreset(template)) return null;
+  const own = RECIPES[template].v[part] as string;
+  const current = value ?? own;
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {VARIANT_OPTIONS[part].map((o) => (
+        <button
+          key={o.id}
+          onClick={() => onChange(o.id === own ? undefined : o.id)}
+          className={`rounded-lg border px-2.5 py-2 text-left text-[12.5px] font-semibold transition ${current === o.id ? "border-accent bg-accent/5 ring-2 ring-accent/20" : "border-line bg-white hover:border-ink/25"}`}
+        >
+          {o.name}
+          {o.id === own && <span className="block text-[10.5px] font-medium text-muted">Design&rsquo;s own</span>}
+        </button>
+      ))}
+    </div>
+  );
 }

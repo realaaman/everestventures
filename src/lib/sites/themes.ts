@@ -82,3 +82,14 @@ export function suggestTemplate(category: string): TemplateId {
   if (/(cafe|café|coffee|bake|bakery|pet|groom|florist|flower|daycare|child|kid|ice cream|dessert|tea|deli|pizza)/.test(c)) return "hearth";
   return "atelier";
 }
+
+/** The gallery's industry filter. A design can sit in more than one group. */
+export const DESIGN_GROUPS: { id: string; name: string; ids: TemplateId[] }[] = [
+  { id: "health", name: "Health & care", ids: ["lumen", "vita", "serene", "clarity"] },
+  { id: "food", name: "Food & drink", ids: ["ember", "crumb", "taproom", "hearth"] },
+  { id: "beauty", name: "Beauty & style", ids: ["petal", "luxe", "noir", "serene", "atelier"] },
+  { id: "trades", name: "Trades & home", ids: ["torque", "brick", "spark", "fresh", "forge"] },
+  { id: "pro", name: "Professional", ids: ["counsel", "ledger", "atrium", "haven", "clarity"] },
+  { id: "active", name: "Fitness & outdoors", ids: ["pulse", "tide"] },
+  { id: "family", name: "Family & pets", ids: ["paws", "sprout", "hearth"] },
+];

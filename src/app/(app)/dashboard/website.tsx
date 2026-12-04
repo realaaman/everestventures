@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { confetti } from "@/components/app/motion";
 import { CREDIT_COSTS } from "@/lib/billing/plans";
-import { TEMPLATES, TEMPLATE_IDS } from "@/lib/sites/themes";
+import { TEMPLATES } from "@/lib/sites/themes";
+import { DesignGallery } from "@/components/app/design-gallery";
 import { SITE_TIERS, type Tier } from "@/lib/sites/tiers";
 import type { SiteContent, SiteRow, TemplateId } from "@/lib/sites/types";
 import { card } from "./executive";
@@ -175,51 +176,11 @@ function BuildHero({ busy, onBuild, msg, name }: { busy: boolean; onBuild: () =>
 
 /* --------------------------------------------------------------- design */
 
-function Thumb({ src, label }: { src: string; label: string }) {
-  // A real render of the site, scaled down: 1280px wide into the card.
-  return (
-    <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-line bg-cream2">
-      <iframe src={src} title={label} loading="lazy" tabIndex={-1} className="pointer-events-none absolute top-0 left-0 h-[800px] w-[1280px] origin-top-left scale-[.2] sm:scale-[.215] xl:scale-[.2]" />
-    </div>
-  );
-}
-
 function DesignTab({ site, busy, onPick, previewSrc }: { site: SiteRow; busy: boolean; onPick: (t: TemplateId, p: string) => void; previewSrc: string }) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {TEMPLATE_IDS.map((t) => {
-          const T = TEMPLATES[t];
-          const active = site.template === t;
-          return (
-            <div key={t} className={`${card} p-3 ${active ? "ring-2 ring-accent" : ""}`}>
-              <Thumb src={`/preview/site/${site.id}?t=${t}&p=${active ? site.palette : "a"}`} label={T.name} />
-              <div className="mt-3 flex items-start justify-between gap-2 px-1">
-                <div>
-                  <p className="font-display text-lg font-bold">{T.name}</p>
-                  <p className="text-xs text-muted">{T.bestFor}</p>
-                </div>
-                {active && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent">In use</span>}
-              </div>
-              <div className="mt-3 flex items-center gap-2 px-1 pb-1">
-                {T.palettes.map((p) => (
-                  <button
-                    key={p.id}
-                    disabled={busy}
-                    onClick={() => onPick(t, p.id)}
-                    title={`${T.name} · ${p.name}`}
-                    className={`grid size-8 place-items-center rounded-full border-2 transition hover:scale-110 ${active && site.palette === p.id ? "border-ink" : "border-transparent"}`}
-                  >
-                    <span className="block size-6 rounded-full" style={{ background: `linear-gradient(135deg, ${p.vars.bg} 0 50%, ${p.vars.accent} 50% 100%)`, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.12)" }} />
-                  </button>
-                ))}
-                <span className="ml-auto text-xs text-muted">{active ? TEMPLATES[t].palettes.find((p) => p.id === site.palette)?.name : "Tap a color"}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <DesignGallery siteId={site.id} category={site.content.category} template={site.template} palette={site.palette} busy={busy} onPick={onPick} />
 
       <div className={`${card} p-3 sm:p-4`}>
         <div className="mb-3 flex items-center justify-between px-1">
