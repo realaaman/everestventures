@@ -1,0 +1,61 @@
+/* Lively layer for the homepage: floating 3D objects, 3D toggles, tilting cards. */
+.hero,.film-sec,#pricing,#features{position:relative;overflow:hidden}
+.hero>.wrap,.film-sec>.wrap{position:relative;z-index:1}
+
+/* ---------- floating 3D objects (parallax via --mx/--my/--sy from lively.js) ---------- */
+.float3d{position:absolute;inset:0;pointer-events:none;z-index:0;perspective:900px}
+.float3d i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);display:block;
+  transform:translate3d(calc(var(--mx,0)*var(--z)*14px),calc(var(--my,0)*var(--z)*14px + var(--sy,0)*var(--z)*-40px),0);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.float3d i::before{content:"";position:absolute;inset:0;border-radius:50%}
+.o-sphere::before{background:radial-gradient(circle at 32% 28%,#fff,#FFB27A 28%,#F2641E 60%,#8E300D);box-shadow:0 24px 40px -16px rgba(242,100,30,.6),inset -8px -10px 20px rgba(80,20,0,.25);animation:lv-bob 6.5s ease-in-out infinite}
+.o-torus::before{border:calc(var(--s)*.2) solid transparent;background:conic-gradient(from 30deg,#F2641E,#FFD6B8,#F2641E,#8E300D,#F2641E) border-box;
+  -webkit-mask:radial-gradient(circle,transparent calc(var(--s)*.29),#000 calc(var(--s)*.3));mask:radial-gradient(circle,transparent calc(var(--s)*.29),#000 calc(var(--s)*.3));animation:lv-roll 14s linear infinite}
+.o-cube{transform-style:preserve-3d}
+.o-cube::before{border-radius:22%;background:linear-gradient(135deg,#F3EAFB,#B79BEA 55%,#7C5CFF);box-shadow:0 18px 30px -14px rgba(124,92,255,.55),inset -6px -8px 14px rgba(40,10,90,.2);animation:lv-roll 18s linear infinite reverse}
+@keyframes lv-bob{50%{transform:translateY(-18px) scale(1.04)}}
+@keyframes lv-roll{to{transform:rotateX(360deg) rotateY(720deg)}}
+.film-sec .float3d i::before{opacity:.9}
+
+/* ---------- hero demo link ---------- */
+.watch-demo{display:inline-flex;align-items:center;gap:10px;margin-top:16px;font-weight:700;font-size:14.5px;color:var(--ink);text-decoration:none}
+.watch-demo .wd-play{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);box-shadow:0 10px 22px -8px rgba(242,100,30,.8);transition:transform .25s}
+.watch-demo .wd-play::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(242,100,30,.5);animation:lv-ping 2s ease-out infinite}
+.watch-demo:hover .wd-play{transform:scale(1.1) rotate(-8deg)}
+@keyframes lv-ping{from{transform:scale(.8);opacity:1}to{transform:scale(1.4);opacity:0}}
+
+/* ---------- 3D toggle: pricing switch with a rolling glossy ball ---------- */
+.switch{width:64px;height:34px;border-radius:999px;perspective:300px;
+  background:linear-gradient(180deg,#CFC8BA,#E4DED3);box-shadow:inset 0 3px 6px rgba(0,0,0,.22),inset 0 -2px 3px rgba(255,255,255,.7),0 1px 0 #fff;transition:background .35s}
+.switch.on{background:linear-gradient(180deg,#D4520F,#FF8A45);box-shadow:inset 0 3px 7px rgba(90,25,0,.45),inset 0 -2px 3px rgba(255,220,190,.5),0 0 18px -2px rgba(242,100,30,.55)}
+.switch i{top:3px;left:3px;width:28px;height:28px;background:radial-gradient(circle at 34% 28%,#fff 0 18%,#F4F1EB 40%,#C9C2B5 100%);
+  box-shadow:0 6px 10px -3px rgba(0,0,0,.35),inset -2px -3px 5px rgba(0,0,0,.12);transition:left .45s cubic-bezier(.5,1.6,.4,1),transform .45s cubic-bezier(.5,1.6,.4,1)}
+.switch i::after{content:"";position:absolute;left:50%;top:22%;width:3px;height:56%;margin-left:-1.5px;border-radius:3px;background:rgba(0,0,0,.12)}
+.switch.on i{left:33px;transform:rotate(360deg)}
+.switch:active i{width:34px}
+.switch.on:active i{left:27px}
+
+/* ---------- 3D tabs: physical keys that press in ---------- */
+.tabs{perspective:600px}
+.tab{transition:transform .2s,box-shadow .2s,background .2s;box-shadow:0 4px 0 #D9D3C7,0 10px 18px -10px rgba(0,0,0,.25);transform:translateY(-2px)}
+.tab:hover{transform:translateY(-3px) rotateX(10deg)}
+.tab.active{box-shadow:0 2px 0 #000,0 6px 14px -8px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.15);transform:translateY(0)}
+
+/* ---------- 3D sound button ---------- */
+#sound{transition:transform .25s,box-shadow .25s;box-shadow:0 5px 0 #000,0 16px 30px -8px rgba(21,19,15,.45),inset 0 1px 0 rgba(255,255,255,.12);transform:translateY(-3px)}
+#sound:hover{transform:translateY(-5px) rotateX(8deg)}
+#sound:active{transform:translateY(1px);box-shadow:0 1px 0 #000,0 6px 12px -6px rgba(21,19,15,.45)}
+#sound.on{box-shadow:0 5px 0 #000,0 0 0 3px rgba(242,100,30,.35),0 16px 34px -8px rgba(242,100,30,.55)}
+
+/* ---------- tilt cards ---------- */
+.lv-tilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;will-change:transform}
+.lv-tilt:hover{box-shadow:0 30px 60px -30px rgba(21,19,15,.35)}
+.lv-tilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(400px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.35),transparent 45%)}
+.lv-tilt:hover::after{opacity:1}
+
+/* ---------- reveal on scroll ---------- */
+.lv-in{opacity:0;transform:translateY(26px) scale(.98);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.lv-in.lv-seen{opacity:1;transform:none}
+
+@media (max-width:700px){.float3d i{width:calc(var(--s)*.7);height:calc(var(--s)*.7)}.float3d .o-cube{display:none}.hero .o-sphere{left:86%;top:2%}.hero .o-torus{left:-6%;top:62%}}
+@media (prefers-reduced-motion:reduce){.float3d i::before,.watch-demo .wd-play::after{animation:none}.lv-in{opacity:1;transform:none}.lv-tilt{transform:none}}
