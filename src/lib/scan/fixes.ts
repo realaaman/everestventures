@@ -55,6 +55,7 @@ const CHECK_FIX: Record<CheckId, { title: string; effort: Fix["effort"]; lever: 
   thin: { title: "Add real detail to thin pages", effort: "medium", lever: "content" },
   "service-pages": { title: "Give each main service its own page", effort: "medium", lever: "content" },
   areas: { title: "Say which areas you serve", effort: "low", lever: "content" },
+  markets: { title: "Say where your customers can be", effort: "low", lever: "content" },
   "phone-visible": { title: "Show your phone number on every page", effort: "low", lever: "content" },
   titles: { title: "Give every page a clear, unique title", effort: "low", lever: "technical" },
   "reviews-on-site": { title: "Show real customer reviews on your site", effort: "low", lever: "reviews" },

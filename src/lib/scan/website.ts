@@ -7,7 +7,7 @@ import type { CheckId, SiteCheck } from "./types";
 // itself, obeys robots.txt, reads the most useful pages (sitemap + links),
 // and audits everything that decides whether AI can understand and quote it.
 
-export const USER_AGENT = "Mozilla/5.0 (compatible; VisibloomBot/1.0; +https://visibloom.com/bot)";
+export const USER_AGENT = "Mozilla/5.0 (compatible; VisibloomBot/1.0; +https://www.visibloom.ai/bot)";
 
 // AI and search crawlers we check robots.txt for.
 export const AI_BOTS = ["OAI-SearchBot", "GPTBot", "ChatGPT-User", "PerplexityBot", "Google-Extended", "Googlebot", "Bingbot", "ClaudeBot"];
@@ -229,7 +229,7 @@ export function nameFromTitle(title: string) {
   return (notHome.length > 1 ? notHome.sort((a, b) => a.length - b.length)[0] : notHome[0] ?? parts[0]).slice(0, 80);
 }
 
-export async function scanWebsite(website: string, maxPages = 15, opts: { googlePhone?: string; googleStreet?: string; deadlineMs?: number; onPage?: (url: string, title: string) => void } = {}): Promise<WebsiteScan> {
+export async function scanWebsite(website: string, maxPages = 15, opts: { googlePhone?: string; googleStreet?: string; deadlineMs?: number; onPage?: (url: string, title: string) => void; reach?: "local" | "online" } = {}): Promise<WebsiteScan> {
   const deadline = Date.now() + (opts.deadlineMs ?? 14_000);
   let origin: string;
   try {
@@ -339,7 +339,7 @@ export async function scanWebsite(website: string, maxPages = 15, opts: { google
     .filter((h) => !identity.name || h.toLowerCase() !== identity.name.toLowerCase())
     .slice(0, 8);
 
-  const checks = auditChecks({ origin, pages, blockedBots, hasSitemap: smUrls.length > 0, llms, identity, schemaComplete, homeMs, maxScripts, services, links: [...allLinks], google: opts });
+  const checks = auditChecks({ origin, pages, blockedBots, hasSitemap: smUrls.length > 0, llms, identity, schemaComplete, homeMs, maxScripts, services, links: [...allLinks], google: opts, reach: opts.reach });
   return { origin, pages, blockedBots, services, businessName: identity.name, identity, checks };
 }
 
@@ -365,6 +365,8 @@ export function auditChecks(x: {
   services: string[];
   links?: string[];             // internal links seen (pages exist even if we didn't read them)
   google?: { googlePhone?: string; googleStreet?: string };
+  /** Online businesses serve customers anywhere: no neighbourhood check for them. */
+  reach?: "local" | "online";
 }): SiteCheck[] {
   const { pages } = x;
   const home = pages[0];
@@ -417,6 +419,8 @@ export function auditChecks(x: {
   push(/testimonial|review|★|stars|what (our|my) (clients|customers|patients) say/i.test(all), "reviews-on-site", 5, "Reviews shown on your site", "Your site shows customer reviews.", "Your site doesn't show customer reviews. Quoting real reviews (with permission) gives AI proof you're good.");
   push(has(/about|our-story|team|who-we-are/), "about", 4, "About page", "You have an about page.", "No about page found. Who you are, how long you've served the area and your credentials build AI's trust in you.");
   push(has(/contact|get-in-touch|book|appointment/), "contact", 4, "Contact page", "You have a contact page.", "No contact page found.");
-  push(has(/area|location|serv(e|ing)|neighborhood|city|cities|near/) || /\bareas? (we )?serve|service areas?|serving\b/i.test(all), "areas", 6, "Areas you serve", "Your site says which areas you serve.", "Your site doesn't clearly say which neighbourhoods or towns you serve. AI matches 'near me' questions using exactly this.");
+  if (x.reach === "online")
+    push(/worldwide|international|globally|nationwide|countries|across the (us|usa|uk|eu|world)|ship(s|ping)? to|available in|customers (in|from|across)|clients (in|from|across)|anywhere in/i.test(all), "markets", 5, "Where your customers are", "Your site says where you serve customers.", "Your site doesn't say where your customers can be (worldwide, the US, the UK and Europe…). AI uses this to recommend you to people in those places.");
+  else push(has(/area|location|serv(e|ing)|neighborhood|city|cities|near/) || /\bareas? (we )?serve|service areas?|serving\b/i.test(all), "areas", 6, "Areas you serve", "Your site says which areas you serve.", "Your site doesn't clearly say which neighbourhoods or towns you serve. AI matches 'near me' questions using exactly this.");
   return c;
 }

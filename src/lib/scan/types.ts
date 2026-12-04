@@ -76,7 +76,7 @@ export type CheckId =
   | "https" | "ai-crawlers" | "sitemap" | "llms-txt" | "js-only" | "speed"
   | "titles" | "descriptions" | "h1" | "thin" | "viewport" | "alt-text" | "og"
   | "schema-local" | "schema-complete" | "faq" | "nap" | "phone-visible" | "service-pages"
-  | "reviews-on-site" | "about" | "contact" | "areas";
+  | "reviews-on-site" | "about" | "contact" | "areas" | "markets";
 
 export type SiteCheck = {
   id: CheckId;

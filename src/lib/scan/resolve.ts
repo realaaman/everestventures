@@ -117,6 +117,7 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
       googlePhone: input.placeId ? business.phone : undefined,
       googleStreet: input.placeId ? business.address : undefined,
       deadlineMs: opts.deadlineMs ?? 18_000,
+      reach: input.reach ?? business.reach,
     }).catch(() => null);
     if (w) {
       business.website ??= w.origin;
