@@ -11,7 +11,8 @@ import "@/components/landing/lively.css";
 const read = (f: string) =>
   readFileSync(path.join(process.cwd(), "src/components/landing", f), "utf8");
 // The demo film (film.html + public/ad-film.js) sits right after the stats.
-const markup = read("markup.html").replace("<!--FILM-->", read("film.html"));
+// The sample report preview follows the film.
+const markup = read("markup.html").replace("<!--FILM-->", read("film.html") + read("sample-report.html"));
 
 export default function Home() {
   return (
