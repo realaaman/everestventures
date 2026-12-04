@@ -168,3 +168,18 @@ describe("no false matches from place words", () => {
     expect(parseAnswer(hit, b)).toMatchObject({ targetNamed: true, targetPosition: 1 });
   });
 });
+
+import { buildPrompts as bp, isGenericCategory, isGenericQuestion } from "@/lib/scan/prompts";
+describe("vague business types", () => {
+  it("spots labels that say nothing about what's sold", () => {
+    for (const c of ["Local business", "Business", "Establishment", "Point of interest", "Company", "", undefined]) expect(isGenericCategory(c)).toBe(true);
+    for (const c of ["Dentist", "Virtual mailbox service", "Italian restaurant"]) expect(isGenericCategory(c)).toBe(false);
+  });
+  it("asks about the services instead of 'the best local business'", () => {
+    const qs = bp({ name: "The Residential Address", category: "Local business", city: "", country: "CA", services: ["Virtual mailboxes", "US residential address"] } as never);
+    expect(qs.length).toBeGreaterThan(3);
+    expect(qs.some((q) => isGenericQuestion(q.text))).toBe(false);
+    expect(qs[0].text.toLowerCase()).toContain("virtual mailboxes");
+    expect(qs.some((q) => /toronto/i.test(q.text))).toBe(false);
+  });
+});

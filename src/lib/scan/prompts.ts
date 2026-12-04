@@ -5,6 +5,13 @@ const URGENT = /dentist|dental|plumb|electric|locksmith|vet|animal hospital|hvac
 // Categories where families/kids are a common qualifier.
 const FAMILY = /dentist|dental|orthodont|pediatric|doctor|clinic|vet|daycare|tutor|swim|dance|martial|photograph/i;
 
+/** Labels that say nothing about what a business sells ("Local business", "Establishment"…). */
+export const isGenericCategory = (c?: string | null) =>
+  !c || /^(local |small |online )?(business(es)?|company|companies|establishment|point of interest|organi[sz]ation|corporation|store|shop|service|services|professional services?|enterprise|firm|place|website)$/i.test(c.trim());
+
+/** Questions that only make sense for a real business type; dropped when the type is unknown. */
+export const isGenericQuestion = (q: string) => /(local |small )?business(es)?/i.test(q);
+
 /** "Dentist" → "dentist"; "Italian Restaurant" → "italian restaurant". */
 function noun(category: string) {
   return category.trim().toLowerCase() || "business";
@@ -22,6 +29,8 @@ function plural(n: string) {
  * wired in (DataForSEO), so broad "best X in city" questions count most.
  */
 export function buildPrompts(b: Business, max = 10): Prompt[] {
+  // No real business type: ask about what they sell instead of "the best business".
+  if (isGenericCategory(b.category) && ownServices(b).length) return servicePrompts(b, max);
   const n = noun(b.category);
   const ns = plural(n);
   const city = b.city?.trim();
@@ -92,4 +101,18 @@ function dedupe(list: Prompt[], max: number) {
   return list
     .filter((p) => (seen.has(p.text.toLowerCase()) ? false : (seen.add(p.text.toLowerCase()), true)))
     .slice(0, max);
+}
+
+/** When we only know what they offer (not a category): one or two questions per service. */
+function servicePrompts(b: Business, max: number): Prompt[] {
+  const city = b.city?.trim();
+  const where = city ? ` in ${city}` : COUNTRY[b.country?.toUpperCase()] ? ` in ${COUNTRY[b.country.toUpperCase()]}` : "";
+  const list: Prompt[] = [];
+  ownServices(b).forEach((raw, i) => {
+    const s = raw.toLowerCase();
+    list.push({ text: `Where's the best place to get ${s}${where}?`, intent: "best", weight: i === 0 ? 1 : 0.8 });
+    list.push({ text: `Who do people recommend for ${s}${where}?`, intent: "recommend", weight: i === 0 ? 0.85 : 0.6 });
+    list.push({ text: `Most trusted ${s} provider${where} according to reviews`, intent: "trust", weight: 0.5 });
+  });
+  return dedupe(list, max);
 }

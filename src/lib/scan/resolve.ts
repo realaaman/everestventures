@@ -1,5 +1,7 @@
 import "server-only";
+import { inferCategory } from "./ai-prompts";
 import { businessProvider } from "./business";
+import { isGenericCategory } from "./prompts";
 import type { Business } from "./types";
 import { readIdentity, scanWebsite } from "./website";
 
@@ -103,6 +105,22 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
         checks: w.checks,
         error: w.error,
       };
+      // Read what they actually sell ("Local business" tells AI nothing), and
+      // whether customers are local at all: an online service with an office
+      // address shouldn't be asked about as "the best X in <that city>".
+      const home = w.pages[0];
+      const cityFromUser = Boolean(input.city?.trim());
+      if (home && (isGenericCategory(business.category) || !cityFromUser)) {
+        const found = await inferCategory(business, { title: home.title, description: home.description, h1: home.h1, text: home.text });
+        if (found) {
+          if (found.category && isGenericCategory(business.category)) business.category = found.category;
+          business.description ??= found.description || undefined;
+          if (found.reach === "online" && !cityFromUser) {
+            business.city = "";
+            business.neighborhood = undefined;
+          }
+        }
+      }
     }
   }
   return business;
