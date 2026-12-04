@@ -145,6 +145,25 @@ ${blocks}
   };
 }
 
+/* ------------------------------------------------------------ daily "done for you" email (Pro and up) */
+
+export function goalEmail(o: { site: string; url: string; business: string; done: string[] }) {
+  const list = o.done
+    .slice(0, 12)
+    .map((d) => `<div style="margin:0 0 10px;font-size:15px;line-height:1.5;color:#3D3A33"><span style="color:#2E9E6B;font-weight:700">&#10003;</span>&nbsp; ${esc(d)}</div>`)
+    .join("");
+  const n = o.done.length;
+  const body = `${h1(`Done for you today: ${esc(o.business)}`)}
+${p(`Visibloom finished ${n} thing${n > 1 ? "s" : ""} on your website today. Each one helps AI assistants and search engines understand and recommend you.`)}
+<div style="margin:0 0 18px;padding:18px 20px;background:#FBF7F2;border-radius:18px">${list}</div>
+<div style="margin:22px 0 6px">${btn(o.url, "See it on your dashboard")}</div>`;
+  return {
+    subject: `Done for you: ${n} update${n > 1 ? "s" : ""} for ${o.business}`,
+    html: layout({ site: o.site, preheader: o.done[0] ?? "Today's progress", body, footer: "You get this email on days Visibloom finishes work on your website. Your plan includes it." }),
+    text: `Done for you today: ${o.business}\n\n${o.done.map((d) => `- ${d}`).join("\n")}\n\nSee it on your dashboard: ${o.url}\n`,
+  };
+}
+
 /* ------------------------------------------------------------ sign-in emails (Supabase auth hook) */
 
 export type AuthAction = "magiclink" | "signup" | "invite" | "recovery" | "email_change" | "reauthentication";

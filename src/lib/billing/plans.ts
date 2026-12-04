@@ -21,7 +21,7 @@ export const PLANS: Record<PaidPlan, { name: string; month: number; year: number
     year: 124,
     credits: 5_000,
     blurb: "Track daily and get fixed for you.",
-    features: ["5,000 credits a month", "Everything in Starter", "Website on your own domain", "2 AI answer pages a month", "Weekly Google review & hours sync"],
+    features: ["5,000 credits a month", "Everything in Starter", "Website on your own domain", "20 SEO & AI answer pages a month", "Weekly Google review & hours sync", "Daily email of what we finished"],
   },
   growth: {
     name: "Growth",
@@ -29,7 +29,7 @@ export const PLANS: Record<PaidPlan, { name: string; month: number; year: number
     year: 249,
     credits: 12_000,
     blurb: "Several businesses, checked often.",
-    features: ["12,000 credits a month", "Everything in Pro", "8 AI answer pages a month", "FAQ re-tuned to what customers ask AI", "No Visibloom badge · priority support"],
+    features: ["12,000 credits a month", "Everything in Pro", "40 SEO & AI answer pages a month", "FAQ re-tuned to what customers ask AI", "No Visibloom badge · priority support"],
   },
   agency: {
     name: "Agency",
@@ -37,7 +37,7 @@ export const PLANS: Record<PaidPlan, { name: string; month: number; year: number
     year: 499,
     credits: 30_000,
     blurb: "For agencies and multi-location brands.",
-    features: ["30,000 credits a month", "Everything in Growth", "15 AI answer pages a month per business", "Client-ready reports", "Priority support"],
+    features: ["30,000 credits a month", "Everything in Growth", "60 SEO & AI answer pages a month per business", "Client-ready reports", "Priority support"],
   },
 };
 

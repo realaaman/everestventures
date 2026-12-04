@@ -2,6 +2,7 @@ import { askOne } from "@/lib/scan/pipeline";
 import { prepareScan } from "@/lib/scan/research";
 import { buildReport } from "@/lib/scan/score";
 import { failScan, finishScan, loadScan, markRunning, saveAnswer } from "@/lib/scan/store";
+import { automateSite } from "@/lib/sites/automation";
 import { inngest } from "./client";
 
 // Smoke-test job: proves the queue is wired end to end (send "system/ping").
@@ -61,4 +62,14 @@ export const runScanJob = inngest.createFunction(
   },
 );
 
-export const functions = [ping, runScanJob];
+// One site's daily autopilot run (Google sync, answer pages, FAQ, IndexNow,
+// the "done for you" email). Queued by the daily cron, a few at a time.
+export const automateSiteJob = inngest.createFunction(
+  { id: "site-automate", triggers: [{ event: "site/automate" }], retries: 1, concurrency: { limit: 5 } },
+  async ({ event, step }) => {
+    const siteId = (event.data as { siteId: string }).siteId;
+    return step.run("automate", () => automateSite(siteId));
+  },
+);
+
+export const functions = [ping, runScanJob, automateSiteJob];

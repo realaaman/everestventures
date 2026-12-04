@@ -13,6 +13,7 @@ import { aiConfigured, arr, obj, str, structured } from "./ai";
 import { GROUND_RULES, factSheet } from "./facts";
 import { excerpt, slugify } from "./generate";
 import { invalidateSite, locationFacts, logAutomation, publicUrl, sitesRoot, siteById } from "./store";
+import { sendGoalEmail } from "@/lib/email/goals";
 import { SITE_TIERS, tierOf, type Tier } from "./tiers";
 import type { ReviewPick, SiteContent, SiteRow, TopicPage } from "./types";
 
@@ -46,7 +47,9 @@ const PAGE_SCHEMA = obj({
 });
 
 export async function writeTopicPage(b: Business, prompt: string, existing: TopicPage[]): Promise<TopicPage> {
-  const system = `You write focused answer pages for a local business's website, each targeting one question customers ask AI assistants. The page should be the most useful, honest answer to that question for someone in this area, and make clear why this business is a good fit, using only what its facts and reviews show.
+  const system = `You write focused answer pages for a local business's website, each targeting one question customers ask AI assistants and search engines. The page should be the most useful, honest answer to that question for someone in this area, and make clear why this business is a good fit, using only what its facts and reviews show.
+- One question per page, tightly focused. Use the customer's own words: put the key phrase (service + place or situation) in the title, in the first sentence of the answer and in at least one heading, the way a person would naturally say it.
+- Answer first, then detail. Never repeat keywords unnaturally or pad the page: search engines penalise keyword stuffing and thin pages.
 ${GROUND_RULES}
 - Don't name or criticise competitors.
 - If reviewers don't mention something the question asks about, don't claim it; describe what the business does offer and suggest calling to ask.`;
@@ -55,6 +58,21 @@ ${GROUND_RULES}
   let slug = slugify(raw.title) || slugify(prompt) || "answer";
   for (let i = 2; taken.has(slug); i++) slug = `${slugify(raw.title).slice(0, 34)}-${i}`;
   return { ...raw, slug, prompt, createdAt: new Date().toISOString() };
+}
+
+/** More long-tail customer questions to write pages for, once the scan's own questions are covered. */
+export async function moreQuestions(b: Business, seeds: string[], taken: string[]): Promise<string[]> {
+  const system = `You list the exact questions real customers type into ChatGPT, Google and other AI assistants when looking for a business like this one.
+- Long-tail and specific: a service, a situation, a worry, a price or timing question, a comparison of options, or a place. One idea per question.
+- Natural wording, as a customer would type it. Only about services and places this business actually covers.
+- Never name this business or a competitor. No duplicates of the questions already covered.`;
+  const user = `${factSheet(b)}\n\nQuestions already covered (don't repeat or rephrase these):\n${[...seeds, ...taken].slice(0, 80).map((q) => `- ${q}`).join("\n")}`;
+  const out = await structured<{ questions: string[] }>(system, user, obj({ questions: arr(str("One customer question"), "25 new questions") }), "low");
+  const seen = new Set([...seeds, ...taken].map((q) => q.toLowerCase().trim()));
+  const name = b.name.toLowerCase();
+  return out.questions
+    .map((q) => q.replace(/\s+/g, " ").trim())
+    .filter((q) => q.length > 10 && q.length < 160 && !q.toLowerCase().includes(name) && !seen.has(q.toLowerCase()) && (seen.add(q.toLowerCase()), true));
 }
 
 /* ------------------------------------------------------------ Google sync */
@@ -146,20 +164,40 @@ export async function automateSite(siteId: string, opts: { force?: boolean } = {
     }
   }
 
-  // 2. A new AI answer page, if this month's allowance isn't used (spread out: at most one per run).
+  // 2. New answer pages, spread through the month: the questions AI doesn't
+  // name them for first, then a backlog of long-tail customer questions.
   const monthPages = content.pages.filter((p) => ago(p.createdAt) < 30 * DAY).length;
-  if (aiConfigured() && business && monthPages < T.pagesPerMonth) {
-    const target = promptsToWin(facts?.report ?? null, content.pages)[0];
-    if (target) {
+  const due = Math.min(T.pagesPerMonth - monthPages, Math.max(1, Math.ceil(T.pagesPerMonth / 25)), 3);
+  if (aiConfigured() && business && due > 0) {
+    const covered = new Set(content.pages.map((p) => p.prompt.toLowerCase()));
+    let queue = (content.topicQueue ?? []).filter((q) => !covered.has(q.toLowerCase()));
+    const targets = [...new Set([...promptsToWin(facts?.report ?? null, content.pages), ...queue])].slice(0, due);
+    if (targets.length < due || queue.length < 10) {
       try {
-        const page = await writeTopicPage(business, target, content.pages);
-        content = { ...content, pages: [...content.pages, page] };
-        actions.push(`Published answer page: "${page.title}"`);
-        changed.push(`/${page.slug}`);
+        const extra = await moreQuestions(business, facts?.prompts ?? [], [...content.pages.map((p) => p.prompt), ...queue]);
+        queue = [...queue, ...extra].slice(0, 80);
+        for (const q of extra) if (targets.length < due && !targets.includes(q)) targets.push(q);
       } catch (e) {
-        console.error("topic page failed", e);
+        console.error("question backlog failed", e);
       }
     }
+    const written = await Promise.allSettled(targets.map((t) => writeTopicPage(business!, t, content.pages)));
+    const pages: TopicPage[] = [];
+    for (const w of written) {
+      if (w.status === "rejected") {
+        console.error("topic page failed", w.reason);
+        continue;
+      }
+      // Slugs were picked independently: keep them unique.
+      let page = w.value;
+      const taken = new Set([...content.pages, ...pages].map((p) => p.slug));
+      for (let i = 2; taken.has(page.slug); i++) page = { ...page, slug: `${w.value.slug.slice(0, 40)}-${i}` };
+      pages.push(page);
+      actions.push(`Published answer page: "${page.title}"`);
+      changed.push(`/${page.slug}`);
+    }
+    const done = new Set(pages.map((p) => p.prompt.toLowerCase()));
+    content = { ...content, pages: [...content.pages, ...pages], topicQueue: queue.filter((q) => !done.has(q.toLowerCase())) };
   }
 
   // 3. FAQ re-tune (Growth, monthly).
@@ -185,6 +223,7 @@ export async function automateSite(siteId: string, opts: { force?: boolean } = {
   }
   await logAutomation(site, actions, patch);
   invalidateSite(site);
+  if (T.goalEmails) await sendGoalEmail(site, content.name, actions).catch((e) => console.error("goal email failed", e));
   return actions;
 }
 

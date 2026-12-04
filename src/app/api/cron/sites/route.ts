@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { queueConfigured } from "@/lib/scan/dispatch";
+import { inngest } from "@/inngest/client";
 import { sendWeeklyReports } from "@/lib/email/weekly";
 import { automateSite, dueTracking, trackLocation } from "@/lib/sites/automation";
 
@@ -26,9 +27,15 @@ export async function GET(req: NextRequest) {
     .eq("published", true)
     .in("locations.plan", ["starter", "pro", "growth", "agency"])
     .order("automated_at", { ascending: true, nullsFirst: true })
-    .limit(40);
+    .limit(queueConfigured() ? 1000 : 40);
   const automated: Record<string, string[]> = {};
-  for (const s of sites ?? []) {
+  const due = (sites ?? []).filter((s) => !s.automated_at || Date.now() - new Date(s.automated_at).getTime() >= 20 * 3600_000);
+  // With the job queue, every due site gets its own background run.
+  if (queueConfigured() && due.length) {
+    await inngest.send(due.map((s) => ({ name: "site/automate", data: { siteId: s.id }, id: `automate-${s.id}-${new Date().toISOString().slice(0, 10)}` })));
+    for (const s of due) automated[s.id] = ["queued"];
+  }
+  for (const s of queueConfigured() ? [] : due) {
     if (Date.now() - started > 200_000) break;
     if (s.automated_at && Date.now() - new Date(s.automated_at).getTime() < 20 * 3600_000) continue;
     automated[s.id] = await automateSite(s.id).catch((e) => (console.error("automation failed", s.id, e), ["failed"]));

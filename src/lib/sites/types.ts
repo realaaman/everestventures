@@ -98,6 +98,8 @@ export type SiteContent = {
   photoCount?: number;
   photoCredits?: string[];  // Google photo authors (attribution)
   pages: TopicPage[];
+  /** Customer questions waiting for an answer page (the autopilot's backlog). */
+  topicQueue?: string[];
   layout?: SiteLayout;
   style?: SiteStyle;
   media?: SiteMedia;

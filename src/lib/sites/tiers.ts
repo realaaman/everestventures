@@ -13,6 +13,7 @@ export const SITE_TIERS: Record<Tier, {
   pagesPerMonth: number;     // new AI answer pages written for prompts they're missing
   faqRefresh: boolean;       // re-tune the FAQ to what customers ask AI
   indexNow: boolean;         // ping search engines on every change
+  goalEmails: boolean;       // a daily email listing what autopilot finished
   features: string[];
 }> = {
   free: {
@@ -23,16 +24,18 @@ export const SITE_TIERS: Record<Tier, {
     pagesPerMonth: 0,
     faqRefresh: false,
     indexNow: false,
+    goalEmails: false,
     features: ["Free AI visibility report", "Website preview"],
   },
   starter: {
     publish: true,
     customDomain: false,
     trackEveryDays: 7,
-    syncEveryDays: 14,
+    syncEveryDays: null, // Starter: the scan and fix list show what to fix; no Google refresh
     pagesPerMonth: 1,
     faqRefresh: false,
     indexNow: true,
+    goalEmails: false,
     features: [
       "Website live on your Visibloom address",
       "AI visibility tracking on every engine",
@@ -46,15 +49,17 @@ export const SITE_TIERS: Record<Tier, {
     customDomain: true,
     trackEveryDays: 7,
     syncEveryDays: 7,
-    pagesPerMonth: 2,
+    pagesPerMonth: 20,
     faqRefresh: false,
     indexNow: true,
+    goalEmails: true,
     features: [
       "Website live on your own domain",
       "Weekly AI visibility tracking on every engine",
       "Competitor + source tracking",
       "Weekly review, rating & hours sync from Google",
-      "2 new AI answer pages a month",
+      "20 new SEO & AI answer pages a month",
+      "A daily email of everything we finished for you",
       "Schema, sitemap, llms.txt & instant indexing",
     ],
   },
@@ -63,13 +68,14 @@ export const SITE_TIERS: Record<Tier, {
     customDomain: true,
     trackEveryDays: 3,
     syncEveryDays: 2,
-    pagesPerMonth: 8,
+    pagesPerMonth: 40,
     faqRefresh: true,
     indexNow: true,
+    goalEmails: true,
     features: [
       "Everything in Pro",
       "AI visibility tracking every 3 days",
-      "8 new AI answer pages a month",
+      "40 new SEO & AI answer pages a month",
       "FAQ re-tuned to what customers ask AI",
       "Review sync every 2 days",
     ],
@@ -79,12 +85,13 @@ export const SITE_TIERS: Record<Tier, {
     customDomain: true,
     trackEveryDays: 3,
     syncEveryDays: 2,
-    pagesPerMonth: 15,
+    pagesPerMonth: 60,
     faqRefresh: true,
     indexNow: true,
+    goalEmails: true,
     features: [
       "Everything in Growth",
-      "15 new AI answer pages a month",
+      "60 new SEO & AI answer pages a month",
       "Client-ready reports",
     ],
   },
