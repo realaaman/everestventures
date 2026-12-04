@@ -10,7 +10,7 @@ import "@/components/landing/lively.css";
 // build time and prerendered as static HTML.
 const read = (f: string) =>
   readFileSync(path.join(process.cwd(), "src/components/landing", f), "utf8");
-// The demo film (film.html + public/film.js) sits right after the stats.
+// The demo film (film.html + public/ad-film.js) sits right after the stats.
 const markup = read("markup.html").replace("<!--FILM-->", read("film.html"));
 
 export default function Home() {
@@ -18,7 +18,7 @@ export default function Home() {
     <>
       <div dangerouslySetInnerHTML={{ __html: markup }} />
       <Script src="/landing.js" strategy="afterInteractive" />
-      <Script src="/film.js" strategy="afterInteractive" />
+      <Script src="/ad-film.js" strategy="afterInteractive" />
       <Script src="/lively.js" strategy="afterInteractive" />
     </>
   );

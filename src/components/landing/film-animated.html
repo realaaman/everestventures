@@ -1,0 +1,145 @@
+<!-- The previous animated demo film (driven by public/film.js), kept for reference. Not shown on the site; film.html replaced it with the Bloom video. -->
+<section id="demo" class="film-sec">
+  <div class="float3d" aria-hidden="true"><i class="o-sphere" style="--x:4%;--y:14%;--s:90px;--z:2"></i><i class="o-torus" style="--x:92%;--y:8%;--s:110px;--z:3"></i><i class="o-cube" style="--x:88%;--y:78%;--s:56px;--z:1.5"></i></div>
+  <div class="wrap">
+    <div class="sec-head"><span class="eyebrow">See it in action</span><h2>Watch a business go from invisible to recommended</h2><p>55 seconds, sound on. Tap a chapter to jump.</p></div>
+
+    <div class="film" id="film">
+      <div class="film-stage" id="filmStage">
+        <div class="film-canvas" id="filmCanvas">
+          <div class="fb" aria-hidden="true"><i class="fb-a"></i><i class="fb-b"></i><i class="fb-c"></i><i class="fs fs-1"></i><i class="fs fs-2"></i><i class="fs fs-3"></i></div>
+
+          <!-- 1 · the question -->
+          <div class="sc" data-start="0" data-end="7.5">
+            <div class="cap"><span>01 · The question</span><b>Your customers ask AI<br>who to call.</b></div>
+            <div class="chatwin cam-a">
+              <div class="cw-top"><i style="background:#10a37f"></i><i style="background:#4285F4"></i><i style="background:#1FB8CD"></i><span>AI assistant</span></div>
+              <div class="cw-q"><span class="type" style="--n:44;--d:2.4s;--at:.6s">Who&rsquo;s the best dentist near South Congress?</span></div>
+              <div class="cw-dots" style="--at:3s"><i></i><i></i><i></i></div>
+              <div class="cw-a" style="--at:3.9s">
+                <p style="--at:4s">Here are three well-reviewed options:</p>
+                <p style="--at:4.3s"><b>1.</b> Bright Smile Dental</p>
+                <p style="--at:4.7s"><b>2.</b> Congress Ave Dentistry</p>
+                <p style="--at:5.1s"><b>3.</b> Lone Star Family Dental</p>
+              </div>
+            </div>
+            <div class="stamp" style="--at:6.1s">Austin Dental Studio<br><b>not mentioned</b></div>
+          </div>
+
+          <!-- 2 · invisible -->
+          <div class="sc sc-dark" data-start="7.5" data-end="14">
+            <div class="cap cap-c"><span>02 · The problem</span><b>Most local businesses are invisible to AI.</b></div>
+            <div class="engines">
+              <div class="eng3d" style="--at:.4s"><i style="background:#10a37f">GPT</i><b>ChatGPT</b><span class="bad">Not named</span></div>
+              <div class="eng3d" style="--at:.8s"><i style="background:#4285F4">G</i><b>Gemini</b><span class="warn">Ranked #6</span></div>
+              <div class="eng3d" style="--at:1.2s"><i style="background:#1FB8CD">P</i><b>Perplexity</b><span class="bad">Not named</span></div>
+            </div>
+            <div class="ring ring-sm" style="--at:2.2s"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="rt"/><circle cx="60" cy="60" r="50" class="ra" data-score="s2"/></svg><b data-score="s2">0</b><span>AI visibility</span></div>
+          </div>
+
+          <!-- 3 · the scan -->
+          <div class="sc" data-start="14" data-end="23">
+            <div class="cap"><span>03 · The scan</span><b>Visibloom asks AI the real questions your customers ask.</b></div>
+            <div class="scanbox cam-b">
+              <div class="sb-logo" style="--at:.2s"><svg viewBox="0 0 64 56"><path d="M13 9 31 44" fill="none" stroke="#F2641E" stroke-width="16" stroke-linecap="round"/><path d="M51 9 36.5 40.5C33.8 46.4 26.5 47.6 22.5 43" fill="none" stroke="#FF8A3D" stroke-width="16" stroke-linecap="round"/></svg>Visibloom</div>
+              <div class="sb-input"><span class="type" style="--n:38;--d:1.7s;--at:.5s">maps.google.com &rsaquo; Austin Dental Studio</span><i class="sb-btn" style="--at:2.3s">Scan free</i></div>
+              <div class="sb-rows">
+                <div style="--at:3s"><i></i>&ldquo;best dentist near South Congress&rdquo;<em class="bad">competitor</em></div>
+                <div style="--at:3.5s"><i></i>&ldquo;emergency dentist Austin&rdquo;<em class="warn">#6</em></div>
+                <div style="--at:4s"><i></i>&ldquo;kid-friendly dentist Austin&rdquo;<em class="bad">missing</em></div>
+                <div style="--at:4.5s"><i></i>&ldquo;teeth whitening South Congress&rdquo;<em class="good">you &#10003;</em></div>
+              </div>
+            </div>
+            <div class="radar" style="--at:2.6s"><i></i><b class="rd-1">GPT</b><b class="rd-2">G</b><b class="rd-3">P</b></div>
+            <div class="ring ring-r" style="--at:5s"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="rt"/><circle cx="60" cy="60" r="50" class="ra" data-score="s3"/></svg><b data-score="s3">0</b><span>your score</span></div>
+          </div>
+
+          <!-- 4 · the fixes -->
+          <div class="sc" data-start="23" data-end="31">
+            <div class="cap"><span>04 · The fixes</span><b>Then we fix what&rsquo;s holding you back. Done for you.</b></div>
+            <div class="deck">
+              <div class="fx" style="--at:.4s;--k:0"><i class="fx-st" style="--ok:3.4s"></i>Add services &amp; hours to Google<em>High impact</em></div>
+              <div class="fx" style="--at:1.1s;--k:1"><i class="fx-st" style="--ok:4s"></i>Publish an FAQ page AI can quote<em>High impact</em></div>
+              <div class="fx" style="--at:1.8s;--k:2"><i class="fx-st" style="--ok:4.6s"></i>Match name &amp; address on 3 listings<em>Medium</em></div>
+              <div class="fx" style="--at:2.5s;--k:3"><i class="fx-st" style="--ok:5.2s"></i>Reply to 12 unanswered reviews<em>Medium</em></div>
+            </div>
+            <div class="sync" style="--at:5.8s"><b>&#10003; 4 fixes done</b><span>Google &middot; Apple Maps &middot; Bing &middot; Yelp in sync</span></div>
+          </div>
+
+          <!-- 5 · the website -->
+          <div class="sc sc-dark" data-start="31" data-end="40">
+            <div class="cap cap-c"><span>05 · The website</span><b>A beautiful site, built from your real reviews.</b></div>
+            <div class="browser">
+              <div class="br-top" style="--at:.1s"><i></i><i></i><i></i><span>austindental.visibloom.site</span></div>
+              <div class="br-body">
+                <div class="br-nav" style="--at:.4s"><b>Austin Dental Studio</b><span></span><span></span><span></span><i>Book a visit</i></div>
+                <div class="br-hero">
+                  <div><h5 style="--at:.8s">Gentle care your whole family will love</h5><p style="--at:1.1s">&#9733;&#9733;&#9733;&#9733;&#9733; 4.9 from 128 Google reviews</p><i style="--at:1.3s">Call now</i></div>
+                  <div class="br-pic" style="--at:1s"></div>
+                </div>
+                <div class="br-revs">
+                  <div style="--at:1.8s">&ldquo;So gentle with my kids&rdquo;<b>&#9733;&#9733;&#9733;&#9733;&#9733;</b></div>
+                  <div style="--at:2.1s">&ldquo;Same-day emergency slot&rdquo;<b>&#9733;&#9733;&#9733;&#9733;&#9733;</b></div>
+                  <div style="--at:2.4s">&ldquo;Best whitening in town&rdquo;<b>&#9733;&#9733;&#9733;&#9733;&#9733;</b></div>
+                </div>
+                <div class="br-faq" style="--at:2.9s"><span>Do you take new patients?</span><span>Do you offer emergency visits?</span></div>
+              </div>
+            </div>
+            <div class="chip-ai" style="--at:4.2s">&#10022; Structured so AI can quote it</div>
+          </div>
+
+          <!-- 6 · the win -->
+          <div class="sc" data-start="40" data-end="49">
+            <div class="cap"><span>06 · The result</span><b>Now AI recommends <em>you</em>.</b></div>
+            <div class="chatwin cam-c">
+              <div class="cw-top"><i style="background:#10a37f"></i><i style="background:#4285F4"></i><i style="background:#1FB8CD"></i><span>AI assistant</span></div>
+              <div class="cw-q"><span class="type" style="--n:44;--d:1.6s;--at:.4s">Who&rsquo;s the best dentist near South Congress?</span></div>
+              <div class="cw-a" style="--at:2.6s">
+                <p style="--at:2.7s">The top pick nearby is:</p>
+                <p class="win" style="--at:3s"><b>1.</b> Austin Dental Studio <span>&#9733; 4.9</span><small>Praised for gentle care and same-day emergency visits.</small></p>
+                <p style="--at:3.6s"><b>2.</b> Bright Smile Dental</p>
+              </div>
+            </div>
+            <div class="ring ring-r" style="--at:3.2s"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="rt"/><circle cx="60" cy="60" r="50" class="ra" data-score="s6"/></svg><b data-score="s6">42</b><span>your score</span></div>
+            <div class="toasts">
+              <div style="--at:6s"><i>&#128222;</i><b>New call</b><span>from AI search</span></div>
+              <div style="--at:6.6s"><i>&#10022;</i><b>ChatGPT</b><span>recommended you</span></div>
+            </div>
+            <canvas class="film-confetti" data-at="5.2"></canvas>
+          </div>
+
+          <!-- 7 · end card -->
+          <div class="sc sc-end" data-start="49" data-end="55">
+            <div class="end">
+              <div class="end-logo" style="--at:.1s"><svg viewBox="0 0 64 56"><path d="M13 9 31 44" fill="none" stroke="#F2641E" stroke-width="16" stroke-linecap="round"/><path d="M51 9 36.5 40.5C33.8 46.4 26.5 47.6 22.5 43" fill="none" stroke="#FF8A3D" stroke-width="16" stroke-linecap="round"/></svg>Visibloom</div>
+              <b style="--at:.5s">Be the business AI recommends.</b>
+              <a href="/scan" class="end-cta" style="--at:1s">Scan your business free &rarr;</a>
+              <small style="--at:1.4s">Illustrative demo with an example business.</small>
+            </div>
+          </div>
+        </div>
+
+        <button class="film-poster" id="filmPoster" aria-label="Play the demo">
+          <span class="fp-play"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+          <span class="fp-txt"><b>Watch the demo</b><span>55 seconds &middot; sound on &#128266;</span></span>
+        </button>
+      </div>
+
+      <div class="film-bar">
+        <button id="filmPlay" class="fbtn" aria-label="Play or pause"></button>
+        <div class="film-chapters" id="filmChapters">
+          <button data-t="0"><i></i><span>Question</span></button>
+          <button data-t="7.5"><i></i><span>Problem</span></button>
+          <button data-t="14"><i></i><span>Scan</span></button>
+          <button data-t="23"><i></i><span>Fixes</span></button>
+          <button data-t="31"><i></i><span>Website</span></button>
+          <button data-t="40"><i></i><span>Result</span></button>
+          <button data-t="49"><i></i><span>Start</span></button>
+        </div>
+        <span class="film-time" id="filmTime">0:00</span>
+        <button id="filmMute" class="fbtn" aria-label="Mute"></button>
+        <button id="filmFull" class="fbtn" aria-label="Full screen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
