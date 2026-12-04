@@ -15,6 +15,8 @@ export type BusinessInput = {
   services?: string[];
   city?: string;
   region?: string;
+  /** The city was prefilled from their website rather than typed by them. */
+  cityFromSite?: boolean;
 };
 
 export const clean = (v: unknown, max = 200) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : undefined);
@@ -31,6 +33,7 @@ export function businessInput(body: Record<string, unknown>): BusinessInput {
     services: Array.isArray(body.services) ? body.services.map((s) => clean(s, 80)).filter((s): s is string => Boolean(s)).slice(0, 8) : undefined,
     city: typeof body.city === "string" ? body.city.trim().slice(0, 80) : undefined,
     region: clean(body.region, 40),
+    cityFromSite: body.cityFromSite === true,
   };
 }
 
@@ -109,7 +112,7 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
       // whether customers are local at all: an online service with an office
       // address shouldn't be asked about as "the best X in <that city>".
       const home = w.pages[0];
-      const cityFromUser = Boolean(input.city?.trim());
+      const cityFromUser = Boolean(input.city?.trim()) && !input.cityFromSite;
       if (home && (isGenericCategory(business.category) || !cityFromUser)) {
         const found = await inferCategory(business, { title: home.title, description: home.description, h1: home.h1, text: home.text });
         if (found) {
@@ -122,6 +125,13 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
         }
       }
     }
+  }
+  // No website (or it couldn't be read) and Google only says "business":
+  // work out what they do from their reviews and description instead.
+  if (isGenericCategory(business.category) && (business.reviews?.length || business.description)) {
+    const found = await inferCategory(business);
+    if (found?.category) business.category = found.category;
+    if (found?.description) business.description ??= found.description;
   }
   return business;
 }

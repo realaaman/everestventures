@@ -183,3 +183,11 @@ describe("vague business types", () => {
     expect(qs.some((q) => /toronto/i.test(q.text))).toBe(false);
   });
 });
+
+describe("city read off the website", () => {
+  it("is marked so the scan can drop it for online businesses", async () => {
+    const { businessInput } = await import("@/lib/scan/resolve");
+    expect(businessInput({ website: "https://x.com", city: "Toronto", cityFromSite: true }).cityFromSite).toBe(true);
+    expect(businessInput({ website: "https://x.com", city: "Toronto" }).cityFromSite).toBe(false);
+  });
+});

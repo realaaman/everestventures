@@ -28,6 +28,8 @@ type About = {
   services: string[];
   city: string;
   region: string;
+  /** The city was read off their website, not typed: the scan may drop it for online businesses. */
+  cityFromSite?: boolean;
 };
 type Rival = { name: string; website?: string; why?: string; source: "ai" | "you" };
 type Q = { id: string; text: string; intent: string; weight: number; basis: string; on: boolean; mine?: boolean };
@@ -330,7 +332,7 @@ function AboutStep({ engines, onDone, initial, banner }: { engines: EngineId[]; 
           </ul>
           {website && siteBiz && q.trim().length >= 2 && (
             <button
-              onClick={() => setForm({ ...blank, website, name: siteBiz.name, description: siteBiz.category, city: siteBiz.city, region: siteBiz.region })}
+              onClick={() => setForm({ ...blank, website, name: siteBiz.name, description: siteBiz.category, city: siteBiz.city, region: siteBiz.region, cityFromSite: Boolean(siteBiz.city) })}
               className="mt-3 flex w-full items-center gap-4 rounded-2xl border border-dashed border-ink/20 bg-card/60 p-4 text-left transition hover:border-accent"
             >
               <Favicon domain={hostOf(website)} name={siteBiz.name || hostOf(website)} className="size-10" />
@@ -442,7 +444,7 @@ function AboutForm({ form, setForm, onBack, onDone, banner }: { form: About; set
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block">
               <span className={label}>City {opt}</span>
-              <input className={`${field} h-13 py-3`} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Empty if you serve everyone online" maxLength={80} />
+              <input className={`${field} h-13 py-3`} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value, cityFromSite: false })} placeholder="Empty if you serve everyone online" maxLength={80} />
             </label>
             <label className="block">
               <span className={label}>State or country {opt}</span>

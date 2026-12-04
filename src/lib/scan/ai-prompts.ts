@@ -87,7 +87,7 @@ const CATEGORY_SCHEMA = obj({
  * Google or the website gave only a vague label ("Local business"): work out
  * the real one from the website, so the questions are about what they sell.
  */
-export async function inferCategory(b: Business, site: { title?: string; description?: string; h1?: string[]; text?: string }): Promise<{ category: string | null; description: string; reach: "local" | "online" } | null> {
+export async function inferCategory(b: Business, site: { title?: string; description?: string; h1?: string[]; text?: string } = {}): Promise<{ category: string | null; description: string; reach: "local" | "online" } | null> {
   if (!aiConfigured()) return null;
   const facts = [
     `Name: ${b.name}`,
@@ -97,10 +97,12 @@ export async function inferCategory(b: Business, site: { title?: string; descrip
     site.h1?.length && `Main headings: ${site.h1.slice(0, 4).join(" | ")}`,
     b.services?.length && `Services listed: ${b.services.join("; ")}`,
     site.text && `Homepage text: ${site.text.slice(0, 1500)}`,
+    b.description && `Description: ${b.description}`,
+    b.reviews?.length && `What customers wrote: ${b.reviews.slice(0, 5).map((r) => r.text.slice(0, 300)).join(" / ")}`,
   ].filter(Boolean).join("\n");
   try {
     const r = await Promise.race([
-      structured<{ category: string; description: string; reach: "local" | "online" }>("You classify businesses from their website so we know what customers search for to find them. Be specific and concrete. Use only what the website says.", facts, CATEGORY_SCHEMA, "low"),
+      structured<{ category: string; description: string; reach: "local" | "online" }>("You classify businesses from what we know about them (website, description, customer reviews, name) so we know what customers search for to find them. Be specific and concrete. Use only the facts given; if they say nothing about what the business does, answer with the most likely type from the name only when the name makes it obvious, otherwise \"business\".", facts, CATEGORY_SCHEMA, "low"),
       new Promise<never>((_, no) => setTimeout(() => no(new Error("category timed out")), 20_000)),
     ]);
     const category = r.category?.trim().replace(/[."]+$/, "");
