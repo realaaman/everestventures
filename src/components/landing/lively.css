@@ -59,8 +59,3 @@
 
 @media (max-width:700px){.float3d i{width:calc(var(--s)*.7);height:calc(var(--s)*.7)}.float3d .o-cube{display:none}.hero .o-sphere{left:86%;top:2%}.hero .o-torus{left:-6%;top:62%}}
 @media (prefers-reduced-motion:reduce){.float3d i::before,.watch-demo .wd-play::after{animation:none}.lv-in{opacity:1;transform:none}.lv-tilt{transform:none}}
-
-/* promise cards (replaced the placeholder testimonials) */
-.promise b{display:block;margin-top:14px;font:800 17px var(--disp);letter-spacing:-.01em}
-.promise p{margin-top:8px}
-.pr-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;font-size:20px;color:#fff;background:radial-gradient(circle at 32% 28%,#FFB27A,#F2641E 60%,#B9460F);box-shadow:0 10px 22px -10px rgba(242,100,30,.8),inset 0 -3px 6px rgba(0,0,0,.15)}
