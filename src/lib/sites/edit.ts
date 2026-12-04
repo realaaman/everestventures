@@ -1,4 +1,5 @@
 import { BLOCK_TYPES, FONTS, isBlockKey, isHex, isSectionId } from "./sections";
+import { VARIANT_OPTIONS, type Variants } from "./presets";
 import type { BlockKey, CustomBlock, SectionId, SectionLook, SiteContent } from "./types";
 
 // What a client (or the AI, on their behalf) may change in a site's content.
@@ -69,6 +70,7 @@ export function applyContentEdit(current: SiteContent, c: Record<string, unknown
       accent: isHex(style.accent) ? style.accent.toUpperCase() : undefined,
       font: typeof style.font === "string" && style.font in FONTS ? (style.font as keyof typeof FONTS) : undefined,
       buttons: ["pill", "rounded", "square"].includes(style.buttons as string) ? (style.buttons as "pill") : undefined,
+      variants: cleanVariants(style.variants),
     };
   }
   const media = c.media as Record<string, unknown> | undefined;
@@ -116,4 +118,14 @@ function cleanBlock(v: unknown): CustomBlock | null {
     case "steps":
       return { id, type: "steps", title, items: items(8).map((x) => ({ name: s(x.name, 80) ?? "", detail: s(x.detail, 300) ?? "" })) };
   }
+}
+
+function cleanVariants(v: unknown): Partial<Variants> | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const out: Record<string, string> = {};
+  for (const [part, opts] of Object.entries(VARIANT_OPTIONS)) {
+    const pick = (v as Record<string, unknown>)[part];
+    if (typeof pick === "string" && opts.some((o) => o.id === pick)) out[part] = pick;
+  }
+  return Object.keys(out).length ? (out as Partial<Variants>) : undefined;
 }

@@ -20,6 +20,21 @@ export type Variants = {
 
 export type VariantPart = keyof Variants;
 
+/** Every layout a part of the page can take, with the name the studio shows. */
+export const VARIANT_OPTIONS: { [K in VariantPart]: { id: Variants[K]; name: string }[] } = {
+  header: [{ id: "bar", name: "Classic bar" }, { id: "center", name: "Name in the middle" }, { id: "float", name: "Floating" }, { id: "split", name: "With info strip" }],
+  hero: [{ id: "split", name: "Words + photo" }, { id: "cover", name: "Full-screen photo" }, { id: "center", name: "Centred + wide photo" }, { id: "stack", name: "Huge headline" }, { id: "card", name: "Photo with card" }, { id: "poster", name: "Bold poster" }],
+  intro: [{ id: "stats", name: "Numbers" }, { id: "marquee", name: "Scrolling ticker" }, { id: "quote", name: "Big review quote" }],
+  services: [{ id: "cards", name: "Cards" }, { id: "list", name: "Numbered list" }, { id: "menu", name: "Menu" }, { id: "tiles", name: "Colour tiles" }, { id: "columns", name: "Columns" }],
+  reviews: [{ id: "cards", name: "Cards" }, { id: "wall", name: "Wall" }, { id: "spotlight", name: "Spotlight" }, { id: "marquee", name: "Scrolling" }, { id: "band", name: "Dark band" }],
+  about: [{ id: "split", name: "Text + reasons" }, { id: "photo", name: "Photo + text" }, { id: "statement", name: "Big statement" }],
+  highlights: [{ id: "icons", name: "Icons" }, { id: "numbers", name: "Big numbers" }, { id: "chips", name: "Soft cards" }],
+  gallery: [{ id: "grid", name: "Grid" }, { id: "strip", name: "Scrolling strip" }, { id: "mosaic", name: "Mosaic" }],
+  faq: [{ id: "accordion", name: "Simple list" }, { id: "twocol", name: "Two columns" }],
+  contact: [{ id: "split", name: "Info + map" }, { id: "card", name: "Card" }, { id: "band", name: "Dark band" }],
+  cta: [{ id: "band", name: "Colour band" }, { id: "card", name: "Card" }, { id: "split", name: "Split line" }],
+};
+
 export type Recipe = {
   name: string;
   style: string;

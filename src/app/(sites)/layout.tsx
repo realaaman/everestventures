@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { siteFontVars } from "@/lib/sites/fonts";
 import "./sites.css";
+import "./compose.css";
 
 export const metadata: Metadata = { robots: { index: true, follow: true } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };

@@ -1,10 +1,11 @@
+import { PRESET_IDS, RECIPES, isPreset } from "./presets";
 import type { TemplateId } from "./types";
 
 // Each design has its own type system and three hand-tuned palettes.
 // Variables: bg, surface, ink, muted, line, accent, accentInk (text on accent), deep (dark band), deepInk.
 export type Palette = { id: string; name: string; vars: Record<"bg" | "surface" | "ink" | "muted" | "line" | "accent" | "accentInk" | "deep" | "deepInk", string> };
 
-export const TEMPLATES: Record<TemplateId, { name: string; style: string; bestFor: string; palettes: Palette[] }> = {
+const CLASSIC: Record<"atelier" | "clarity" | "forge" | "hearth", { name: string; style: string; bestFor: string; palettes: Palette[] }> = {
   atelier: {
     name: "Atelier",
     style: "Editorial luxury: big serif type, generous space, magazine rhythm.",
@@ -47,7 +48,23 @@ export const TEMPLATES: Record<TemplateId, { name: string; style: string; bestFo
   },
 };
 
+export type TemplateInfo = { name: string; style: string; bestFor: string; palettes: Palette[]; tags: string[] };
+
+const CLASSIC_TAGS: Record<keyof typeof CLASSIC, string[]> = {
+  atelier: ["salon", "spa", "restaurant", "boutique", "studio"],
+  clarity: ["dent", "clinic", "law", "account", "agency"],
+  forge: ["plumb", "electric", "roof", "auto", "mover"],
+  hearth: ["cafe", "bakery", "pet", "family", "florist"],
+};
+
+/** Every design: the four originals plus the library (presets.ts). */
+export const TEMPLATES = {
+  ...Object.fromEntries(Object.entries(CLASSIC).map(([id, t]) => [id, { ...t, tags: CLASSIC_TAGS[id as keyof typeof CLASSIC] }])),
+  ...Object.fromEntries(PRESET_IDS.map((id) => [id, { name: RECIPES[id].name, style: RECIPES[id].style, bestFor: RECIPES[id].bestFor, palettes: RECIPES[id].palettes, tags: RECIPES[id].tags }])),
+} as Record<TemplateId, TemplateInfo>;
+
 export const TEMPLATE_IDS = Object.keys(TEMPLATES) as TemplateId[];
+export { isPreset };
 export const isTemplate = (v: unknown): v is TemplateId => typeof v === "string" && v in TEMPLATES;
 
 export function paletteOf(t: TemplateId, id: string): Palette {
@@ -57,6 +74,9 @@ export function paletteOf(t: TemplateId, id: string): Palette {
 /** A sensible first design for the business's category. */
 export function suggestTemplate(category: string): TemplateId {
   const c = category.toLowerCase();
+  // The library first: the design whose tags match the category best.
+  const hit = PRESET_IDS.find((id) => RECIPES[id].tags.some((t) => c.includes(t)));
+  if (hit) return hit;
   if (/(plumb|electric|roof|hvac|heating|cool|mechanic|auto|repair|mover|moving|contractor|construct|locksmith|pest|landscap|clean|paint|garage|towing|tire)/.test(c)) return "forge";
   if (/(dent|clinic|doctor|medical|physio|therap|chiro|law|attorney|account|tax|insur|vet|optom|pharm|orthodont|dermat|consult|real estate|financ)/.test(c)) return "clarity";
   if (/(cafe|café|coffee|bake|bakery|pet|groom|florist|flower|daycare|child|kid|ice cream|dessert|tea|deli|pizza)/.test(c)) return "hearth";

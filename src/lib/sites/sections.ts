@@ -1,3 +1,4 @@
+import { PRESET_IDS, RECIPES, type PresetId } from "./presets";
 import type { BlockKey, CustomBlock, FontPair, SectionId, SiteContent, TemplateId } from "./types";
 
 // What each design puts on its home page, in its own default order.
@@ -15,12 +16,13 @@ export const SECTION_LABELS: Record<SectionId | "hero", { name: string; hint: st
   cta: { name: "Closing call to action", hint: "One last nudge to call or book." },
 };
 
-export const TEMPLATE_SECTIONS: Record<TemplateId, SectionId[]> = {
+export const TEMPLATE_SECTIONS = {
+  ...(Object.fromEntries(PRESET_IDS.map((id) => [id, RECIPES[id].order])) as Record<PresetId, SectionId[]>),
   atelier: ["intro", "about", "highlights", "services", "gallery", "reviews", "faq", "contact"],
   clarity: ["intro", "services", "about", "reviews", "faq", "contact", "cta"],
   forge: ["intro", "services", "highlights", "reviews", "about", "faq", "contact", "cta"],
   hearth: ["highlights", "about", "services", "gallery", "reviews", "faq", "contact"],
-};
+} as Record<TemplateId, SectionId[]>;
 
 /** Sections this design shows plus the client's own blocks, in the client's order. */
 export function sectionOrder(t: TemplateId, c: Pick<SiteContent, "layout" | "blocks">): BlockKey[] {

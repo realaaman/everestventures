@@ -1,6 +1,8 @@
 // A business's review-built website: what's on it and how it looks.
 
-export type TemplateId = "atelier" | "clarity" | "forge" | "hearth";
+import type { PresetId, Variants } from "./presets";
+
+export type TemplateId = "atelier" | "clarity" | "forge" | "hearth" | PresetId;
 
 export type ReviewPick = {
   author?: string;   // as Google shows it
@@ -44,6 +46,8 @@ export type SiteStyle = {
   accent?: string;                       // #rrggbb, overrides the palette's accent
   font?: FontPair;                       // overrides the design's fonts
   buttons?: "pill" | "rounded" | "square";
+  /** Per-section layout picks for the library designs (overrides the design's own). */
+  variants?: Partial<Variants>;
 };
 
 /** Photos the client uploaded (public URLs in our storage). */
