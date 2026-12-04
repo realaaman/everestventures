@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Logo } from "@/components/app/logo";
 import { BloomMascot, type ExampleAnswer, type HistoryPoint } from "@/components/report/overview";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
-import type { FixStatus } from "./actions";
+import { removeDemoClient, type FixStatus } from "./actions";
 import { TodaysBrief, TrafficCard } from "./brief";
 import type { Brief } from "@/lib/brief";
 import type { Traffic } from "@/lib/traffic";
@@ -389,6 +389,17 @@ function TopBar({ name, email, role, clients, selected, scans, view, credits, on
     }
   };
 
+  const removeDemo = async () => {
+    if (!selected || !confirm(`Remove “${selected.name}”? It's a made-up demo business, so nothing real is lost.`)) return;
+    setBusy(true);
+    const r = await removeDemoClient(selected.id);
+    setBusy(false);
+    if (r.ok) {
+      router.push("/dashboard");
+      router.refresh();
+    } else setErr("Couldn’t remove it.");
+  };
+
   const display = name || email.split("@")[0];
   return (
     <header className="sticky top-0 z-30 bg-[#FBF7F2]/80 backdrop-blur-md">
@@ -409,7 +420,12 @@ function TopBar({ name, email, role, clients, selected, scans, view, credits, on
         </button>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          {view === "visibility" && selected && (
+          {view === "visibility" && selected?.placeId?.startsWith("sample-") && (
+            <button onClick={removeDemo} disabled={busy} className="hidden h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold hover:border-bad/40 hover:text-bad disabled:opacity-60 sm:inline-flex" title="This business was made up for the demo">
+              Demo business · Remove
+            </button>
+          )}
+          {view === "visibility" && selected && !selected.placeId?.startsWith("sample-") && (
             <button onClick={rescan} disabled={busy || running} className="hidden h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-60 sm:inline-flex">
               <svg viewBox="0 0 24 24" className={`size-4 ${busy ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
                 <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" />

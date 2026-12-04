@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { Reveal, confetti } from "@/components/app/motion";
@@ -34,6 +35,9 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
   const [data, setData] = useState<Data | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [tick, setTick] = useState(0);
+  const router = useRouter();
+  const [rescanning, setRescanning] = useState(false);
+  const [rescanErr, setRescanErr] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0); // bump to fetch again (after the email unlocks the report)
   const sound = useSyncExternalStore(subscribeSound, readSound, () => false);
   const celebrated = useRef(false);
@@ -133,15 +137,40 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
 
   const progressOf = (e: EngineId) => ({ got: data.grid.reduce((s, g) => s + (g.cells[e]?.done ?? 0), 0), need: data.grid.length * runs });
   const actionHref = data.full ? "/dashboard" : saveHref;
+  // Owners can ask every AI again from here (same questions, so results compare).
+  const canRescan = signedIn && data.full && Boolean(b.placeId) && !b.placeId!.startsWith("sample-") && data.status !== "running" && data.status !== "queued";
+  const rescan = async () => {
+    setRescanning(true);
+    setRescanErr(null);
+    try {
+      const res = await fetch("/api/scans", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ placeId: b.placeId }) });
+      const d = (await res.json()) as { token?: string; error?: string; needCredits?: boolean };
+      if (d.token) router.push(`/scan/${d.token}`);
+      else if (d.needCredits) router.push("/dashboard?view=billing&need=credits");
+      else setRescanErr(d.error ?? "Couldn’t start a scan.");
+    } catch {
+      setRescanErr("Couldn’t start a scan.");
+    }
+    setRescanning(false);
+  };
 
   return (
     <div className="relative space-y-6">
-      <ReportBar date={data.createdAt} full={data.full} />
+      <ReportBar date={data.createdAt} full={data.full} onRescan={canRescan ? rescan : undefined} rescanning={rescanning} />
+      {rescanErr && <p className="rounded-2xl bg-bad/10 px-4 py-2.5 text-sm font-medium text-bad">{rescanErr}</p>}
 
       {data.sample && (
         <Reveal className="rounded-2xl border border-[#d9c6ee] bg-lilac/70 px-5 py-3 text-sm">
           <b>Demo scan with sample answers.</b> The AI engines aren&rsquo;t connected yet, so these answers are
           simulated to show how the report works. They are not what AI really says about this business.
+          {canRescan && (
+            <button onClick={rescan} disabled={rescanning} className="ml-1 font-semibold text-accent underline underline-offset-2 disabled:opacity-60">
+              {rescanning ? "Starting a real scan…" : "Run a real scan now →"}
+            </button>
+          )}
+          {!canRescan && b.placeId?.startsWith("sample-") && (
+            <Link href="/scan" className="ml-1 font-semibold text-accent underline underline-offset-2">Scan your real business →</Link>
+          )}
         </Reveal>
       )}
 

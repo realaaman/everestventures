@@ -41,6 +41,9 @@ export class ResolveError extends Error {
 /** Google listing or website → the business, enriched with what its website says. */
 export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?: number } = {}): Promise<Business> {
   let business: Business;
+  if (input.placeId?.startsWith("sample-")) {
+    throw new ResolveError("This is a made-up demo business from before Google was connected, so it can't be scanned for real. Remove it and add your real business instead.", 422);
+  }
   if (input.placeId) {
     try {
       business = await businessProvider().details(input.placeId);

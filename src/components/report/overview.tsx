@@ -27,7 +27,7 @@ export function scoreLabel(s: number) {
 
 /* ------------------------------------------------------------------ header */
 
-export function ReportBar({ date, full }: { date?: string; full: boolean }) {
+export function ReportBar({ date, full, onRescan, rescanning }: { date?: string; full: boolean; onRescan?: () => void; rescanning?: boolean }) {
   const d = date ? new Date(date) : null;
   return (
     <div className="flex items-center justify-between gap-3 border-b border-line/80 pb-4">
@@ -40,6 +40,14 @@ export function ReportBar({ date, full }: { date?: string; full: boolean }) {
           <GiftIcon />
           {full ? "Full report" : "Free report"}
         </span>
+        {onRescan && (
+          <button onClick={onRescan} disabled={rescanning} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-60 sm:text-sm">
+            <svg viewBox="0 0 24 24" className={`size-4 ${rescanning ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+              <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" />
+            </svg>
+            {rescanning ? "Starting…" : "Re-scan"}
+          </button>
+        )}
       </div>
     </div>
   );
