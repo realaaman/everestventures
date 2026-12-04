@@ -11,7 +11,14 @@ export function LoginForm() {
   const next = params.get("next") ?? "/dashboard";
   const [email, setEmail] = useState("");
   const [state, setState] = useState<State>(
-    params.get("error") ? { kind: "error", message: "That sign-in link didn’t work. Please request a new one." } : { kind: "idle" },
+    params.get("error")
+      ? {
+          kind: "error",
+          message:
+            "That sign-in didn’t work. Please try again." +
+            (params.get("reason") ? ` (${params.get("reason")!.slice(0, 160)})` : ""),
+        }
+      : { kind: "idle" },
   );
 
   const callback = () =>

@@ -8,10 +8,16 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const next = safeNext(searchParams.get("next"));
 
+  // Why it failed, kept short: Google or Supabase errors arrive as
+  // ?error_description=…; a failed code exchange has its own message.
+  let reason = searchParams.get("error_description") ?? searchParams.get("error") ?? "";
   if (code) {
     const supabase = await supabaseServer();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(`${origin}${next}`);
+    reason = error.message;
   }
-  return NextResponse.redirect(`${origin}/login?error=link`);
+  console.error("auth callback failed:", reason || "no code");
+  const why = reason ? `&reason=${encodeURIComponent(reason.slice(0, 160))}` : "";
+  return NextResponse.redirect(`${origin}/login?error=link${why}`);
 }
