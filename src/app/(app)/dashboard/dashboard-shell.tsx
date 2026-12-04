@@ -196,7 +196,7 @@ export function DashboardShell(p: Props) {
           ) : view === "visibility" ? (
             <LocationView scans={p.scans} report={p.report} business={p.business} engines={p.engines} history={p.history} example={p.example} fixes={p.fixes} setFixStatus={p.setFixStatus} />
           ) : view === "clients" ? (
-            <ClientsView clients={p.clients} />
+            <ClientsView clients={p.clients} canDelete={p.role === "owner"} />
           ) : view === "reports" ? (
             <RecentReports clients={p.clients} title="Every report" />
           ) : view === "competitors" ? (

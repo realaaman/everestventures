@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { Reveal } from "@/components/app/motion";
 import { ENGINE_SHORT, type EngineId } from "@/lib/scan/types";
+import { deleteClient } from "./actions";
 import type { Client, DashScan } from "./types";
 
 // Agency-style overview across every client (location) in the org, built only
@@ -464,7 +466,22 @@ function StatusPill({ status, sample }: { status: string; sample: boolean }) {
 
 /* ------------------------------------------------------------- clients */
 
-export function ClientsView({ clients }: { clients: Client[] }) {
+export function ClientsView({ clients, canDelete = false }: { clients: Client[]; canDelete?: boolean }) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const remove = async (c: Client) => {
+    if (
+      !confirm(
+        `Delete “${c.name}”?\n\nThis permanently removes its scans, reports, tasks and website. It can’t be undone.`,
+      )
+    )
+      return;
+    setDeleting(c.id);
+    const r = await deleteClient(c.id);
+    setDeleting(null);
+    if (r.ok) router.refresh();
+    else alert(r.error ?? "Couldn’t delete it.");
+  };
   return (
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {clients.map((c, i) => {
@@ -514,6 +531,19 @@ export function ClientsView({ clients }: { clients: Client[] }) {
                 <Link href={`/scan/${c.scans[0].share_token}`} className="inline-flex h-9 flex-1 items-center justify-center rounded-full border border-line bg-white text-sm font-semibold hover:border-accent/50">
                   Latest report
                 </Link>
+              )}
+              {canDelete && (
+                <button
+                  onClick={() => remove(c)}
+                  disabled={deleting === c.id}
+                  className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-muted hover:border-bad/40 hover:text-bad disabled:opacity-50"
+                  aria-label={`Delete ${c.name}`}
+                  title="Delete client"
+                >
+                  <svg viewBox="0 0 24 24" className={`size-4 ${deleting === c.id ? "animate-pulse" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                  </svg>
+                </button>
               )}
             </div>
           </Reveal>
