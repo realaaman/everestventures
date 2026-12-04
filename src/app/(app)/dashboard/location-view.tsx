@@ -18,6 +18,7 @@ import {
 } from "@/components/report/overview";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
 import type { FixStatus } from "./actions";
+import { ReviewReplies } from "./review-replies";
 import type { DashFix, DashScan } from "./types";
 
 export type LocationViewProps = {
@@ -29,6 +30,7 @@ export type LocationViewProps = {
   example: ExampleAnswer | null;
   fixes: DashFix[];
   setFixStatus: (id: string, status: FixStatus) => Promise<{ ok: boolean }>;
+  locationId?: string;
 };
 type Props = LocationViewProps;
 
@@ -79,6 +81,12 @@ export function LocationView(p: Props) {
       <div id="fixes" className="scroll-mt-24">
         <FixBoard fixes={p.fixes} setFixStatus={p.setFixStatus} />
       </div>
+
+      {p.locationId && (
+        <div id="reviews" className="scroll-mt-24">
+          <ReviewReplies business={business} locationId={p.locationId} sample={latest?.is_sample} />
+        </div>
+      )}
 
       <div id="competitors" className={`grid scroll-mt-24 gap-6 ${p.example ? "lg:grid-cols-[minmax(0,.82fr)_minmax(0,1fr)]" : ""}`}>
         <CompetitorCard report={report} you={business.name} />

@@ -194,7 +194,7 @@ export function DashboardShell(p: Props) {
               <ExecutiveOverview clients={p.clients} members={p.members} range={range} />
             </>
           ) : view === "visibility" ? (
-            <LocationView scans={p.scans} report={p.report} business={p.business} engines={p.engines} history={p.history} example={p.example} fixes={p.fixes} setFixStatus={p.setFixStatus} />
+            <LocationView scans={p.scans} report={p.report} business={p.business} engines={p.engines} history={p.history} example={p.example} fixes={p.fixes} setFixStatus={p.setFixStatus} locationId={p.selected?.id} />
           ) : view === "clients" ? (
             <ClientsView clients={p.clients} canDelete={p.role === "owner"} />
           ) : view === "reports" ? (

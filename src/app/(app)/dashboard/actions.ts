@@ -51,3 +51,33 @@ export async function deleteClient(locationId: string): Promise<{ ok: boolean; e
   if (site?.custom_domain && domainsConfigured()) await removeDomain(site.custom_domain).catch(() => null);
   return { ok: true };
 }
+
+/**
+ * Draft a reply to one of the business's Google reviews. Nothing is posted:
+ * the owner copies it, edits it and posts it on Google themselves.
+ */
+export async function draftReviewReply(locationId: string, index: number) {
+  await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(locationId) || !Number.isInteger(index) || index < 0 || index > 20) return { ok: false as const, error: "Unknown review." };
+  const { aiConfigured } = await import("@/lib/sites/ai");
+  if (!aiConfigured()) return { ok: false as const, error: "Reply drafting isn't switched on yet." };
+  // Read through row-level security: only the user's own businesses.
+  const { data } = await (await supabaseServer())
+    .from("scans")
+    .select("business")
+    .eq("location_id", locationId)
+    .eq("status", "done")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const business = data?.business as import("@/lib/scan/types").Business | null | undefined;
+  const review = business?.reviews?.[index];
+  if (!business || !review?.text?.trim()) return { ok: false as const, error: "That review has no text to reply to." };
+  try {
+    const { draftReply } = await import("@/lib/reviews/reply");
+    return { ok: true as const, reply: await draftReply(business, review) };
+  } catch (e) {
+    console.error("review reply failed", e);
+    return { ok: false as const, error: "We couldn't write a draft just now. Please try again." };
+  }
+}
