@@ -38,7 +38,7 @@ export default function LoginPage() {
         </div>
         <footer className="mx-auto flex w-full max-w-[440px] flex-wrap gap-x-5 gap-y-1 text-[13px] text-faint">
           <Link href="/#faq" className="hover:text-ink">Help</Link>
-          <span>By continuing you agree to our Terms and Privacy Policy.</span>
+          <span>By continuing you agree to our <Link href="/terms" className="underline hover:text-ink">Terms</Link> and <Link href="/privacy" className="underline hover:text-ink">Privacy Policy</Link>.</span>
           <span>© Visibloom</span>
         </footer>
       </main>

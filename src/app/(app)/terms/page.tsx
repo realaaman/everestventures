@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import { Contact, LegalPage } from "@/components/legal/legal";
+
+export const metadata: Metadata = { title: "Terms of Service · Visibloom" };
+
+export default function TermsPage() {
+  return (
+    <LegalPage title="Terms of Service" updated="December 4, 2026">
+      <p>These terms cover your use of Visibloom. By creating an account or running a scan you agree to them. Questions: <Contact />.</p>
+
+      <h2>Your account</h2>
+      <ul>
+        <li>You must be able to act for the business you add, and give us accurate information.</li>
+        <li>Keep your sign-in secure. You are responsible for what happens in your account.</li>
+        <li>Agencies may manage clients&rsquo; businesses only with those clients&rsquo; permission.</li>
+      </ul>
+
+      <h2>What Visibloom does, and doesn&rsquo;t</h2>
+      <p>We ask AI assistants real questions customers ask, report how often your business comes up, and suggest and make fixes. AI answers change all the time and we do not control them, so we cannot promise any particular ranking, mention or result.</p>
+
+      <h2>Your website</h2>
+      <ul>
+        <li>The words and photos you add stay yours. You let us host and show them so your site works.</li>
+        <li>Only upload content you have the right to use. Don&rsquo;t publish anything unlawful, misleading or that infringes someone else&rsquo;s rights.</li>
+        <li>Reviews on your site are quoted word for word from your public Google reviews, with credit. You can hide any of them but not rewrite them.</li>
+      </ul>
+
+      <h2>Plans and billing</h2>
+      <ul>
+        <li>Paid plans are billed in advance, monthly or yearly, per location, through Stripe, and renew until you cancel.</li>
+        <li>You can cancel any time in the billing portal. You keep access until the end of the period you paid for.</li>
+        <li>We will tell you before any price change applies to you.</li>
+      </ul>
+
+      <h2>Fair use</h2>
+      <p>Don&rsquo;t misuse the service: no scraping, reselling it without an agency agreement, trying to break or overload it, or using it to mislead customers.</p>
+
+      <h2>Ending</h2>
+      <p>You can delete your account at any time. We may suspend accounts that break these terms; where we reasonably can, we will warn you first.</p>
+
+      <h2>Liability</h2>
+      <p>Visibloom is provided as is. To the extent the law allows, we are not liable for indirect losses, and our total liability is limited to what you paid us in the 12 months before the claim. Nothing here limits rights you have under consumer law.</p>
+
+      <h2>Changes</h2>
+      <p>We may update these terms. If a change matters, we will tell you before it takes effect.</p>
+    </LegalPage>
+  );
+}

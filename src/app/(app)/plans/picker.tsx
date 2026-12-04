@@ -38,7 +38,7 @@ export function PlansPicker() {
   const href = `/dashboard?${new URLSearchParams({ view: "billing", plan, q: String(c.questions), e: c.engines.join(","), b: String(c.businesses), d: String(c.everyDays), i: c.interval })}`;
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)]">
       <section className="flex flex-col bg-cream2 px-5 pt-6 pb-10 sm:px-10 xl:px-16">
         <Link href="/" className="w-fit" aria-label="Visibloom home">
           <Logo size="sm" />

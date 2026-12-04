@@ -12,7 +12,7 @@ export const STEPS = ["Your business", "Competitors", "Topics", "Questions", "Yo
 
 export function Shell({ step, children, aside }: { step: number; children: React.ReactNode; aside: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
       <section className="flex flex-col bg-cream2 px-5 pt-6 pb-10 sm:px-10 lg:px-14 xl:px-20">
         <Link href="/" aria-label="Visibloom home" className="w-fit">
           <Logo size="sm" />
