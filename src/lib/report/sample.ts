@@ -62,7 +62,6 @@ const ENGINES: EngineMeta[] = [
   { id: "gemini", status: "measured", model: "Illustrative model", via: "API with Google Search grounding" },
   { id: "perplexity", status: "measured", model: "Illustrative model", via: "API" },
   { id: "claude", status: "measured", model: "Illustrative model", via: "API with web search" },
-  { id: "grok", status: "not_measured" },
   { id: "copilot", status: "not_measured" },
 ];
 
@@ -200,7 +199,7 @@ export function sampleReport(): Report {
     limitations: [
       "Illustrative sample: the business, competitors, websites and answers are fictional.",
       "Each question was asked twice on each measured platform.",
-      "Microsoft Copilot and Grok were not measured.",
+      "Microsoft Copilot was not measured.",
     ],
   };
 }

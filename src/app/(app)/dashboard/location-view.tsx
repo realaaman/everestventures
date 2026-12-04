@@ -404,7 +404,7 @@ export function EmptyState() {
       <div>
         <h1 className="font-display text-[clamp(28px,4vw,40px)] leading-[1.05] font-bold">Let&rsquo;s see what AI says about you</h1>
         <p className="mt-3 max-w-[52ch] text-white/70">
-          Find your business and we&rsquo;ll ask ChatGPT, Google&rsquo;s AI, Gemini, Perplexity, Claude and Grok the questions your customers ask.
+          Find your business and we&rsquo;ll ask ChatGPT, Google&rsquo;s AI, Gemini, Perplexity and Claude the questions your customers ask.
         </p>
         <Link href="/scan" className="mt-6 inline-flex h-12 items-center rounded-full bg-accent px-6 font-semibold text-white hover:bg-accent2">
           Run my free scan

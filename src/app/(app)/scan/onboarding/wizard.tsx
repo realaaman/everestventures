@@ -16,7 +16,7 @@ import { BackLink, Card, EngineRow, Eyebrow, Favicon, PrimaryButton, Shell, Step
 const MAX_QUESTIONS = 12;
 const MAX_TOPICS = 8;
 const MAX_RIVALS = 10;
-const ALL_ENGINES: EngineId[] = ["chatgpt", "google_aio", "google_ai_mode", "gemini", "perplexity", "claude", "grok"];
+const ALL_ENGINES: EngineId[] = ["chatgpt", "google_aio", "google_ai_mode", "gemini", "perplexity", "claude"];
 
 type Match = { placeId: string; name: string; address: string; category?: string };
 type SiteBusiness = { name: string; category: string; city: string; region: string; reachable: boolean };

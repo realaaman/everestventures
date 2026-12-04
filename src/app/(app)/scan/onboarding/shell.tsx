@@ -225,7 +225,7 @@ export function Working({ title, sub, stages, expectedMs, done, factOffset }: { 
   );
 }
 
-const ORBIT: EngineId[] = ["chatgpt", "gemini", "perplexity", "claude", "google_aio", "grok"];
+const ORBIT: EngineId[] = ["chatgpt", "gemini", "perplexity", "claude", "google_aio", "google_ai_mode"];
 
 /** The AIs circling a glowing core while they work; a burst of sparks when it's done. */
 export function Orbit({ done }: { done?: boolean }) {

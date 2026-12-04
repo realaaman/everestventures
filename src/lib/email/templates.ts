@@ -41,7 +41,7 @@ export function reportEmail(r: ReportEmail) {
   const fixes = r.fixes.slice(0, 3);
   const body = `
 ${h1(`Your AI visibility report for ${esc(r.business)}`)}
-${p(`We asked ChatGPT, Gemini, Perplexity, Claude, Grok and Google&rsquo;s AI the questions your customers ask${r.city ? ` in ${esc(r.city)}` : ""}. Here&rsquo;s how often they recommend you.`)}
+${p(`We asked ChatGPT, Gemini, Perplexity, Claude and Google&rsquo;s AI the questions your customers ask${r.city ? ` in ${esc(r.city)}` : ""}. Here&rsquo;s how often they recommend you.`)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;background:#FBF7F2;border-radius:18px"><tr>
 <td style="padding:22px 24px" width="50%"><div style="font-family:'Space Grotesk',Arial,sans-serif;font-size:52px;font-weight:700;line-height:1;color:#15130F">${r.score}<span style="font-size:20px;color:#8A867C">/100</span></div>
 <div style="margin-top:10px"><span style="display:inline-block;background:${bg};color:${fg};font-size:13px;font-weight:700;padding:5px 12px;border-radius:999px">${label}</span></div></td>
