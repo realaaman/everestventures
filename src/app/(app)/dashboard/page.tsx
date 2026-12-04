@@ -199,7 +199,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
       email={user.email ?? ""}
       orgName={org?.name ?? "Your business"}
       locations={locations.map((l) => ({ id: l.id, name: l.name, city: l.city, plan: l.plan, score: [...l.scans].sort((a, b) => b.created_at.localeCompare(a.created_at)).find((s) => s.status === "done")?.score ?? null }))}
-      selected={loc ? { id: loc.id, name: loc.name, city: loc.city, plan: loc.plan, placeId: loc.google_place_id } : null}
+      selected={loc ? { id: loc.id, name: loc.name, city: loc.city, plan: loc.plan, placeId: loc.google_place_id, setup: `/scan?q=${encodeURIComponent(business?.website ?? [loc.name, loc.city].filter(Boolean).join(" "))}` } : null}
       scans={scans}
       report={report}
       business={business}

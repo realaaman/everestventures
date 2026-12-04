@@ -30,7 +30,7 @@ type Props = {
   email: string;
   orgName: string;
   locations: LocItem[];
-  selected: { id: string; name: string; city: string | null; plan: string; placeId: string | null } | null;
+  selected: { id: string; name: string; city: string | null; plan: string; placeId: string | null; setup: string } | null;
   scans: DashScan[];
   report: ScanReport | null;
   business: Business | null;
@@ -425,6 +425,11 @@ function TopBar({ name, email, role, clients, selected, scans, view, credits, on
             <button onClick={removeDemo} disabled={busy} className="hidden h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold hover:border-bad/40 hover:text-bad disabled:opacity-60 sm:inline-flex" title="This business was made up for the demo">
               Demo business · Remove
             </button>
+          )}
+          {view === "visibility" && selected && !selected.placeId?.startsWith("sample-") && (
+            <Link href={selected.setup} className="hidden h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold hover:border-accent/40 sm:inline-flex" title="Read the website again, confirm the facts and choose new questions. The next scan uses them.">
+              Redo setup
+            </Link>
           )}
           {view === "visibility" && selected && !selected.placeId?.startsWith("sample-") && (
             <button onClick={rescan} disabled={busy || running} className="hidden h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-60 sm:inline-flex">

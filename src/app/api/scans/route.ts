@@ -68,11 +68,12 @@ export async function POST(req: NextRequest) {
   if ("response" in charge) return charge.response;
   const { locationId, tier } = charge;
 
-  // Re-scans keep their questions so results compare over time. Questions the
-  // owner reviewed in onboarding come next. A business with neither goes
-  // through setup first: we never ask AI template questions built on facts
-  // nobody confirmed. Nothing has been charged at this point.
-  const prompts = (locationId && (await previousPrompts(locationId))) || chosen;
+  // Questions the owner just reviewed in setup come first: running setup again
+  // ("Redo setup") is how a tracked business replaces poor questions. Otherwise
+  // re-scans keep their questions so results compare over time. A business with
+  // neither goes through setup first: we never ask AI template questions built
+  // on facts nobody confirmed. Nothing has been charged at this point.
+  const prompts = chosen ?? (locationId ? (await previousPrompts(locationId)) ?? undefined : undefined);
   if (!prompts && !r.sample && aiConfigured()) {
     return NextResponse.json(
       { error: "Let’s confirm a few facts about this business before we scan it.", setup: `/scan?q=${encodeURIComponent(business.website ?? business.name)}` },
