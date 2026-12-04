@@ -27,7 +27,8 @@ const SCHEMA = obj({
 
 const SYSTEM = `You write one-page websites for local businesses, built from their real Google reviews. The site must read as premium and specific, and it must be true.
 ${GROUND_RULES}
-- Review quotes are copied exactly. Do not fix spelling, shorten mid-sentence or merge reviews.`;
+- Review quotes are copied exactly. Do not fix spelling, shorten mid-sentence or merge reviews.
+- Build the page around the research: the headline, about, highlights and FAQs should speak to the worries and topics customers have, using the words they search with. Answer those worries only with the business's facts and reviews.`;
 
 export async function writeSite(b: Business, prompts: string[]): Promise<Omit<SiteContent, "pages" | "showPhotos">> {
   let draft: Draft | null = null;

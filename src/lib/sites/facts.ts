@@ -20,6 +20,12 @@ export function factSheet(b: Business, extra: { prompts?: string[]; competitors?
     lines.push(`Google reviews (verbatim):`);
     reviews.forEach((r, i) => lines.push(`  [${i}] ${r.rating}★ by ${r.author ?? "a customer"}: "${r.text.replace(/\s+/g, " ").trim()}"`));
   }
+  // What the market research found in communities, reviews and forums: the
+  // worries and topics the site should answer, in customers' own terms.
+  const r = b.research;
+  if (r?.summary) lines.push(`What customers care about and worry about (researched on Reddit, forums, Q&A sites and reviews): ${r.summary}`);
+  const topics = [...new Set((r?.topics ?? []).map((t) => t.trim()).filter(Boolean))];
+  if (topics.length) lines.push(`Topics customers search for: ${topics.join("; ")}`);
   if (extra.prompts?.length) lines.push(`Questions local customers ask AI assistants about this kind of business:\n${extra.prompts.map((p) => `  - ${p}`).join("\n")}`);
   return lines.join("\n");
 }
