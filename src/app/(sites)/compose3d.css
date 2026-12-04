@@ -1,0 +1,176 @@
+/* 3D and motion layouts of the design library. Everything here is CSS
+   transforms (no WebGL), so pages stay fast; motion stops for visitors who
+   ask for reduced motion (see the rule in sites.css). */
+
+@property --spin { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@keyframes cx-turn { to { --spin: -360deg; } }
+@keyframes cx-bob { 50% { transform: translate3d(0, -14px, 0); } }
+@keyframes cx-drift { 0% { transform: translate3d(0, 0, 0) rotate(0); } 50% { transform: translate3d(3%, -4%, 0) rotate(8deg); } 100% { transform: translate3d(0, 0, 0) rotate(0); } }
+@keyframes cx-roll { to { transform: rotateX(360deg) rotateY(720deg); } }
+@keyframes cx-wall { to { transform: translateY(-50%); } }
+
+/* ---------------------------------------------- aurora texture */
+.cx-tx-aurora .cx-hero::before {
+  inset: -20% -10%;
+  background:
+    radial-gradient(34% 40% at 20% 30%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 70%),
+    radial-gradient(30% 36% at 80% 20%, color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, #3AA0FF 30%, transparent)), transparent 70%),
+    radial-gradient(36% 40% at 60% 85%, color-mix(in srgb, var(--accent) 26%, color-mix(in srgb, #FF6AD5 24%, transparent)), transparent 70%);
+  filter: blur(30px);
+  animation: cx-drift 18s ease-in-out infinite;
+}
+
+/* ---------------------------------------------- 3D designs: depth on scroll + tilt */
+.cx-3d .cx-svc-cards .cx-card, .cx-3d .cx-rev-grid .cx-review, .cx-3d .cx-rev-wall .cx-review, .cx-3d .cx-spot-side .cx-review, .cx-3d .cx-highs-chips article, .cx-3d .cx-svc-tiles article {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s;
+  will-change: transform;
+}
+.cx-3d .cx-card:hover { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(14px); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cx-3d .rv { animation-name: cx-rv3d; animation-range: entry 0% cover 28%; transform-origin: 50% 100%; }
+  }
+}
+@keyframes cx-rv3d { from { opacity: 0; transform: perspective(1400px) rotateX(16deg) translate3d(0, 70px, -60px); } }
+
+/* ---------------------------------------------- hero: orbit */
+.cx-hero-orbit { overflow: hidden; }
+.cx-orbit-in { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; padding-top: 64px; padding-bottom: 88px; }
+.cx-orbit-stage { position: relative; aspect-ratio: 1; perspective: 1400px; container-type: inline-size; }
+.cx-orbit-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(-16deg + var(--rx, 0deg))) rotateY(var(--ry, 0deg)) rotateZ(-9deg); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+.cx-planet { position: absolute; left: 50%; top: 50%; width: 58cqw; aspect-ratio: 1; margin: -29cqw 0 0 -29cqw; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--accent) 60%, #fff 40%), var(--accent) 40%, color-mix(in srgb, var(--accent) 40%, #000) 100%); box-shadow: 0 0 90px -10px color-mix(in srgb, var(--accent) 70%, transparent), 0 40px 80px -30px rgba(0,0,0,.6); animation: cx-bob 9s ease-in-out infinite; }
+.cx-planet img { width: 100%; height: 100%; object-fit: cover; }
+.cx-planet::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.38), transparent 42%), radial-gradient(circle at 75% 80%, rgba(0,0,0,.5), transparent 55%); pointer-events: none; }
+.cx-planet span { font-family: var(--display); font-weight: 700; font-size: 16cqw; color: var(--accentInk); letter-spacing: -.04em; }
+.cx-orbit-ring { position: absolute; inset: 0; transform-style: preserve-3d; animation: cx-turn 34s linear infinite; }
+.cx-orbit-ring::before { content: ""; position: absolute; left: 50%; top: 50%; width: 94cqw; height: 94cqw; margin: -47cqw 0 0 -47cqw; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent); transform: rotateX(90deg); box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 30%, transparent); }
+.cx-orbit-ring span {
+  position: absolute; left: 50%; top: 50%; white-space: nowrap; padding: 9px 16px; border-radius: 99px;
+  font-size: clamp(12px, 3cqw, 15px); font-weight: 600; color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 72%, transparent); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px -12px rgba(0,0,0,.45);
+  transform: translate(-50%, -50%) rotateY(calc(var(--i) * 360deg / var(--n) + var(--spin))) translateZ(47cqw) rotateY(calc(-1 * (var(--i) * 360deg / var(--n) + var(--spin)))) rotateX(16deg);
+}
+.cx-orbit-ring span:nth-child(3n+1) { background: var(--accent); color: var(--accentInk); border-color: transparent; }
+
+/* ---------------------------------------------- hero: tilted photo stack */
+.cx-tilt-stage { perspective: 1500px; padding: 30px 0; }
+.cx-tilt-stack { position: relative; aspect-ratio: 4 / 4.3; transform-style: preserve-3d; transform: rotateY(calc(-17deg + var(--ry, 0deg))) rotateX(calc(7deg + var(--rx, 0deg))); transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+.cx-layer { position: absolute; border-radius: var(--r); overflow: hidden; transform-style: preserve-3d; }
+.cx-layer img, .cx-layer .cx-hero-img, .cx-layer .cx-ph { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.cx-layer-1 { inset: 8% 10% 8% 4%; transform: translateZ(40px); box-shadow: 0 50px 90px -30px rgba(0,0,0,.55); animation: cx-bob 8s ease-in-out infinite; }
+.cx-layer-2 { inset: 0 0 26% 34%; transform: translateZ(-70px); background: color-mix(in srgb, var(--accent) 55%, var(--deep)); opacity: .9; box-shadow: 0 30px 60px -30px rgba(0,0,0,.5); }
+.cx-layer-3 { inset: 30% 30% -2% -6%; transform: translateZ(-150px); background: var(--deep); opacity: .75; }
+.cx-layer-badge { position: absolute; right: -4%; top: 6%; display: grid; justify-items: center; gap: 4px; padding: 18px 22px; border-radius: calc(var(--r) * .8 + 8px); background: var(--surface); color: var(--ink); border: var(--bd); transform: translateZ(140px); box-shadow: 0 30px 60px -20px rgba(0,0,0,.45); text-align: center; }
+.cx-layer-badge b { font-family: var(--display); font-size: 40px; line-height: 1; font-weight: var(--hw); }
+.cx-layer-badge span { font-size: 12px; color: var(--muted); }
+.cx-tilt-stack .cx-hero-quote { left: -10%; bottom: 2%; transform: translateZ(110px); }
+
+/* ---------------------------------------------- hero: glow + glass shapes + tilted photo */
+.cx-hero-mesh { padding-top: 76px; text-align: center; overflow: hidden; }
+.cx-hero-mesh .cx-center-copy { position: relative; z-index: 1; }
+.cx-shapes { position: absolute; inset: 0; z-index: 0; pointer-events: none; perspective: 900px; }
+.cx-shapes i { position: absolute; display: block; }
+.cx-sphere { width: 120px; height: 120px; left: 4%; top: 24%; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff, color-mix(in srgb, var(--accent) 70%, #fff) 30%, var(--accent) 62%, color-mix(in srgb, var(--accent) 55%, #000)); box-shadow: 0 30px 60px -20px color-mix(in srgb, var(--accent) 60%, transparent); animation: cx-bob 7s ease-in-out infinite; }
+.cx-sphere-2 { width: 64px; height: 64px; left: auto; right: 12%; top: 62%; animation-duration: 9s; animation-delay: -3s; opacity: .9; }
+.cx-torus { width: 150px; height: 150px; right: 3%; top: 46%; border-radius: 50%; border: 26px solid transparent; background: conic-gradient(from 0deg, var(--accent), color-mix(in srgb, var(--accent) 30%, #fff), var(--accent), color-mix(in srgb, var(--accent) 50%, #000), var(--accent)) border-box; -webkit-mask: radial-gradient(circle, transparent 46px, #000 47px); mask: radial-gradient(circle, transparent 46px, #000 47px); transform-style: preserve-3d; animation: cx-roll 16s linear infinite; opacity: .9; }
+.cx-cube { width: 70px; height: 70px; left: 14%; bottom: 30%; border-radius: 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, #fff), var(--accent)); box-shadow: inset -10px -12px 20px rgba(0,0,0,.18), 0 20px 40px -14px rgba(0,0,0,.35); animation: cx-roll 22s linear infinite reverse; opacity: .85; }
+.cx-mesh-photo { position: relative; z-index: 1; margin-top: 64px; perspective: 1600px; }
+.cx-mesh-frame { transform-origin: 50% 0; border-radius: calc(var(--r) * 1.1); padding: 10px; background: color-mix(in srgb, var(--surface) 55%, transparent); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 60px 120px -40px rgba(0,0,0,.45); }
+.cx-mesh-frame .cx-hero-img, .cx-mesh-frame .cx-ph { aspect-ratio: 16 / 8; border-radius: var(--r); }
+.cx-mesh-frame .cx-ph { align-items: center; justify-content: center; text-align: center; }
+.cx-mesh-frame .cx-ph ul { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 18px; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cx-mesh-frame { animation: cx-unfold linear both; animation-timeline: view(); animation-range: entry 10% cover 45%; }
+  }
+}
+@keyframes cx-unfold { from { transform: rotateX(32deg) scale(.88); } }
+
+/* ---------------------------------------------- services: flip cards */
+.cx-svc-flip { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; perspective: 1400px; }
+.cx-flip { position: relative; min-height: 250px; outline: none; cursor: pointer; }
+.cx-flip-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.2,.75,.2,1); }
+.cx-flip:hover .cx-flip-in, .cx-flip:focus-within .cx-flip-in { transform: rotateY(180deg); }
+.cx-flip-front, .cx-flip-back { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 30px; border-radius: var(--r); backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: var(--sh); }
+.cx-flip-front { background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 88%, #fff 12%), color-mix(in srgb, var(--accent) 70%, var(--deep))); color: var(--accentInk); }
+.cx-flip:nth-child(3n+2) .cx-flip-front { background: linear-gradient(150deg, color-mix(in srgb, var(--deep) 88%, var(--accent)), var(--deep)); color: var(--deepInk); }
+.cx-flip:nth-child(3n) .cx-flip-front { background: var(--surface); color: var(--ink); border: var(--bd); }
+.cx-flip-front .cx-idx { color: inherit; opacity: .75; font-size: 40px; line-height: 1; }
+.cx-flip-front h3 { margin-top: auto; font-size: 25px; }
+.cx-flip-hint { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; font-weight: 600; opacity: .75; }
+.cx-flip-back { transform: rotateY(180deg); background: var(--surface); color: var(--ink); border: var(--bd); justify-content: center; }
+.cx-flip-back h3 { font-size: 19px; margin-bottom: 10px; color: var(--accent); }
+.cx-flip-back p { color: var(--muted); }
+
+/* ---------------------------------------------- 3D carousel (services and photos) */
+.cx-ring-stage { --w: 320px; position: relative; height: 340px; perspective: 1500px; margin-top: 12px; }
+.cx-ring { position: absolute; left: 50%; top: 0; width: var(--w); height: 100%; margin-left: calc(var(--w) / -2); transform-style: preserve-3d; transform: translateZ(calc(-1 * (var(--w) / 2 / tan(180deg / var(--n)) + 40px))) rotateY(var(--spin)); animation: cx-turn 60s linear infinite; }
+.cx-ring-stage:hover .cx-ring { animation-play-state: paused; }
+.cx-ring > * { position: absolute; inset: 0 0 auto; transform: rotateY(calc(var(--i) * 360deg / var(--n))) translateZ(calc(var(--w) / 2 / tan(180deg / var(--n)) + 40px)); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.cx-ring .cx-card { min-height: 280px; display: flex; flex-direction: column; transition: none; }
+.cx-ring .cx-card:hover { transform: rotateY(calc(var(--i) * 360deg / var(--n))) translateZ(calc(var(--w) / 2 / tan(180deg / var(--n)) + 40px)); }
+.cx-ring .cx-card h3 { margin: auto 0 8px; padding-top: 40px; }
+.cx-ring .cx-card .cx-idx { font-size: 34px; line-height: 1; }
+.cx-ring-photos { --w: 270px; height: 400px; }
+.cx-ring-photos img { width: 100%; height: 360px; object-fit: cover; border-radius: var(--r); box-shadow: 0 30px 60px -28px rgba(0,0,0,.5); }
+.cx-gallery-ring { padding-top: 40px; overflow: hidden; }
+.cx-services-ring { overflow: hidden; }
+
+/* ---------------------------------------------- reviews: tilted moving wall */
+.cx-reviews-float { --bg: var(--deep); --surface: color-mix(in srgb, var(--deepInk) 8%, var(--deep)); --ink: var(--deepInk); --muted: color-mix(in srgb, var(--deepInk) 70%, transparent); --line: color-mix(in srgb, var(--deepInk) 16%, transparent); background: var(--bg); color: var(--ink); overflow: hidden; }
+.cx-wall3d { height: 600px; perspective: 1500px; mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
+.cx-wall-plane { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 18px; max-width: 1040px; margin: -60px auto 0; transform: rotateX(26deg) rotateZ(-9deg) scale(1.06); transform-origin: 50% 30%; }
+.cx-wall-col { overflow: hidden; height: 780px; }
+.cx-wall-track { display: grid; gap: 18px; animation: cx-wall var(--d, 40s) linear infinite; }
+.cx-wall-col:nth-child(2) .cx-wall-track { animation-direction: reverse; }
+.cx-wall-track > div { display: contents; }
+.cx-wall3d:hover .cx-wall-track { animation-play-state: paused; }
+.cx-reviews-float .cx-review { box-shadow: 0 30px 50px -30px rgba(0,0,0,.7); }
+
+@media (max-width: 960px) {
+  .cx-orbit-in { grid-template-columns: 1fr; padding-top: 36px; padding-bottom: 48px; gap: 12px; }
+  .cx-orbit-stage { max-width: 440px; width: 100%; margin: 0 auto; }
+  .cx-tilt-stage { padding: 10px 6px 30px; }
+  .cx-tilt-stack { transform: rotateY(-10deg) rotateX(5deg); }
+  .cx-layer-badge { right: 0; padding: 12px 16px; }
+  .cx-layer-badge b { font-size: 30px; }
+  .cx-tilt-stack .cx-hero-quote { left: 4%; right: 18%; bottom: -6%; }
+  .cx-hero-mesh { padding-top: 40px; }
+  .cx-mesh-photo { margin-top: 40px; }
+  .cx-mesh-frame .cx-hero-img, .cx-mesh-frame .cx-ph { aspect-ratio: 4 / 3.2; }
+  .cx-sphere { width: 70px; height: 70px; top: 4%; left: -4%; }
+  .cx-torus { width: 90px; height: 90px; border-width: 16px; -webkit-mask: radial-gradient(circle, transparent 28px, #000 29px); mask: radial-gradient(circle, transparent 28px, #000 29px); right: -6%; top: 2%; }
+  .cx-cube, .cx-sphere-2 { display: none; }
+  /* carousels become a swipeable row on small screens */
+  .cx-ring-stage { height: auto; perspective: none; margin: 0 -24px; }
+  .cx-ring { position: static; width: auto; margin: 0; height: auto; transform: none; animation: none; display: flex; gap: 14px; overflow-x: auto; padding: 4px 24px 12px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .cx-ring::-webkit-scrollbar { display: none; }
+  .cx-ring > *, .cx-ring .cx-card:hover { position: static; flex: none; width: 78%; transform: none; scroll-snap-align: center; }
+  .cx-ring > [aria-hidden="true"], .cx-ring > img[alt=""] { display: none; }
+  .cx-ring-photos img { height: 320px; }
+  .cx-wall3d { height: 520px; }
+  .cx-wall-plane { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); transform: rotateX(18deg) rotateZ(-5deg); }
+  .cx-wall-col:nth-child(3) { display: none; }
+  .cx-svc-flip { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cx-flip { min-height: 210px; }
+  .cx-flip-front, .cx-flip-back { padding: 20px; }
+  .cx-flip-front h3 { font-size: 19px; }
+  .cx-flip-back p { font-size: 14.5px; }
+}
+@media (max-width: 520px) {
+  .cx-svc-flip { grid-template-columns: 1fr 1fr; }
+  .cx-flip { min-height: 180px; }
+  .cx-flip-front, .cx-flip-back { padding: 16px; }
+  .cx-flip-front .cx-idx { font-size: 30px; }
+  .cx-flip-front h3 { font-size: 16.5px; }
+  .cx-flip-back h3 { display: none; }
+  .cx-flip-back p { font-size: 13.5px; }
+  .cx-up .cx-hero h1 { font-size: calc(9.2vw * var(--hs)); }
+  .cx-orbit-stage { max-width: 330px; margin-top: 16px; }
+  .cx-wall-plane { gap: 10px; transform: rotateX(14deg) rotateZ(-4deg); }
+  .cx-wall-track { gap: 10px; }
+  .cx-reviews-float .cx-review { padding: 16px; }
+  .cx-reviews-float .cx-review blockquote { font-size: 14px; }
+}

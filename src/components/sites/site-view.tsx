@@ -46,7 +46,7 @@ export function SiteView(props: SiteProps & { template?: TemplateId; palette?: s
   const View = VIEWS[template] ?? Atelier;
   const buttons = st?.buttons ?? recipe?.btn;
   const kitClass = recipe
-    ? ` cx cx-sh-${recipe.shadow} cx-tx-${recipe.texture} cx-edge-${recipe.edge} cx-eb-${recipe.eyebrow}${recipe.head.upper ? " cx-up" : ""}${recipe.head.italic ? " cx-it" : ""}`
+    ? ` cx cx-sh-${recipe.shadow} cx-tx-${recipe.texture} cx-edge-${recipe.edge} cx-eb-${recipe.eyebrow}${recipe.head.upper ? " cx-up" : ""}${recipe.head.italic ? " cx-it" : ""}${recipe.motion ? " cx-3d" : ""}`
     : "";
   // Uploaded photos come first: the hero, then the gallery, then Google's.
   const m = props.site.content.media;

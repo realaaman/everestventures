@@ -85,11 +85,12 @@ export function suggestTemplate(category: string): TemplateId {
 
 /** The gallery's industry filter. A design can sit in more than one group. */
 export const DESIGN_GROUPS: { id: string; name: string; ids: TemplateId[] }[] = [
-  { id: "health", name: "Health & care", ids: ["lumen", "vita", "serene", "clarity"] },
-  { id: "food", name: "Food & drink", ids: ["ember", "crumb", "taproom", "hearth"] },
-  { id: "beauty", name: "Beauty & style", ids: ["petal", "luxe", "noir", "serene", "atelier"] },
-  { id: "trades", name: "Trades & home", ids: ["torque", "brick", "spark", "fresh", "forge"] },
-  { id: "pro", name: "Professional", ids: ["counsel", "ledger", "atrium", "haven", "clarity"] },
-  { id: "active", name: "Fitness & outdoors", ids: ["pulse", "tide"] },
-  { id: "family", name: "Family & pets", ids: ["paws", "sprout", "hearth"] },
+  { id: "3d", name: "3D & animated", ids: ["orbit", "prism", "depth", "nova", "glide", "float"] },
+  { id: "health", name: "Health & care", ids: ["lumen", "vita", "serene", "clarity", "prism"] },
+  { id: "food", name: "Food & drink", ids: ["ember", "crumb", "taproom", "hearth", "float"] },
+  { id: "beauty", name: "Beauty & style", ids: ["petal", "luxe", "noir", "serene", "atelier", "prism"] },
+  { id: "trades", name: "Trades & home", ids: ["torque", "brick", "spark", "fresh", "forge", "depth", "glide"] },
+  { id: "pro", name: "Professional", ids: ["counsel", "ledger", "atrium", "haven", "clarity", "orbit"] },
+  { id: "active", name: "Fitness & outdoors", ids: ["pulse", "tide", "nova"] },
+  { id: "family", name: "Family & pets", ids: ["paws", "sprout", "hearth", "float"] },
 ];

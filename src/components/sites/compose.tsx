@@ -15,6 +15,16 @@ export function variantsOf(template: PresetId, c: SiteContent): Variants {
 
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, "")}…` : s);
 const pad = (n: number) => String(n).padStart(2, "0");
+const cssVars = (v: Record<string, string | number>) => v as React.CSSProperties;
+/** Repeat a short list so a 3D ring has enough faces; repeats are marked so they aren't read twice. */
+function fill<T>(list: T[], min: number, max: number) {
+  const out: { item: T; i: number; dup: boolean }[] = [];
+  for (let k = 0; list.length && (out.length < min || k < list.length) && out.length < max; k++) out.push({ item: list[k % list.length], i: k % list.length, dup: k >= list.length });
+  return out;
+}
+
+/** Cards lean toward the pointer (3D designs only; skipped on touch screens and for reduced motion). */
+const TILT = `(function(){if(!window.matchMedia||matchMedia('(prefers-reduced-motion: reduce)').matches||!matchMedia('(hover: hover)').matches)return;var S='.cx-3d [data-tilt],.cx-3d .cx-svc-cards .cx-card,.cx-3d .cx-rev-grid .cx-review,.cx-3d .cx-rev-wall .cx-review,.cx-3d .cx-spot-side .cx-review,.cx-3d .cx-highs-chips article,.cx-3d .cx-svc-tiles article',last=null;document.addEventListener('pointermove',function(e){var el=e.target&&e.target.closest?e.target.closest(S):null;if(last&&last!==el){last.style.removeProperty('--rx');last.style.removeProperty('--ry')}last=el;if(!el)return;var r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5,m=el.hasAttribute('data-tilt')?12:7;el.style.setProperty('--rx',(-y*m).toFixed(2)+'deg');el.style.setProperty('--ry',(x*m).toFixed(2)+'deg')},{passive:true})})();`;
 
 function Eyebrow({ n, children }: { n?: number; children: React.ReactNode }) {
   return (
@@ -212,6 +222,89 @@ function Hero({ v, c, photos }: { v: Variants["hero"]; c: SiteContent; photos: s
       </section>
     );
   }
+  if (v === "orbit") {
+    const chips = [...c.services.map((x) => x.name), c.rating ? `★ ${c.rating} on Google` : null, ...c.areas].filter(Boolean).slice(0, 9) as string[];
+    return (
+      <section className="cx-hero cx-hero-orbit" {...heroMark}>
+        <div className="vb-wrap cx-orbit-in">
+          <div className="cx-split-copy">
+            <RatingLine c={c} />
+            {h1}
+            {lede}
+            <Ctas c={c} />
+            {areas}
+          </div>
+          <div className="cx-orbit-stage" data-tilt>
+            <div className="cx-orbit-tilt">
+              <div className="cx-planet" data-vb-media="media.hero">
+                {photos[0] ? <img src={photos[0]} alt={c.name} /> : <span>{initials(c.name)}</span>}
+              </div>
+              <div className="cx-orbit-ring" style={cssVars({ "--n": chips.length })} aria-hidden>
+                {chips.map((x, i) => (
+                  <span key={i} style={cssVars({ "--i": i })}>{x}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (v === "tilt") {
+    return (
+      <section className="cx-hero cx-hero-tilt" {...heroMark}>
+        <div className="vb-wrap cx-split-in">
+          <div className="cx-split-copy">
+            <RatingLine c={c} />
+            {h1}
+            {lede}
+            <Ctas c={c} />
+            {areas}
+          </div>
+          <div className="cx-tilt-stage" data-tilt>
+            <div className="cx-tilt-stack">
+              <div className="cx-layer cx-layer-3" aria-hidden>{photos[2] ? <img src={photos[2]} alt="" /> : null}</div>
+              <div className="cx-layer cx-layer-2" aria-hidden>{photos[1] ? <img src={photos[1]} alt="" /> : null}</div>
+              <div className="cx-layer cx-layer-1"><HeroImg src={photos[0]} c={c} /></div>
+              {c.rating ? (
+                <div className="cx-layer-badge">
+                  <b>{c.rating}</b>
+                  <Stars rating={c.rating} size={12} />
+                  <span>{c.reviewCount} Google reviews</span>
+                </div>
+              ) : null}
+              {quote}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (v === "mesh") {
+    return (
+      <section className="cx-hero cx-hero-mesh" {...heroMark}>
+        <div className="cx-shapes" aria-hidden>
+          <i className="cx-sphere" />
+          <i className="cx-torus" />
+          <i className="cx-cube" />
+          <i className="cx-sphere cx-sphere-2" />
+        </div>
+        <div className="vb-wrap">
+          <div className="cx-center-copy">
+            <RatingLine c={c} />
+            {h1}
+            {lede}
+            <Ctas c={c} />
+          </div>
+          <div className="cx-mesh-photo">
+            <div className="cx-mesh-frame">
+              <HeroImg src={photos[0]} c={c} />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
   if (v === "poster") {
     return (
       <section className="cx-hero cx-hero-poster" {...heroMark}>
@@ -298,7 +391,7 @@ function Intro({ v, c }: { v: Variants["intro"]; c: SiteContent }) {
 }
 
 function Services({ v, c, n, photos, t }: { v: Variants["services"]; c: SiteContent; n: number; photos: string[]; t: (id: SectionId, d: string) => string }) {
-  const head = <Head n={n} eyebrow="Services" title={t("services", "What we do")} path="titles.services" center={v === "cards" || v === "tiles"} />;
+  const head = <Head n={n} eyebrow="Services" title={t("services", "What we do")} path="titles.services" center={v === "cards" || v === "tiles" || v === "ring" || v === "flip"} />;
   const name = (i: number) => ed(`services.${i}.name`);
   const desc = (i: number) => ed(`services.${i}.description`);
   let body: React.ReactNode;
@@ -336,6 +429,41 @@ function Services({ v, c, n, photos, t }: { v: Variants["services"]; c: SiteCont
             <p {...desc(i)}>{s.description}</p>
           </article>
         ))}
+      </div>
+    );
+  } else if (v === "flip") {
+    body = (
+      <div className="cx-svc-flip">
+        {c.services.map((x, i) => (
+          <article key={i} className="cx-flip" tabIndex={0}>
+            <div className="cx-flip-in">
+              <div className="cx-flip-front">
+                <span className="cx-idx">{pad(i + 1)}</span>
+                <h3 {...name(i)}>{x.name}</h3>
+                <span className="cx-flip-hint" aria-hidden>More <Icon name="arrow" size={15} /></span>
+              </div>
+              <div className="cx-flip-back">
+                <h3 aria-hidden>{x.name}</h3>
+                <p {...desc(i)}>{x.description}</p>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    );
+  } else if (v === "ring") {
+    const items = fill(c.services, 6, 12);
+    body = (
+      <div className="cx-ring-stage">
+        <div className="cx-ring" style={cssVars({ "--n": items.length })}>
+          {items.map(({ item, i, dup }, k) => (
+            <article key={k} className="cx-card" style={cssVars({ "--i": k })} aria-hidden={dup || undefined}>
+              <span className="cx-idx">{pad(i + 1)}</span>
+              <h3 {...(dup ? {} : name(i))}>{item.name}</h3>
+              <p {...(dup ? {} : desc(i))}>{item.description}</p>
+            </article>
+          ))}
+        </div>
       </div>
     );
   } else if (v === "columns") {
@@ -453,6 +581,21 @@ function About({ v, c, n, photos, t, withHighs }: { v: Variants["about"]; c: Sit
 }
 
 function Gallery({ v, c, photos }: { v: Variants["gallery"]; c: SiteContent; photos: string[] }) {
+  if (v === "ring" && photos.length > 4) {
+    const items = fill(photos.slice(1, 13), 8, 12);
+    return (
+      <section className="cx-sec cx-gallery cx-gallery-ring rv" aria-label="Photos" data-vb-media="media.gallery">
+        <div className="cx-ring-stage cx-ring-photos">
+          <div className="cx-ring" style={cssVars({ "--n": items.length })}>
+            {items.map(({ item, i, dup }, k) => (
+              <img key={k} src={item} alt={dup ? "" : `${c.name} photo ${i + 2}`} loading="lazy" decoding="async" style={cssVars({ "--i": k })} />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (v === "ring") v = "mosaic";
   const list = photos.slice(1, v === "strip" ? 9 : 6);
   if (list.length < 2) return null;
   return (
@@ -500,6 +643,26 @@ function Reviews({ v, c, n, t }: { v: Variants["reviews"]; c: SiteContent; n: nu
     body = (
       <div className="cx-rev-marquee">
         <div className="cx-rev-track">{row}{row}</div>
+      </div>
+    );
+  } else if (v === "float") {
+    const n = Math.min(3, c.reviews.length);
+    const cols = Array.from({ length: n }, (_, ci) => c.reviews.filter((_, i) => i % n === ci));
+    body = (
+      <div className="cx-wall3d">
+        <div className="cx-wall-plane" style={cssVars({ "--cols": n })}>
+          {cols.map((col, ci) => {
+            const loop = fill(col, 4, 8);
+            return (
+              <div key={ci} className="cx-wall-col">
+                <div className="cx-wall-track" style={cssVars({ "--d": `${38 + ci * 9}s` })}>
+                  {loop.map(({ item }, k) => card(item, k, 220))}
+                  {loop.map(({ item }, k) => <div key={`d${k}`} aria-hidden>{card(item, k, 220)}</div>)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   } else if (v === "wall") {
@@ -580,8 +743,10 @@ export function makeCompose(template: PresetId) {
     const t = (id: SectionId, d: string) => titleOf(c, id, d);
     const order = RECIPES[template].order;
     const withHighs = !order.includes("highlights") || isHidden(c, "highlights");
+    const motion = Boolean((RECIPES[template] as { motion?: boolean }).motion);
     return (
       <>
+        {motion && <script dangerouslySetInnerHTML={{ __html: TILT }} />}
         <Header v={v.header} c={c} base={base} />
         {page ? (
           <main className="vb-wrap cx-page"><TopicArticle site={site} base={base} page={page} /></main>

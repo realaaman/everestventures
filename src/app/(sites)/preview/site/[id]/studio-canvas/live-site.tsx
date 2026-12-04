@@ -210,6 +210,7 @@ export function LiveSite({ initial, photos, base }: { initial: SiteRow; photos: 
         .vb-site [data-vb-edit][contenteditable] { box-shadow: 0 0 0 3px #F2641E !important; background: rgba(255,255,255,.08); outline: none; cursor: text; }
         .vb-site [data-vb-media] { cursor: pointer; }
         .vb-site details > summary [data-vb-edit] { display: inline-block; }
+        .vb-site .cx-ring, .vb-site .cx-orbit-ring, .vb-site .cx-wall-track { animation-play-state: paused !important; }
       `}</style>
     </>
   );

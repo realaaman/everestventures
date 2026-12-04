@@ -6,13 +6,13 @@ import type { SectionId } from "./types";
 
 export type Variants = {
   header: "bar" | "center" | "float" | "split";
-  hero: "split" | "cover" | "center" | "stack" | "card" | "poster";
+  hero: "split" | "cover" | "center" | "stack" | "card" | "poster" | "orbit" | "tilt" | "mesh";
   intro: "stats" | "marquee" | "quote";
-  services: "cards" | "list" | "menu" | "tiles" | "columns";
-  reviews: "cards" | "wall" | "spotlight" | "marquee" | "band";
+  services: "cards" | "list" | "menu" | "tiles" | "columns" | "flip" | "ring";
+  reviews: "cards" | "wall" | "spotlight" | "marquee" | "band" | "float";
   about: "split" | "photo" | "statement";
   highlights: "icons" | "numbers" | "chips";
-  gallery: "grid" | "strip" | "mosaic";
+  gallery: "grid" | "strip" | "mosaic" | "ring";
   faq: "accordion" | "twocol";
   contact: "split" | "card" | "band";
   cta: "band" | "card" | "split";
@@ -23,13 +23,13 @@ export type VariantPart = keyof Variants;
 /** Every layout a part of the page can take, with the name the studio shows. */
 export const VARIANT_OPTIONS: { [K in VariantPart]: { id: Variants[K]; name: string }[] } = {
   header: [{ id: "bar", name: "Classic bar" }, { id: "center", name: "Name in the middle" }, { id: "float", name: "Floating" }, { id: "split", name: "With info strip" }],
-  hero: [{ id: "split", name: "Words + photo" }, { id: "cover", name: "Full-screen photo" }, { id: "center", name: "Centred + wide photo" }, { id: "stack", name: "Huge headline" }, { id: "card", name: "Photo with card" }, { id: "poster", name: "Bold poster" }],
+  hero: [{ id: "split", name: "Words + photo" }, { id: "cover", name: "Full-screen photo" }, { id: "center", name: "Centred + wide photo" }, { id: "stack", name: "Huge headline" }, { id: "card", name: "Photo with card" }, { id: "poster", name: "Bold poster" }, { id: "orbit", name: "3D planet orbit" }, { id: "tilt", name: "3D photo stack" }, { id: "mesh", name: "3D glow + tilted photo" }],
   intro: [{ id: "stats", name: "Numbers" }, { id: "marquee", name: "Scrolling ticker" }, { id: "quote", name: "Big review quote" }],
-  services: [{ id: "cards", name: "Cards" }, { id: "list", name: "Numbered list" }, { id: "menu", name: "Menu" }, { id: "tiles", name: "Colour tiles" }, { id: "columns", name: "Columns" }],
-  reviews: [{ id: "cards", name: "Cards" }, { id: "wall", name: "Wall" }, { id: "spotlight", name: "Spotlight" }, { id: "marquee", name: "Scrolling" }, { id: "band", name: "Dark band" }],
+  services: [{ id: "cards", name: "Cards" }, { id: "list", name: "Numbered list" }, { id: "menu", name: "Menu" }, { id: "tiles", name: "Colour tiles" }, { id: "columns", name: "Columns" }, { id: "flip", name: "3D flip cards" }, { id: "ring", name: "3D spinning carousel" }],
+  reviews: [{ id: "cards", name: "Cards" }, { id: "wall", name: "Wall" }, { id: "spotlight", name: "Spotlight" }, { id: "marquee", name: "Scrolling" }, { id: "band", name: "Dark band" }, { id: "float", name: "3D moving wall" }],
   about: [{ id: "split", name: "Text + reasons" }, { id: "photo", name: "Photo + text" }, { id: "statement", name: "Big statement" }],
   highlights: [{ id: "icons", name: "Icons" }, { id: "numbers", name: "Big numbers" }, { id: "chips", name: "Soft cards" }],
-  gallery: [{ id: "grid", name: "Grid" }, { id: "strip", name: "Scrolling strip" }, { id: "mosaic", name: "Mosaic" }],
+  gallery: [{ id: "grid", name: "Grid" }, { id: "strip", name: "Scrolling strip" }, { id: "mosaic", name: "Mosaic" }, { id: "ring", name: "3D photo carousel" }],
   faq: [{ id: "accordion", name: "Simple list" }, { id: "twocol", name: "Two columns" }],
   contact: [{ id: "split", name: "Info + map" }, { id: "card", name: "Card" }, { id: "band", name: "Dark band" }],
   cta: [{ id: "band", name: "Colour band" }, { id: "card", name: "Card" }, { id: "split", name: "Split line" }],
@@ -49,7 +49,9 @@ export type Recipe = {
   btn: "pill" | "rounded" | "square";
   head: { weight: number; upper?: boolean; tracking: string; italic?: boolean; scale?: number };
   shadow: "none" | "soft" | "hard";
-  texture: "none" | "grain" | "dots" | "grid" | "glow";
+  texture: "none" | "grain" | "dots" | "grid" | "glow" | "aurora";
+  /** 3D motion: cards tilt toward the pointer, sections unfold in depth as they scroll in. */
+  motion?: boolean;
   eyebrow: "text" | "pill" | "line" | "number";
   edge: "line" | "thick" | "none";
   palettes: { id: string; name: string; vars: PaletteVars }[];
@@ -395,6 +397,96 @@ export const RECIPES = {
       { id: "a", name: "Splash", vars: light("#F3F8FF", "#FFFFFF", "#0A1A33", "#53627A", "#1C8CFF", "#0A1A33") },
       { id: "b", name: "Lime", vars: light("#F6FBEF", "#FFFFFF", "#132310", "#5B6D57", "#5DB124", "#132310") },
       { id: "c", name: "Citrus", vars: light("#FFF9EE", "#FFFFFF", "#2A1C08", "#7A6A50", "#FF9F1C", "#2A1C08") },
+    ],
+  },
+  orbit: {
+    name: "Orbit",
+    style: "3D and alive: your services orbit a glowing planet, cards tilt as you move.",
+    bestFor: "Phone and computer repair, IT support, gaming lounges, tech shops",
+    tags: ["phone repair", "computer", "it support", "tech", "gaming", "electronics", "repair shop", "laptop", "esports"],
+    display: F.unbounded, body: F.space,
+    v: { header: "float", hero: "orbit", intro: "marquee", services: "ring", reviews: "float", about: "statement", highlights: "numbers", gallery: "ring", faq: "twocol", contact: "card", cta: "card" },
+    order: ["intro", "services", "about", "highlights", "reviews", "gallery", "faq", "contact", "cta"],
+    radius: 20, btn: "pill", head: { weight: 600, tracking: "-.04em", scale: .9 }, shadow: "soft", texture: "aurora", eyebrow: "pill", edge: "none", motion: true,
+    palettes: [
+      { id: "a", name: "Deep space", vars: { bg: "#07071A", surface: "#11122B", ink: "#EEF0FF", muted: "#9DA2C9", line: "rgba(238,240,255,.12)", accent: "#7C5CFF", accentInk: "#FFFFFF", deep: "#030312", deepInk: "#EEF0FF" } },
+      { id: "b", name: "Cyber", vars: { bg: "#03100F", surface: "#0B1E1C", ink: "#E6FFF9", muted: "#8FB7AE", line: "rgba(230,255,249,.12)", accent: "#00E0B0", accentInk: "#03100F", deep: "#010807", deepInk: "#E6FFF9" } },
+      { id: "c", name: "Solar", vars: { bg: "#120805", surface: "#21110B", ink: "#FFF1E8", muted: "#C4A291", line: "rgba(255,241,232,.12)", accent: "#FF6A2B", accentInk: "#FFFFFF", deep: "#090302", deepInk: "#FFF1E8" } },
+    ],
+  },
+  prism: {
+    name: "Prism",
+    style: "Soft 3D glass: glowing colour clouds, floating glass shapes, cards that flip.",
+    bestFor: "Med spas, aesthetics, skin clinics, cosmetic dentists",
+    tags: ["med spa", "aesthetic", "skin", "botox", "laser", "cosmetic", "facial", "dermatolog", "injector"],
+    display: F.jakarta, body: F.jakarta,
+    v: { header: "float", hero: "mesh", intro: "stats", services: "flip", reviews: "cards", about: "photo", highlights: "chips", gallery: "ring", faq: "accordion", contact: "card", cta: "card" },
+    order: ["intro", "services", "about", "reviews", "highlights", "gallery", "faq", "contact", "cta"],
+    radius: 28, btn: "pill", head: { weight: 700, tracking: "-.045em" }, shadow: "soft", texture: "aurora", eyebrow: "pill", edge: "none", motion: true,
+    palettes: [
+      { id: "a", name: "Iris", vars: light("#F7F5FF", "#FFFFFF", "#17123A", "#686489", "#8B5CF6", "#17123A") },
+      { id: "b", name: "Rosé", vars: light("#FFF5F7", "#FFFFFF", "#3A1220", "#8C6470", "#EC4F82", "#3A1220") },
+      { id: "c", name: "Mint", vars: light("#F2FBF8", "#FFFFFF", "#0D2A22", "#5D7A70", "#14B88A", "#0D2A22") },
+    ],
+  },
+  depth: {
+    name: "Depth",
+    style: "Architectural 3D: layered photos you can tilt, deep shadows, crisp grid.",
+    bestFor: "Interior designers, architects, furniture stores, kitchen and bath showrooms",
+    tags: ["interior", "architect", "furniture", "kitchen", "bath", "showroom", "cabinet", "flooring", "tile", "design studio"],
+    display: F.archivo, body: F.inter,
+    v: { header: "split", hero: "tilt", intro: "stats", services: "flip", reviews: "spotlight", about: "photo", highlights: "numbers", gallery: "ring", faq: "twocol", contact: "split", cta: "split" },
+    order: ["intro", "services", "gallery", "about", "highlights", "reviews", "faq", "contact", "cta"],
+    radius: 4, btn: "square", head: { weight: 700, tracking: "-.035em", upper: true, scale: .92 }, shadow: "soft", texture: "grid", eyebrow: "number", edge: "line", motion: true,
+    palettes: [
+      { id: "a", name: "Concrete", vars: light("#EDECE8", "#F7F6F3", "#141414", "#66645F", "#C2410C", "#141414") },
+      { id: "b", name: "Walnut", vars: light("#F1EBE3", "#FAF6F0", "#1F1711", "#76685A", "#8B5A2B", "#1F1711") },
+      { id: "c", name: "Night", vars: { bg: "#0E0F11", surface: "#17191C", ink: "#EDEDEA", muted: "#9C9D98", line: "rgba(237,237,234,.12)", accent: "#E8B04B", accentInk: "#0E0F11", deep: "#050506", deepInk: "#EDEDEA" } },
+    ],
+  },
+  nova: {
+    name: "Nova",
+    style: "After dark in 3D: neon glow, a moving wall of reviews, spinning carousels.",
+    bestFor: "Nightclubs, lounges, karaoke, event venues, escape rooms",
+    tags: ["night club", "nightclub", "lounge", "karaoke", "event venue", "escape room", "club", "hookah", "arcade", "bowling"],
+    display: F.syne, body: F.space,
+    v: { header: "center", hero: "mesh", intro: "marquee", services: "ring", reviews: "float", about: "statement", highlights: "chips", gallery: "ring", faq: "accordion", contact: "band", cta: "band" },
+    order: ["intro", "services", "gallery", "reviews", "about", "highlights", "faq", "contact", "cta"],
+    radius: 18, btn: "pill", head: { weight: 800, tracking: "-.03em", upper: true }, shadow: "soft", texture: "aurora", eyebrow: "line", edge: "none", motion: true,
+    palettes: [
+      { id: "a", name: "Neon", vars: { bg: "#0A0614", surface: "#150E24", ink: "#F6EEFF", muted: "#AC9BC6", line: "rgba(246,238,255,.12)", accent: "#FF2E93", accentInk: "#FFFFFF", deep: "#04020A", deepInk: "#F6EEFF" } },
+      { id: "b", name: "Laser", vars: { bg: "#04090F", surface: "#0B1520", ink: "#E8F6FF", muted: "#8EA8BC", line: "rgba(232,246,255,.12)", accent: "#21D4FD", accentInk: "#04090F", deep: "#010306", deepInk: "#E8F6FF" } },
+      { id: "c", name: "Gold rush", vars: { bg: "#0C0A04", surface: "#1A160A", ink: "#FFF8E5", muted: "#BDB08C", line: "rgba(255,248,229,.12)", accent: "#FFC531", accentInk: "#0C0A04", deep: "#050402", deepInk: "#FFF8E5" } },
+    ],
+  },
+  glide: {
+    name: "Glide",
+    style: "Showroom 3D: a floating photo stack, a turning photo carousel, sleek motion.",
+    bestFor: "Car dealers, e-bike and motorbike shops, boat sales, golf carts",
+    tags: ["dealer", "dealership", "motorcycle", "e-bike", "ebike", "bike shop", "scooter", "boat", "golf cart", "car sales"],
+    display: F.sora, body: F.inter,
+    v: { header: "bar", hero: "tilt", intro: "stats", services: "ring", reviews: "marquee", about: "split", highlights: "icons", gallery: "ring", faq: "twocol", contact: "card", cta: "band" },
+    order: ["intro", "gallery", "services", "highlights", "reviews", "about", "faq", "contact", "cta"],
+    radius: 16, btn: "rounded", head: { weight: 700, tracking: "-.045em" }, shadow: "soft", texture: "glow", eyebrow: "text", edge: "line", motion: true,
+    palettes: [
+      { id: "a", name: "Chrome", vars: light("#F2F4F7", "#FFFFFF", "#0B1220", "#5B6475", "#E11D2E", "#0B1220") },
+      { id: "b", name: "Racing", vars: light("#F1F5F2", "#FFFFFF", "#0E1E15", "#5A6B60", "#0F8A4A", "#0E1E15") },
+      { id: "c", name: "Midnight", vars: { bg: "#0A0D14", surface: "#121725", ink: "#ECF0F8", muted: "#97A0B4", line: "rgba(236,240,248,.12)", accent: "#3B82F6", accentInk: "#FFFFFF", deep: "#04060B", deepInk: "#ECF0F8" } },
+    ],
+  },
+  float: {
+    name: "Float",
+    style: "Playful 3D: candy-coloured shapes floating around, cards that flip and pop.",
+    bestFor: "Ice cream, dessert and candy shops, party rentals, kids' play centres",
+    tags: ["ice cream", "dessert", "candy", "gelato", "donut", "cupcake", "party", "bounce", "play cent", "trampoline", "toy"],
+    display: F.fredoka, body: F.outfit,
+    v: { header: "float", hero: "mesh", intro: "marquee", services: "flip", reviews: "float", about: "photo", highlights: "chips", gallery: "ring", faq: "accordion", contact: "card", cta: "card" },
+    order: ["intro", "services", "gallery", "reviews", "about", "highlights", "faq", "contact", "cta"],
+    radius: 30, btn: "pill", head: { weight: 600, tracking: "-.02em", scale: 1.05 }, shadow: "soft", texture: "aurora", eyebrow: "pill", edge: "none", motion: true,
+    palettes: [
+      { id: "a", name: "Bubblegum", vars: light("#FFF4FA", "#FFFFFF", "#3A0F2B", "#8A6079", "#FF4FA3", "#3A0F2B") },
+      { id: "b", name: "Sherbet", vars: light("#FFF7EC", "#FFFFFF", "#3A1D05", "#8A6E52", "#FF8A1F", "#3A1D05") },
+      { id: "c", name: "Blue raspberry", vars: light("#F0F7FF", "#FFFFFF", "#0B2045", "#5E6F8C", "#2D7BFF", "#0B2045") },
     ],
   },
 } satisfies Record<string, Recipe>;
