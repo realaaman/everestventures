@@ -88,8 +88,12 @@ export function applyContentEdit(current: SiteContent, c: Record<string, unknown
 /** Only images uploaded to our own storage go on a site. */
 export function isMediaUrl(v: unknown): v is string {
   if (typeof v !== "string" || v.length > 400) return false;
+  if (!/^[\w\-./:]+$/.test(v)) return false;
+  const path = "/storage/v1/object/public/site-media/";
   const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
-  return Boolean(base) && v.startsWith(`${base}/storage/v1/object/public/site-media/`) && /^[\w\-./:]+$/.test(v);
+  // The project's own address (https://<ref>.supabase.co) stays valid after a
+  // custom domain is set up, and photos uploaded before then keep that address.
+  return (Boolean(base) && v.startsWith(base + path)) || /^https:\/\/[a-z0-9]{20}\.supabase\.co\/storage\/v1\/object\/public\/site-media\//.test(v);
 }
 
 function cleanBlock(v: unknown): CustomBlock | null {
