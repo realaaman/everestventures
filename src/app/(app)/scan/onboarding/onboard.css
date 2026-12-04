@@ -1,0 +1,111 @@
+/* Onboarding motion: floating 3D shapes, the website reader, the facts reveal, the AI orbit. */
+
+/* ---------- floating 3D shapes behind each step (parallax via --mx/--my) ---------- */
+.ob-float{position:absolute;inset:0;pointer-events:none;perspective:900px;z-index:0}
+.ob-float i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);display:block;
+  transform:translate3d(calc(var(--mx,0)*var(--z)*22px),calc(var(--my,0)*var(--z)*22px),0);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.ob-float i::before{content:"";position:absolute;inset:0;border-radius:50%}
+.ob-sphere::before{background:radial-gradient(circle at 32% 28%,#fff,#FFB27A 28%,#F2641E 60%,#8E300D);box-shadow:0 24px 40px -16px rgba(242,100,30,.55),inset -8px -10px 20px rgba(80,20,0,.25);animation:ob-bob 7s ease-in-out infinite}
+.ob-torus::before{border:calc(var(--s)*.2) solid transparent;background:conic-gradient(from 30deg,#F2641E,#FFD6B8,#F2641E,#8E300D,#F2641E) border-box;
+  -webkit-mask:radial-gradient(circle,transparent calc(var(--s)*.29),#000 calc(var(--s)*.3));mask:radial-gradient(circle,transparent calc(var(--s)*.29),#000 calc(var(--s)*.3));animation:ob-roll 16s linear infinite}
+.ob-cube::before{border-radius:24%!important;background:linear-gradient(135deg,#F3EAFB,#B79BEA 55%,#7C5CFF);box-shadow:0 18px 30px -14px rgba(124,92,255,.5),inset -6px -8px 14px rgba(40,10,90,.2);animation:ob-roll 20s linear infinite reverse}
+.ob-pill::before{border-radius:999px!important;height:42%;top:29%!important;background:linear-gradient(90deg,#2E9E6B,#8BE0B6);box-shadow:0 14px 26px -12px rgba(46,158,107,.55);animation:ob-bob 9s ease-in-out infinite reverse}
+@keyframes ob-bob{50%{transform:translateY(-16px) rotate(8deg) scale(1.04)}}
+@keyframes ob-roll{to{transform:rotateX(360deg) rotateY(720deg)}}
+
+/* ---------- step content enters with depth ---------- */
+.ob-stage{animation:ob-enter .7s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 0}
+@keyframes ob-enter{from{opacity:0;transform:perspective(1000px) translateY(26px) rotateX(8deg) scale(.98)}to{opacity:1;transform:none}}
+.ob-rise{opacity:0;animation:ob-rise .65s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
+@keyframes ob-rise{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.ob-pop{animation:ob-pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d,0ms)}
+@keyframes ob-pop{from{opacity:0;transform:scale(.4) rotate(-8deg)}to{opacity:1;transform:none}}
+
+/* ---------- the website reader: a browser being scanned ---------- */
+.ob-browser{position:relative;border-radius:20px;border:1px solid var(--color-line,#E2DCCF);background:#fff;overflow:hidden;
+  box-shadow:0 40px 80px -40px rgba(21,19,15,.45),0 0 0 6px rgba(255,255,255,.5);transform:perspective(1100px) rotateX(6deg) rotateY(-6deg);animation:ob-hover 6s ease-in-out infinite}
+@keyframes ob-hover{50%{transform:perspective(1100px) rotateX(3deg) rotateY(-2deg) translateY(-6px)}}
+.ob-browser .bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid #EEE9DF;background:#FAF8F4}
+.ob-browser .bar b{width:10px;height:10px;border-radius:50%;background:#E5DED2}
+.ob-browser .bar b:nth-child(1){background:#FF6159}.ob-browser .bar b:nth-child(2){background:#FFBD2E}.ob-browser .bar b:nth-child(3){background:#28C941}
+.ob-browser .url{margin-left:10px;flex:1;border-radius:999px;background:#fff;border:1px solid #EEE9DF;padding:4px 12px;font-size:12px;color:#6C695F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-browser .body{position:relative;padding:18px;height:178px}
+.ob-line{height:10px;border-radius:6px;margin-bottom:10px;background:linear-gradient(90deg,#EFEAE1 0%,#F8F5EF 40%,#EFEAE1 80%);background-size:200% 100%;animation:vb-shimmer 1.8s linear infinite}
+.ob-scan{position:absolute;left:0;right:0;height:56px;top:-56px;background:linear-gradient(180deg,transparent,rgba(242,100,30,.16) 70%,rgba(242,100,30,.6));
+  border-bottom:2px solid #F2641E;box-shadow:0 8px 24px rgba(242,100,30,.35);animation:ob-scan 2.2s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes ob-scan{to{top:178px}}
+.ob-hl{position:absolute;border-radius:6px;background:rgba(242,100,30,.18);outline:2px solid rgba(242,100,30,.55);animation:ob-hl 2.2s ease-in-out infinite;animation-delay:var(--d,0ms)}
+@keyframes ob-hl{0%,30%{opacity:0;transform:scale(.9)}45%,80%{opacity:1;transform:none}100%{opacity:0}}
+
+/* live feed of pages read */
+.ob-feed li{animation:ob-feed .45s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes ob-feed{from{opacity:0;transform:translateX(-18px) scale(.96)}to{opacity:1;transform:none}}
+
+/* ---------- radar in the side panel ---------- */
+.ob-radar{position:relative;width:100%;aspect-ratio:1;max-width:420px;margin:0 auto}
+.ob-radar .rg{position:absolute;inset:var(--i);border-radius:50%;border:1px dashed #CFC7B8}
+.ob-radar .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(242,100,30,.28),transparent 22%);animation:vb-sweep 3.2s linear infinite;-webkit-mask:radial-gradient(circle,transparent 18%,#000 19%);mask:radial-gradient(circle,transparent 18%,#000 19%)}
+.ob-radar .pulse{position:absolute;left:50%;top:50%;width:30%;height:30%;margin:-15% 0 0 -15%;border-radius:50%;border:2px solid rgba(242,100,30,.5);animation:ob-ping 2.4s ease-out infinite}
+.ob-radar .pulse:nth-of-type(2){animation-delay:1.2s}
+@keyframes ob-ping{from{transform:scale(.6);opacity:1}to{transform:scale(3.2);opacity:0}}
+.ob-radar .core{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:24px;background:#fff;display:grid;place-items:center;
+  box-shadow:0 20px 40px -18px rgba(242,100,30,.7),0 0 0 8px rgba(255,255,255,.7);animation:ob-breathe 2.4s ease-in-out infinite}
+@keyframes ob-breathe{50%{transform:scale(1.06)}}
+.ob-chip{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);white-space:nowrap;border-radius:999px;background:#fff;border:1px solid #E2DCCF;padding:5px 11px;font-size:12px;font-weight:600;
+  box-shadow:0 12px 24px -14px rgba(21,19,15,.45);animation:ob-dock .8s cubic-bezier(.2,.9,.3,1.25) both}
+.ob-chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2E9E6B;margin-right:6px;vertical-align:1px}
+@keyframes ob-dock{from{opacity:0;transform:translate(-50%,-50%) translate(var(--fx,0),var(--fy,0)) scale(.4)}to{opacity:1;transform:translate(-50%,-50%)}}
+
+/* ---------- facts reveal ---------- */
+.ob-fact{position:relative;border-radius:20px;border:1px solid #E2DCCF;background:#fff;padding:16px 18px;transition:border-color .25s,box-shadow .25s,transform .25s;
+  opacity:0;animation:ob-flip .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms);transform-origin:50% 0}
+.ob-fact:focus-within{border-color:#F2641E;box-shadow:0 0 0 4px rgba(242,100,30,.14),0 22px 40px -28px rgba(242,100,30,.6);transform:translateY(-2px)}
+@keyframes ob-flip{from{opacity:0;transform:perspective(900px) rotateX(-55deg) translateY(10px)}to{opacity:1;transform:none}}
+.ob-fact .tag{position:absolute;top:-10px;right:14px;border-radius:999px;background:#15130F;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px}
+.ob-fact .tag.you{background:#F2641E}
+.ob-type{display:inline;background:linear-gradient(transparent 62%,rgba(242,100,30,.22) 62%);animation:vb-type 1.1s steps(28) both;animation-delay:var(--d,0ms)}
+
+/* reach choice: two physical cards */
+.ob-reach{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;border-radius:20px;border:2px solid #E2DCCF;background:#fff;padding:16px;cursor:pointer;
+  transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(0);transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .25s,background .25s;box-shadow:0 6px 0 #E2DCCF}
+.ob-reach:hover{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);box-shadow:0 9px 0 #E2DCCF,0 24px 40px -26px rgba(21,19,15,.4)}
+.ob-reach[aria-pressed="true"]{border-color:#F2641E;background:linear-gradient(180deg,#FFF7F1,#fff);box-shadow:0 3px 0 #D4520F,0 0 0 5px rgba(242,100,30,.15),0 26px 40px -26px rgba(242,100,30,.8);transform:translateY(3px)}
+.ob-reach .ico{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#F7F4EE;font-size:24px}
+.ob-reach[aria-pressed="true"] .ico{background:#F2641E;color:#fff}
+.ob-reach .tick{position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#F2641E;color:#fff;font-size:13px;font-weight:800;animation:ob-pop .45s cubic-bezier(.3,1.6,.5,1) both}
+.ob-pin{animation:ob-pin 1.4s cubic-bezier(.3,1.6,.5,1) infinite}
+@keyframes ob-pin{0%,100%{transform:translateY(0)}40%{transform:translateY(-7px)}60%{transform:translateY(0) scaleY(.85)}}
+.ob-globe{animation:vb-sweep 6s linear infinite}
+.ob-need{animation:ob-nudge .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes ob-nudge{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+/* evidence ticker */
+.ob-ticker{overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.ob-ticker>div{display:flex;gap:10px;width:max-content;animation:ob-marquee var(--t,28s) linear infinite}
+.ob-ticker:hover>div{animation-play-state:paused}
+@keyframes ob-marquee{to{transform:translateX(-50%)}}
+
+/* ---------- confirm burst ---------- */
+.ob-burst{position:fixed;inset:0;pointer-events:none;z-index:60}
+.ob-burst i{position:absolute;left:var(--x);top:var(--y);width:9px;height:9px;border-radius:2px;background:var(--c);animation:ob-fly 1s cubic-bezier(.15,.7,.3,1) both}
+@keyframes ob-fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+
+/* ---------- the AI orbit (research waits) ---------- */
+.ob-orbit{position:relative;width:220px;height:220px;margin:0 auto}
+.ob-orbit .core{position:absolute;inset:72px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff,#FFB27A 30%,#F2641E 64%,#8E300D);box-shadow:0 0 50px rgba(242,100,30,.55);animation:ob-breathe 2s ease-in-out infinite}
+.ob-orbit .track{position:absolute;inset:var(--i);border-radius:50%;border:1px dashed rgba(21,19,15,.15);animation:vb-sweep var(--t) linear infinite}
+.ob-orbit .track.rev{animation-direction:reverse}
+.ob-orbit .sat{position:absolute;left:50%;top:-17px;margin-left:-17px;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #E2DCCF;display:grid;place-items:center;box-shadow:0 10px 20px -10px rgba(21,19,15,.5)}
+.ob-orbit .sat>*{animation:vb-sweep var(--t) linear infinite reverse}
+.ob-orbit .track.rev .sat>*{animation-direction:normal}
+.ob-orbit .spark{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#F2641E;animation:ob-spark 2.4s ease-out infinite;animation-delay:var(--d)}
+@keyframes ob-spark{from{transform:rotate(var(--a)) translateX(30px);opacity:1}to{transform:rotate(var(--a)) translateX(120px);opacity:0}}
+.ob-bar{background:linear-gradient(90deg,#F2641E,#FF7A2E);position:relative;overflow:hidden}
+.ob-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.28) 0 10px,transparent 10px 20px);animation:ob-stripes .8s linear infinite}
+@keyframes ob-stripes{to{background-position:28px 0}}
+
+@media (prefers-reduced-motion:reduce){
+  .ob-float i::before,.ob-browser,.ob-scan,.ob-hl,.ob-radar .sweep,.ob-radar .pulse,.ob-radar .core,.ob-pin,.ob-globe,.ob-ticker>div,.ob-orbit *,.ob-bar::after{animation:none!important}
+  .ob-stage,.ob-rise,.ob-pop,.ob-fact,.ob-feed li,.ob-chip,.ob-type{animation:none!important;opacity:1!important}
+  .ob-burst{display:none}
+}

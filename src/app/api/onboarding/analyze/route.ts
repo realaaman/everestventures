@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/env";
+import { aiConfigured } from "@/lib/sites/ai";
 import { overDailyLimit, requester, researchThrottled, scanCharge, scanCost } from "@/lib/scan/access";
 import { previousPrompts } from "@/lib/scan/ai-prompts";
 import { signDraft } from "@/lib/scan/draft";
@@ -18,6 +19,9 @@ export async function POST(req: NextRequest) {
   }
   const input = businessInput((await req.json().catch(() => ({}))) as Record<string, unknown>);
   if (!input.placeId && !input.website) return NextResponse.json({ error: "Pick your business, or enter your website." }, { status: 400 });
+  // Questions are only ever written from facts the owner confirmed.
+  if (!input.reach || !input.category) return NextResponse.json({ error: "Please confirm what you sell and where your customers are first." }, { status: 400 });
+  if (input.reach === "local" && !input.city?.trim()) return NextResponse.json({ error: "Tell us which city or area you serve." }, { status: 400 });
 
   const r = await requester(req);
   const limited = await overDailyLimit(r);
@@ -41,6 +45,8 @@ export async function POST(req: NextRequest) {
     category: business.category,
     website: business.website,
     city: business.city,
+    reach: business.reach,
+    market: business.market,
     services: business.services ?? [],
     rating: business.rating,
     reviewCount: business.reviewCount,
@@ -53,7 +59,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ existing: true, draft: signDraft({ business, research }), business: card, questions: kept, engines, cost: scanCost(r, charge.tier, kept.length, engines.length), plan: charge.tier });
   }
 
-  const research = r.sample ? { by: [], notes: "", sources: [] } : await researchMarket(business);
+  // No guessing: if the live web research doesn't come back, try once more,
+  // then stop and say so. Nothing is charged before the scan starts.
+  let research: Research = { by: [], notes: "", sources: [] };
+  if (!r.sample && aiConfigured()) {
+    research = await researchMarket(business);
+    if (!research.by.length) research = await researchMarket(business);
+    if (!research.by.length) {
+      return NextResponse.json({ error: "We couldn't research your market on the web just now, so we stopped rather than guess. Nothing was charged. Please try again in a minute." }, { status: 503 });
+    }
+  }
   const found = await findCompetitors(business, research).catch((e) => {
     console.error("competitor finder failed", e);
     return { summary: "", competitors: [] };

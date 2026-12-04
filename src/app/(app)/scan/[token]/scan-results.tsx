@@ -144,8 +144,9 @@ export function ScanResults({ token, signedIn }: { token: string; signedIn: bool
     setRescanErr(null);
     try {
       const res = await fetch("/api/scans", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ placeId: b.placeId }) });
-      const d = (await res.json()) as { token?: string; error?: string; needCredits?: boolean };
+      const d = (await res.json()) as { token?: string; error?: string; needCredits?: boolean; setup?: string };
       if (d.token) router.push(`/scan/${d.token}`);
+      else if (d.setup) router.push(d.setup);
       else if (d.needCredits) router.push("/dashboard?view=billing&need=credits");
       else setRescanErr(d.error ?? "Couldn’t start a scan.");
     } catch {

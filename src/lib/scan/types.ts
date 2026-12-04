@@ -28,6 +28,9 @@ export type Business = {
   category: string;          // human label, e.g. "Dentist"
   description?: string;      // what they do, in the owner's words (drives the questions we ask AI)
   audience?: string;         // who their customers are, in the owner's words
+  reach?: "local" | "online"; // confirmed by the owner: customers in one area, or online anywhere
+  market?: string;           // online businesses: where their customers are, e.g. "Worldwide", "United States"
+  confirmed?: boolean;       // the owner checked these facts before any question was written
   research?: PromptResearch; // how this scan's questions were found
   competitors?: Rival[];     // competitors the owner chose to track (AI-found and their own)
   address?: string;

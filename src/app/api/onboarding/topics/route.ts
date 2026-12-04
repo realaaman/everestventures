@@ -30,7 +30,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ topics: [{ name: topic ?? `Finding a ${b.category.toLowerCase()}`, why: "", demand: 0.7, questions: qs.slice(0, topic ? 3 : 10) }] });
   }
   try {
-    const topics = topic ? [await questionsForTopic(b, draft.research, topic)] : await writeTopics(b, draft.research, rivals);
+    const write = () => (topic ? questionsForTopic(b, draft.research, topic).then((t) => [t]) : writeTopics(b, draft.research, rivals));
+    const topics = await write().catch((e) => {
+      console.error("topics failed, retrying", e);
+      return write();
+    });
     return NextResponse.json({ topics });
   } catch (e) {
     console.error("topics failed", e);

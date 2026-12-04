@@ -17,6 +17,10 @@ export type BusinessInput = {
   region?: string;
   /** The city was prefilled from their website rather than typed by them. */
   cityFromSite?: boolean;
+  /** Set once the owner confirmed their facts: local customers in `city`, or online. */
+  reach?: "local" | "online";
+  /** Online businesses: where their customers are ("Worldwide", "United States"). */
+  market?: string;
 };
 
 export const clean = (v: unknown, max = 200) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : undefined);
@@ -34,6 +38,8 @@ export function businessInput(body: Record<string, unknown>): BusinessInput {
     city: typeof body.city === "string" ? body.city.trim().slice(0, 80) : undefined,
     region: clean(body.region, 40),
     cityFromSite: body.cityFromSite === true,
+    reach: body.reach === "local" || body.reach === "online" ? body.reach : undefined,
+    market: clean(body.market, 60),
   };
 }
 
@@ -43,8 +49,8 @@ export class ResolveError extends Error {
   }
 }
 
-/** Google listing or website → the business, enriched with what its website says. */
-export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?: number } = {}): Promise<Business> {
+/** Google listing or website → the bare business, before its website is read. */
+export async function baseBusiness(input: BusinessInput): Promise<Business> {
   let business: Business;
   if (input.placeId?.startsWith("sample-")) {
     throw new ResolveError("This is a made-up demo business from before Google was connected, so it can't be scanned for real. Remove it and add your real business instead.", 422);
@@ -78,9 +84,31 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
   } else {
     throw new ResolveError("Pick your business from the list first.", 400);
   }
+  return business;
+}
+
+/** Google listing or website → the business, enriched with what its website says. */
+export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?: number } = {}): Promise<Business> {
+  const business = await baseBusiness(input);
   if (input.description) business.description = input.description;
   if (input.audience) business.audience = input.audience;
   if (input.services?.length) business.services = input.services;
+  // The owner confirmed what they sell and where their customers are: that is
+  // the truth, and nothing read off Google or the website overrides it.
+  const confirmed = Boolean(input.reach);
+  if (confirmed) {
+    business.confirmed = true;
+    business.reach = input.reach;
+    if (input.category) business.category = input.category;
+    if (input.reach === "online") {
+      business.city = "";
+      business.neighborhood = undefined;
+      business.market = input.market;
+    } else {
+      if (input.city) business.city = input.city;
+      if (input.region) business.region = input.region;
+    }
+  }
 
   // Read their whole website (bounded in time): services, crawler access and the full audit.
   const site = input.website || business.website;
@@ -93,7 +121,7 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
     if (w) {
       business.website ??= w.origin;
       const seen = new Set<string>();
-      business.services = [...(business.services ?? []), ...w.services]
+      business.services = [...(business.services ?? []), ...(confirmed ? [] : w.services)]
         .filter((x) => {
           const k = x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
           return k && !seen.has(k) && (seen.add(k), true);
@@ -113,7 +141,7 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
       // address shouldn't be asked about as "the best X in <that city>".
       const home = w.pages[0];
       const cityFromUser = Boolean(input.city?.trim()) && !input.cityFromSite;
-      if (home && (isGenericCategory(business.category) || !cityFromUser)) {
+      if (home && !confirmed && (isGenericCategory(business.category) || !cityFromUser)) {
         const found = await inferCategory(business, { title: home.title, description: home.description, h1: home.h1, text: home.text });
         if (found) {
           if (found.category && isGenericCategory(business.category)) business.category = found.category;
@@ -128,7 +156,7 @@ export async function resolveBusiness(input: BusinessInput, opts: { deadlineMs?:
   }
   // No website (or it couldn't be read) and Google only says "business":
   // work out what they do from their reviews and description instead.
-  if (isGenericCategory(business.category) && (business.reviews?.length || business.description)) {
+  if (!confirmed && isGenericCategory(business.category) && (business.reviews?.length || business.description)) {
     const found = await inferCategory(business);
     if (found?.category) business.category = found.category;
     if (found?.description) business.description ??= found.description;

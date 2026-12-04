@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/app/logo";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { ENGINE_LABELS, type EngineId } from "@/lib/scan/types";
@@ -10,14 +10,39 @@ import { ENGINE_LABELS, type EngineId } from "@/lib/scan/types";
 
 export const STEPS = ["Your business", "Competitors", "Topics", "Questions", "Your scan"] as const;
 
-export function Shell({ step, children, aside }: { step: number; children: React.ReactNode; aside: React.ReactNode }) {
+export function Shell({ step, children, aside, stage }: { step: number; children: React.ReactNode; aside: React.ReactNode; stage?: string }) {
+  const root = useRef<HTMLDivElement>(null);
+  // Floating shapes follow the pointer a little (depth), like the homepage.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || !matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const move = (e: PointerEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        el.style.setProperty("--mx", (e.clientX / innerWidth - 0.5).toFixed(3));
+        el.style.setProperty("--my", (e.clientY / innerHeight - 0.5).toFixed(3));
+      });
+    };
+    addEventListener("pointermove", move, { passive: true });
+    return () => {
+      removeEventListener("pointermove", move);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
   return (
-    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
-      <section className="flex flex-col bg-cream2 px-5 pt-6 pb-10 sm:px-10 lg:px-14 xl:px-20">
-        <Link href="/" aria-label="Visibloom home" className="w-fit">
+    <div ref={root} className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
+      <section className="relative flex flex-col overflow-hidden bg-cream2 px-5 pt-6 pb-10 sm:px-10 lg:px-14 xl:px-20">
+        <div className="ob-float opacity-60" aria-hidden>
+          <i className="ob-sphere" style={{ "--x": "88%", "--y": "8%", "--s": "54px", "--z": "1.2" } as React.CSSProperties} />
+          <i className="ob-torus" style={{ "--x": "-4%", "--y": "78%", "--s": "70px", "--z": "-.8" } as React.CSSProperties} />
+        </div>
+        <Link href="/" aria-label="Visibloom home" className="relative z-[1] w-fit">
           <Logo size="sm" />
         </Link>
-        <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center py-10">{children}</div>
+        <div key={stage} className="ob-stage relative z-[1] mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center py-10">
+          {children}
+        </div>
         <Progress step={step} />
       </section>
       <aside
@@ -25,7 +50,15 @@ export function Shell({ step, children, aside }: { step: number; children: React
         style={{ backgroundColor: "#efebe3", backgroundImage: "radial-gradient(rgb(21 19 15 / .09) 1px, transparent 1px)", backgroundSize: "22px 22px" }}
       >
         <div className="pointer-events-none absolute -top-40 -right-40 size-[520px] rounded-full bg-accent/10 blur-3xl" aria-hidden />
-        <div className="relative w-full max-w-[540px]">{aside}</div>
+        <div className="ob-float" aria-hidden>
+          <i className="ob-sphere" style={{ "--x": "8%", "--y": "10%", "--s": "70px", "--z": "1.6" } as React.CSSProperties} />
+          <i className="ob-torus" style={{ "--x": "82%", "--y": "70%", "--s": "96px", "--z": "-1.2" } as React.CSSProperties} />
+          <i className="ob-cube" style={{ "--x": "84%", "--y": "8%", "--s": "44px", "--z": "2" } as React.CSSProperties} />
+          <i className="ob-pill" style={{ "--x": "6%", "--y": "80%", "--s": "64px", "--z": "-1.8" } as React.CSSProperties} />
+        </div>
+        <div key={stage} className="ob-stage relative z-[1] w-full max-w-[540px]">
+          {aside}
+        </div>
       </aside>
     </div>
   );
@@ -162,6 +195,7 @@ export function Working({ title, sub, stages, expectedMs, done, factOffset }: { 
   const at = done ? stages.length : Math.min(stages.length - 1, Math.floor((pct / 96) * stages.length));
   return (
     <div>
+      <Orbit done={done} />
       <StepHead title={title} sub={sub} />
       <div className="mt-8">
         <div className="flex justify-between text-sm">
@@ -169,7 +203,7 @@ export function Working({ title, sub, stages, expectedMs, done, factOffset }: { 
           <span className="font-semibold text-accent tabular-nums">{pct}%</span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink/[.07]">
-          <div className="h-full rounded-full bg-gradient-to-r from-accent to-accent2 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          <div className="ob-bar h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%` }} />
         </div>
       </div>
       <ul className="mt-7 space-y-3.5">
@@ -187,6 +221,37 @@ export function Working({ title, sub, stages, expectedMs, done, factOffset }: { 
         ))}
       </ul>
       <DidYouKnow offset={factOffset} />
+    </div>
+  );
+}
+
+const ORBIT: EngineId[] = ["chatgpt", "gemini", "perplexity", "claude", "google_aio", "grok"];
+
+/** The AIs circling a glowing core while they work; a burst of sparks when it's done. */
+export function Orbit({ done }: { done?: boolean }) {
+  const tracks = [
+    { i: "34px", t: "9s", rev: false, sats: ORBIT.slice(0, 3) },
+    { i: "0px", t: "14s", rev: true, sats: ORBIT.slice(3) },
+  ];
+  return (
+    <div className={`ob-orbit mb-6 transition-transform duration-500 ${done ? "scale-110" : ""}`} aria-hidden>
+      {tracks.map((tr, k) => (
+        <div key={k} className={`track ${tr.rev ? "rev" : ""}`} style={{ "--i": tr.i, "--t": tr.t } as React.CSSProperties}>
+          {tr.sats.map((e, j) => (
+            <span key={e} className="sat" style={{ transform: `rotate(${(360 / tr.sats.length) * j}deg)`, transformOrigin: `17px calc(50% + ${k ? 110 : 76}px)` }}>
+              <span className="grid place-items-center">
+                <span className="grid place-items-center" style={{ transform: `rotate(${-(360 / tr.sats.length) * j}deg)` }}>
+                  <EngineLogo engine={e} className="size-[18px]" />
+                </span>
+              </span>
+            </span>
+          ))}
+        </div>
+      ))}
+      <div className="core" />
+      {Array.from({ length: 10 }, (_, n) => (
+        <span key={n} className="spark" style={{ "--a": `${n * 36}deg`, "--d": `${(n % 5) * 0.45}s` } as React.CSSProperties} />
+      ))}
     </div>
   );
 }

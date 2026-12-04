@@ -69,10 +69,16 @@ export async function POST(req: NextRequest) {
   const { locationId, tier } = charge;
 
   // Re-scans keep their questions so results compare over time. Questions the
-  // owner reviewed in onboarding come next. Otherwise the scan job researches
-  // real customer phrasing on the web and replaces the provisional questions.
+  // owner reviewed in onboarding come next. A business with neither goes
+  // through setup first: we never ask AI template questions built on facts
+  // nobody confirmed. Nothing has been charged at this point.
   const prompts = (locationId && (await previousPrompts(locationId))) || chosen;
-  if (!prompts && !r.sample && aiConfigured()) business.research = { status: "pending" };
+  if (!prompts && !r.sample && aiConfigured()) {
+    return NextResponse.json(
+      { error: "Let’s confirm a few facts about this business before we scan it.", setup: `/scan?q=${encodeURIComponent(business.website ?? business.name)}` },
+      { status: 409 },
+    );
+  }
   const plan = planScan(business, { runs: 2, maxPrompts: MAX_QUESTIONS, prompts, engines: charge.engines });
   // Paid plans: one credit per question per AI (each is asked twice; you pay once).
   const cost = scanCost(r, tier, plan.prompts.length, plan.engines.length);

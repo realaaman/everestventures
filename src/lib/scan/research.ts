@@ -20,7 +20,9 @@ let client: Anthropic | null = null;
 const anthropic = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: RESEARCH_MS, maxRetries: 1 }));
 
 export function brief(b: Business) {
-  const where = b.city ? [b.neighborhood, b.city, b.region, b.country].filter(Boolean).join(", ") : `online / across ${b.country} (no single city)`;
+  const where = b.city
+    ? [b.neighborhood, b.city, b.region, b.country].filter(Boolean).join(", ")
+    : `online, no single city. Customers: ${b.market || `across ${b.country}`}`;
   return [
     `Business: ${b.name}${b.website ? ` (${b.website})` : ""}`,
     `Category: ${b.category}`,

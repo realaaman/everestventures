@@ -5,9 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { ENGINE_LABELS, ENGINE_SHORT, type EngineId } from "@/lib/scan/types";
+import "./onboard.css";
 import { BackLink, Card, EngineRow, Eyebrow, Favicon, PrimaryButton, Shell, StepHead, Working, field } from "./shell";
 
-// Onboarding: tell us about the business → we research the market and find
+// Onboarding: find the business → we read its website → the owner confirms
+// what it sells and where its customers are → we research the market and find
 // competitors → topics people ask AI about → the exact questions → the scan.
 // The owner can change everything along the way.
 
@@ -30,6 +32,28 @@ type About = {
   region: string;
   /** The city was read off their website, not typed: the scan may drop it for online businesses. */
   cityFromSite?: boolean;
+  /** What they sell, confirmed by the owner. */
+  category?: string;
+  reach?: "local" | "online" | null;
+  market?: string;
+};
+/** What we read off their website, for the owner to confirm. */
+type Facts = {
+  name: string;
+  website?: string;
+  address?: string;
+  category: string;
+  description: string;
+  audience: string;
+  services: string[];
+  reach: "local" | "online" | null;
+  city: string;
+  region: string;
+  market: string;
+  evidence: { quote: string; page: string }[];
+  pagesRead: number;
+  read: boolean;
+  siteError?: string;
 };
 type Rival = { name: string; website?: string; why?: string; source: "ai" | "you" };
 type Q = { id: string; text: string; intent: string; weight: number; basis: string; on: boolean; mine?: boolean };
@@ -47,7 +71,7 @@ type Analysis = {
   existing?: boolean;
   questions?: { text: string }[];
 };
-type Phase = "about" | "analyzing" | "rivals" | "writing" | "topics" | "questions" | "next";
+type Phase = "about" | "reading" | "confirm" | "analyzing" | "rivals" | "writing" | "topics" | "questions" | "next";
 type Problem = { message: string; billing?: boolean };
 
 let nextId = 0;
@@ -65,6 +89,11 @@ export function Onboarding() {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("about");
   const [about, setAbout] = useState<About | null>(null);
+  const [seed, setSeed] = useState<Seed | null>(null);
+  const [pages, setPages] = useState<{ path: string; title: string }[]>([]);
+  const [facts, setFacts] = useState<Facts | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const quiet = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [rivals, setRivals] = useState<Rival[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -88,6 +117,72 @@ export function Onboarding() {
     setPhase(back);
   };
 
+  /** Read their website (streamed page by page), then show the facts to confirm. */
+  async function readSite(sd: Seed) {
+    setSeed(sd);
+    setProblem(null);
+    setPages([]);
+    setFacts(null);
+    setThinking(false);
+    setPhase("reading");
+    const started = Date.now();
+    try {
+      const res = await fetch("/api/onboarding/facts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sd) });
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
+        throw Object.assign(new Error(data.error ?? "We couldn’t read your business. Please try again."), { billing: res.status === 402 });
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let got: Facts | null = null;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const ev = JSON.parse(line) as { type: string; path?: string; title?: string; facts?: Facts; error?: string };
+          if (ev.type === "page" && ev.path) {
+            const p = { path: ev.path, title: ev.title ?? "" };
+            setPages((all) => (all.some((x) => x.path === p.path) ? all : [...all, p]));
+            setThinking(false);
+          } else if (ev.type === "facts" && ev.facts) got = ev.facts;
+          else if (ev.type === "error") throw new Error(ev.error);
+        }
+        // Once pages stop arriving, the AI is reading them.
+        clearTimeout(quiet.current);
+        quiet.current = setTimeout(() => setThinking(true), 1800);
+      }
+      clearTimeout(quiet.current);
+      setThinking(true);
+      if (!got) throw new Error("We couldn’t read your business. Please try again.");
+      // Let the reading animation land before the facts appear.
+      await new Promise((r) => setTimeout(r, Math.max(0, 2600 - (Date.now() - started))));
+      const f = got;
+      setFacts(f);
+      setAbout({
+        placeId: sd.placeId,
+        website: f.website ?? sd.website,
+        name: f.name || sd.name,
+        address: f.address ?? sd.address,
+        category: f.category,
+        description: f.description,
+        audience: f.audience,
+        services: f.services,
+        reach: f.reach,
+        city: f.city || sd.city || "",
+        region: f.region || sd.region || "",
+        market: f.market,
+      });
+      setPhase("confirm");
+    } catch (e) {
+      fail(e, "about");
+    }
+  }
+
   async function analyze(a: About) {
     setAbout(a);
     setProblem(null);
@@ -102,7 +197,7 @@ export function Onboarding() {
       await new Promise((r) => setTimeout(r, 700));
       setPhase(data.existing ? "next" : "rivals");
     } catch (e) {
-      fail(e, "about");
+      fail(e, "confirm");
     }
   }
 
@@ -161,14 +256,26 @@ export function Onboarding() {
 
   switch (phase) {
     case "about":
-      return <AboutStep engines={engines} onDone={analyze} initial={about} banner={banner} />;
+      return <AboutStep engines={engines} onPick={readSite} banner={banner} />;
+    case "reading":
+      return (
+        <Shell step={0} stage="reading" aside={<ReadingAside seed={seed!} pages={pages} />}>
+          <ReadingStep seed={seed!} pages={pages} thinking={thinking} />
+        </Shell>
+      );
+    case "confirm":
+      return (
+        <Shell step={0} stage="confirm" aside={<AboutAside form={about} engines={engines} />}>
+          <ConfirmStep form={about!} setForm={setAbout} facts={facts} onBack={() => setPhase("about")} onDone={analyze} banner={banner} />
+        </Shell>
+      );
     case "analyzing":
       return (
-        <Shell step={1} aside={<AnalyzingAside about={about!} engines={engines} done={finished} />}>
+        <Shell step={1} stage="analyzing" aside={<AnalyzingAside about={about!} engines={engines} done={finished} />}>
           <Working
             title={`Researching ${name}’s market`}
-            sub="We read your website, then two AIs search the live web for how your customers really ask, and who they end up choosing. About a minute."
-            stages={["Reading your website", "Understanding what you do", "Searching Reddit, Quora and forums for real customer questions", "Finding who AI recommends in your market", "Lining up your competitors"]}
+            sub="Two AIs search the live web for how your customers really ask, and who they end up choosing, starting from the facts you just confirmed. About a minute."
+            stages={["Checking your website for AI", "Starting from your confirmed facts", "Searching Reddit, Quora and forums for real customer questions", "Finding who AI recommends in your market", "Lining up your competitors"]}
             expectedMs={75_000}
             done={finished}
           />
@@ -176,14 +283,14 @@ export function Onboarding() {
       );
     case "rivals":
       return (
-        <Shell step={1} aside={<RivalsAside rivals={rivals} you={name} />}>
-          <BackLink onClick={() => setPhase("about")} />
+        <Shell step={1} stage="rivals" aside={<RivalsAside rivals={rivals} you={name} />}>
+          <BackLink onClick={() => setPhase("confirm")} />
           <RivalsStep rivals={rivals} setRivals={setRivals} onNext={writeTopics} summary={analysis?.summary} banner={banner} />
         </Shell>
       );
     case "writing":
       return (
-        <Shell step={2} aside={<WritingAside />}>
+        <Shell step={2} stage="writing" aside={<WritingAside />}>
           <Working
             title="Mapping what your customers ask AI"
             sub="We group the research into topics, then write questions in your customers’ own words: urgent ones, price-worried ones, comparison shoppers."
@@ -196,21 +303,21 @@ export function Onboarding() {
       );
     case "topics":
       return (
-        <Shell step={2} aside={<TopicsAside topics={topics} />}>
+        <Shell step={2} stage="topics" aside={<TopicsAside topics={topics} />}>
           <BackLink onClick={() => setPhase("rivals")} />
           <TopicsStep topics={topics} setTopics={setTopics} onAdd={addTopic} onNext={() => setPhase("questions")} research={analysis} />
         </Shell>
       );
     case "questions":
       return (
-        <Shell step={3} aside={<QuestionsAside topics={topics} rivals={rivals} you={name} engines={engines} />}>
+        <Shell step={3} stage="questions" aside={<QuestionsAside topics={topics} rivals={rivals} you={name} engines={engines} />}>
           <BackLink onClick={() => setPhase("topics")} />
           <QuestionsStep topics={topics} setTopics={setTopics} onNext={() => setPhase("next")} />
         </Shell>
       );
     case "next":
       return (
-        <Shell step={4} aside={<NextAside analysis={analysis!} rivals={rivals} />}>
+        <Shell step={4} stage="next" aside={<NextAside analysis={analysis!} rivals={rivals} />}>
           {!analysis?.existing && <BackLink onClick={() => setPhase("questions")} />}
           <NextStep analysis={analysis!} questions={analysis?.existing ? (analysis.questions?.length ?? 0) : countOn(topics)} engines={engines} rivals={rivals.length} starting={starting} onStart={startScan} banner={banner} />
         </Shell>
@@ -248,20 +355,21 @@ function ProblemNote({ problem }: { problem: Problem }) {
 
 // ---------------------------------------------------------------- Step 1
 
-function AboutStep({ engines, onDone, initial, banner }: { engines: EngineId[]; onDone: (a: About) => void; initial: About | null; banner: React.ReactNode }) {
+type Seed = { placeId?: string; website?: string; name: string; address?: string; city?: string; region?: string };
+
+function AboutStep({ engines, onPick, banner }: { engines: EngineId[]; onPick: (s: Seed) => void; banner: React.ReactNode }) {
   const q0 = useSearchParams().get("q") ?? "";
-  const [q, setQ] = useState(initial ? "" : q0);
+  const [q, setQ] = useState(q0);
   const [matches, setMatches] = useState<Match[]>([]);
   const [website, setWebsite] = useState<string | undefined>();
   const [siteBiz, setSiteBiz] = useState<SiteBusiness | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState<About | null>(initial);
   const seq = useRef(0);
 
   useEffect(() => {
     const query = q.trim();
-    if (query.length < 2 || form) return;
+    if (query.length < 2) return;
     const id = ++seq.current;
     const t = setTimeout(async () => {
       setSearching(true);
@@ -281,143 +389,359 @@ function AboutStep({ engines, onDone, initial, banner }: { engines: EngineId[]; 
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [q, form]);
+  }, [q]);
 
   const shown = q.trim().length < 2 ? [] : matches;
-  const blank = { description: "", audience: "", services: [], city: "", region: "" };
 
   return (
-    <Shell step={0} aside={<AboutAside form={form} engines={engines} />}>
-      {!form ? (
-        <>
-          <StepHead
-            step={0}
-            title={<>Let&rsquo;s see if AI recommends you</>}
-            sub="Find your business, answer a few questions, and we’ll research exactly what your customers ask ChatGPT, Gemini and Perplexity."
-          />
-          <label htmlFor="biz" className="mt-9 block text-sm font-semibold">
-            Business name, Google Maps link or website
-          </label>
-          <div className="relative mt-2">
-            <input
-              id="biz"
-              autoFocus
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="e.g. Austin Dental Studio, or yourbusiness.com"
-              autoComplete="off"
-              className={`${field} h-14 pr-12`}
-            />
-            {searching && <span className="absolute top-1/2 right-4 size-5 -translate-y-1/2 animate-spin rounded-full border-2 border-line border-t-accent" aria-label="Searching" />}
-          </div>
-          <ul className="mt-4 space-y-2" aria-live="polite">
-            {shown.map((m) => (
-              <li key={m.placeId}>
-                <button
-                  onClick={() => setForm({ ...blank, placeId: m.placeId, website, name: m.name, address: m.address })}
-                  className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-4 text-left transition hover:border-accent hover:shadow-[0_14px_30px_-22px_rgba(242,100,30,.7)] focus-visible:outline-2 focus-visible:outline-accent"
-                >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cream2 font-display font-bold text-accent">{m.name.slice(0, 1)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{m.name}</span>
-                    <span className="block truncate text-sm text-muted">
-                      {m.category ? `${m.category} · ` : ""}
-                      {m.address}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold text-accent">Select →</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {website && siteBiz && q.trim().length >= 2 && (
+    <Shell step={0} stage="about" aside={<AboutAside engines={engines} />}>
+      <StepHead
+        step={0}
+        title={<>Let&rsquo;s see if AI recommends you</>}
+        sub="Find your business. We’ll read your website, check the facts with you, then research exactly what your customers ask ChatGPT, Gemini and Perplexity."
+      />
+      <label htmlFor="biz" className="mt-9 block text-sm font-semibold">
+        Business name, Google Maps link or website
+      </label>
+      <div className="relative mt-2">
+        <input
+          id="biz"
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="e.g. Austin Dental Studio, or yourbusiness.com"
+          autoComplete="off"
+          className={`${field} h-14 pr-12`}
+        />
+        {searching && <span className="absolute top-1/2 right-4 size-5 -translate-y-1/2 animate-spin rounded-full border-2 border-line border-t-accent" aria-label="Searching" />}
+      </div>
+      <ul className="mt-4 space-y-2" aria-live="polite">
+        {shown.map((m, i) => (
+          <li key={m.placeId} className="ob-rise" style={{ "--d": `${i * 70}ms` } as React.CSSProperties}>
             <button
-              onClick={() => setForm({ ...blank, website, name: siteBiz.name, description: siteBiz.category, city: siteBiz.city, region: siteBiz.region, cityFromSite: Boolean(siteBiz.city) })}
-              className="mt-3 flex w-full items-center gap-4 rounded-2xl border border-dashed border-ink/20 bg-card/60 p-4 text-left transition hover:border-accent"
+              onClick={() => onPick({ placeId: m.placeId, website, name: m.name, address: m.address })}
+              className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_14px_30px_-22px_rgba(242,100,30,.7)] focus-visible:outline-2 focus-visible:outline-accent"
             >
-              <Favicon domain={hostOf(website)} name={siteBiz.name || hostOf(website)} className="size-10" />
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cream2 font-display font-bold text-accent transition group-hover:rotate-[-8deg] group-hover:scale-110">{m.name.slice(0, 1)}</span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{shown.length ? "Not on Google? Use your website" : `Use ${hostOf(website)}`}</span>
-                <span className="block text-sm text-muted">Great for online and nationwide businesses</span>
+                <span className="block font-semibold">{m.name}</span>
+                <span className="block truncate text-sm text-muted">
+                  {m.category ? `${m.category} · ` : ""}
+                  {m.address}
+                </span>
               </span>
-              <span className="shrink-0 text-sm font-semibold text-accent">Select →</span>
+              <span className="shrink-0 text-sm font-semibold text-accent transition group-hover:translate-x-1">Select →</span>
             </button>
-          )}
-          {!searching && q.trim().length >= 2 && !shown.length && !website && !error && (
-            <p className="mt-4 text-sm text-muted">No match yet. Try your name and city (&ldquo;Joe&rsquo;s Pizza Austin&rdquo;), or paste your website.</p>
-          )}
-          {error && <p className="mt-4 rounded-xl bg-bad/10 p-3 text-sm text-bad">{error}</p>}
-        </>
-      ) : (
-        <AboutForm form={form} setForm={setForm} onBack={() => setForm(null)} onDone={onDone} banner={banner} />
+          </li>
+        ))}
+      </ul>
+      {website && siteBiz && q.trim().length >= 2 && (
+        <button
+          onClick={() => onPick({ website, name: siteBiz.name, city: siteBiz.city, region: siteBiz.region })}
+          className="ob-rise group mt-3 flex w-full items-center gap-4 rounded-2xl border border-dashed border-ink/20 bg-card/60 p-4 text-left transition hover:-translate-y-0.5 hover:border-accent"
+        >
+          <Favicon domain={hostOf(website)} name={siteBiz.name || hostOf(website)} className="size-10" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{shown.length ? "Not on Google? Use your website" : `Use ${hostOf(website)}`}</span>
+            <span className="block text-sm text-muted">Great for online and nationwide businesses</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-accent transition group-hover:translate-x-1">Select →</span>
+        </button>
       )}
+      {!searching && q.trim().length >= 2 && !shown.length && !website && !error && (
+        <p className="mt-4 text-sm text-muted">No match yet. Try your name and city (&ldquo;Joe&rsquo;s Pizza Austin&rdquo;), or paste your website.</p>
+      )}
+      {error && <p className="mt-4 rounded-xl bg-bad/10 p-3 text-sm text-bad">{error}</p>}
+      {banner}
     </Shell>
   );
 }
 
-function AboutForm({ form, setForm, onBack, onDone, banner }: { form: About; setForm: (a: About) => void; onBack: () => void; onDone: (a: About) => void; banner: React.ReactNode }) {
+// ---------------------------------------------------------------- Step 1b: reading their website
+
+type PageRead = { path: string; title: string };
+
+function ReadingStep({ seed, pages, thinking }: { seed: Seed; pages: PageRead[]; thinking: boolean }) {
+  const host = hostOf(seed.website);
+  const last = pages.slice(-6);
+  return (
+    <>
+      <StepHead step={0} title={host ? <>Reading {host}</> : <>Looking up {seed.name}</>} sub="We read your own website first, so everything we ask AI starts from what you actually sell, not a guess." />
+      <div className="ob-browser mt-8" aria-hidden>
+        <div className="bar">
+          <b />
+          <b />
+          <b />
+          <span className="url">{host ? `${host}${pages.at(-1)?.path ?? "/"}` : seed.name}</span>
+        </div>
+        <div className="body">
+          <div className="ob-line" style={{ width: "46%", height: 16 }} />
+          <div className="ob-line" style={{ width: "92%" }} />
+          <div className="ob-line" style={{ width: "84%" }} />
+          <div className="ob-line" style={{ width: "70%" }} />
+          <div className="mt-4 flex gap-3">
+            <div className="ob-line" style={{ width: "30%", height: 48 }} />
+            <div className="ob-line" style={{ width: "30%", height: 48 }} />
+            <div className="ob-line" style={{ width: "30%", height: 48 }} />
+          </div>
+          <span className="ob-hl" style={{ left: 18, top: 16, width: "46%", height: 18 } as React.CSSProperties} />
+          <span className="ob-hl" style={{ left: 18, top: 100, width: "29%", height: 50, "--d": "700ms" } as React.CSSProperties} />
+          <span className="ob-scan" />
+        </div>
+      </div>
+      <div className="mt-7 flex items-center justify-between text-sm">
+        <span className="font-semibold">{thinking ? "Working out what you sell…" : pages.length ? "Pages read" : "Opening your site…"}</span>
+        <span className="rounded-full bg-accent/10 px-3 py-1 font-bold text-accent tabular-nums">{pages.length} {pages.length === 1 ? "page" : "pages"}</span>
+      </div>
+      <ul className="ob-feed mt-3 space-y-2" aria-live="polite">
+        {last.map((p) => (
+          <li key={p.path} className="flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-sm">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-good text-[11px] text-white">✓</span>
+            <span className="shrink-0 font-mono text-[12.5px] text-accent">{p.path}</span>
+            <span className="truncate text-muted">{p.title}</span>
+          </li>
+        ))}
+        {thinking && (
+          <li className="flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/5 px-3 py-2.5 text-sm font-semibold">
+            <span className="size-6 shrink-0 animate-spin rounded-full border-[3px] border-accent/25 border-t-accent" aria-hidden />
+            Summarizing what you sell, who buys it, and where
+          </li>
+        )}
+      </ul>
+    </>
+  );
+}
+
+/** Pages fly in from the edges and dock around their site, while the radar sweeps. */
+function ReadingAside({ seed, pages }: { seed: Seed; pages: PageRead[] }) {
+  const spots = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, i) => {
+        const a = (i * 137.5 * Math.PI) / 180;
+        const r = 30 + (i % 3) * 7;
+        return { x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r, fx: `${Math.cos(a) * 260}px`, fy: `${Math.sin(a) * 260}px` };
+      }),
+    [],
+  );
+  return (
+    <div>
+      <div className="ob-radar" aria-hidden>
+        <span className="rg" style={{ "--i": "0%" } as React.CSSProperties} />
+        <span className="rg" style={{ "--i": "16%" } as React.CSSProperties} />
+        <span className="rg" style={{ "--i": "32%" } as React.CSSProperties} />
+        <span className="sweep" />
+        <span className="pulse" />
+        <span className="pulse" />
+        <div className="core">
+          <Favicon domain={hostOf(seed.website)} name={seed.name || hostOf(seed.website) || "?"} className="size-12" />
+        </div>
+        {pages.slice(0, 12).map((p, i) => (
+          <span key={p.path} className="ob-chip" style={{ "--x": `${spots[i].x}%`, "--y": `${spots[i].y}%`, "--fx": spots[i].fx, "--fy": spots[i].fy } as React.CSSProperties}>
+            {p.path.length > 18 ? `${p.path.slice(0, 17)}…` : p.path}
+          </span>
+        ))}
+      </div>
+      <p className="mt-6 text-center text-sm text-muted">
+        <b className="text-ink">VisibloomBot</b> reads your site the way AI crawlers do: plain pages, no tricks, respecting your robots.txt.
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Step 1c: confirm the facts
+
+/** A fixed scatter (pseudo-random but the same every render). */
+const BITS = Array.from({ length: 26 }, (_, i) => {
+  const j = ((i * 9301 + 49297) % 233280) / 233280;
+  const a = (i / 26) * Math.PI * 2 + j * 0.3;
+  const d = 70 + j * 110;
+  return { dx: `${Math.round(Math.cos(a) * d)}px`, dy: `${Math.round(Math.sin(a) * d - 40)}px`, r: `${Math.round(j * 540)}deg`, c: ["#F2641E", "#FF7A2E", "#2E9E6B", "#7C5CFF", "#FFB27A"][i % 5] };
+});
+
+function Burst({ at }: { at: { x: number; y: number } | null }) {
+  const bits = BITS;
+  if (!at) return null;
+  return (
+    <div className="ob-burst" aria-hidden>
+      {bits.map((b, i) => (
+        <i key={i} style={{ "--x": `${at.x}px`, "--y": `${at.y}px`, "--dx": b.dx, "--dy": b.dy, "--r": b.r, "--c": b.c } as React.CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
+function ConfirmStep({ form, setForm, facts, onBack, onDone, banner }: { form: About; setForm: (a: About) => void; facts: Facts | null; onBack: () => void; onDone: (a: About) => void; banner: React.ReactNode }) {
   const [service, setService] = useState("");
-  const fromGoogle = Boolean(form.placeId);
-  const ready = form.name.trim().length > 0 && (fromGoogle || form.description.trim().length >= 15);
+  const [nudge, setNudge] = useState(false);
+  const [burst, setBurst] = useState<{ x: number; y: number } | null>(null);
+  const read = Boolean(facts?.read);
+  const ready =
+    form.name.trim().length > 0 && (form.category ?? "").trim().length >= 2 && form.description.trim().length >= 15 && Boolean(form.reach) && (form.reach === "online" || form.city.trim().length > 0);
   const label = "mb-1.5 block text-sm font-semibold text-ink";
   const opt = <span className="font-normal text-muted">(optional)</span>;
+  const tag = (found: boolean) => <span className={`tag ${found ? "" : "you"}`}>{found ? "From your site" : "Your answer"}</span>;
   const addService = () => {
     const s = service.trim();
     if (s && form.services.length < 8 && !form.services.includes(s)) setForm({ ...form, services: [...form.services, s] });
     setService("");
   };
+  const tilt = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
+    e.currentTarget.style.setProperty("--rx", `${(0.5 - (e.clientY - r.top) / r.height) * 10}deg`);
+  };
+  const untilt = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.currentTarget.style.setProperty("--ry", "0deg");
+    e.currentTarget.style.setProperty("--rx", "0deg");
+  };
+  const reachCard = (value: "local" | "online", icon: React.ReactNode, title: string, body: string) => (
+    <button
+      type="button"
+      aria-pressed={form.reach === value}
+      onClick={() => setForm({ ...form, reach: value, market: value === "online" ? form.market || "Worldwide" : form.market })}
+      onPointerMove={tilt}
+      onPointerLeave={untilt}
+      className="ob-reach"
+    >
+      {form.reach === value && <span className="tick">✓</span>}
+      <span className="ico">{icon}</span>
+      <span className="font-display text-[17px] font-bold">{title}</span>
+      <span className="text-[13.5px] leading-snug text-muted">{body}</span>
+    </button>
+  );
+  const d = (n: number) => ({ "--d": `${n * 110}ms` }) as React.CSSProperties;
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) onDone({ ...form, services: service.trim() ? [...form.services, service.trim()] : form.services });
+        if (!ready) {
+          setNudge(true);
+          setTimeout(() => setNudge(false), 650);
+          return;
+        }
+        const btn = (e.nativeEvent as SubmitEvent).submitter?.getBoundingClientRect();
+        setBurst(btn ? { x: btn.left + btn.width / 2, y: btn.top + btn.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 });
+        setTimeout(() => onDone({ ...form, services: service.trim() ? [...form.services, service.trim()] : form.services }), 520);
       }}
     >
+      <Burst at={burst} />
       <BackLink onClick={onBack} />
-      <StepHead step={0} title="Tell us about your business" sub="Your answers decide what we research and which questions we put to AI. The more specific, the sharper your report." />
-      <div className="mt-6 flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
-        <Favicon domain={hostOf(form.website)} name={form.name || "?"} className="size-10" />
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{form.name || hostOf(form.website)}</p>
-          <p className="truncate text-sm text-muted">{form.address ?? hostOf(form.website)}</p>
-        </div>
-        <span className="ml-auto shrink-0 rounded-full bg-good/10 px-2.5 py-1 text-xs font-semibold text-good">{fromGoogle ? "Google listing" : "Website"}</span>
-      </div>
+      <StepHead
+        step={0}
+        title={read ? <>Did we get you right?</> : <>Tell us about your business</>}
+        sub={
+          read
+            ? `We read ${facts?.pagesRead ?? 0} pages of your website. Check these facts and fix anything that’s off: every question we put to AI is written from them.`
+            : facts?.siteError
+              ? `We couldn’t read your website (${facts.siteError.replace(/\.$/, "")}), so tell us in your words. Every question we put to AI is written from this.`
+              : "Every question we put to AI is written from these facts, so the more specific, the sharper your report."
+        }
+      />
 
-      <div className="mt-7 space-y-6">
-        <label className="block">
-          <span className={label}>Business name</span>
-          <input className={`${field} h-13 py-3`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} />
-        </label>
-        <label className="block">
-          <span className={label}>What do you do, and for whom? {fromGoogle && opt}</span>
-          <textarea
-            className={`${field} min-h-[118px] resize-y py-3 leading-relaxed`}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="e.g. We give non-US residents a real US residential address with a utility bill in their name, so they can open US bank accounts and register for services."
-            maxLength={600}
-          />
-          <span className="mt-1.5 flex justify-between gap-4 text-xs text-muted">
-            <span>In your words, the way you&rsquo;d explain it to a new customer.</span>
-            <span className="tabular-nums">{form.description.length}/600</span>
-          </span>
-        </label>
-        <label className="block">
-          <span className={label}>Who are your best customers? {opt}</span>
-          <input
-            className={`${field} h-13 py-3`}
-            value={form.audience}
-            onChange={(e) => setForm({ ...form, audience: e.target.value })}
-            placeholder="e.g. Founders abroad starting a US company, digital nomads, new immigrants"
-            maxLength={300}
-          />
-        </label>
-        <div>
+      {!!facts?.evidence.length && (
+        <div className="ob-ticker ob-rise mt-6" style={{ "--t": `${12 + facts.evidence.length * 6}s` } as React.CSSProperties}>
+          <div>
+            {[...facts.evidence, ...facts.evidence].map((e, i) => (
+              <span key={i} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-[13px]">
+                <span className="font-mono text-[11.5px] text-accent">{e.page}</span>
+                <span className="text-ink/80">&ldquo;{e.quote}&rdquo;</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-7 space-y-5">
+        <div className="ob-fact" style={d(0)}>
+          {tag(read && Boolean(facts?.category) && form.category === facts?.category)}
+          <label className="block">
+            <span className={label}>What you sell, in a few words</span>
+            <input
+              className={`${field} h-13 py-3 font-display text-[18px] font-semibold`}
+              value={form.category ?? ""}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              placeholder="e.g. US address for non-residents, emergency plumber"
+              maxLength={60}
+              required
+            />
+          </label>
+        </div>
+
+        <div className="ob-fact" style={d(1)}>
+          {tag(read && form.description === facts?.description)}
+          <label className="block">
+            <span className={label}>What you do, and for whom</span>
+            <textarea
+              className={`${field} min-h-[104px] resize-y py-3 leading-relaxed`}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="e.g. We give non-US residents a real US residential address with a utility bill in their name, so they can open US bank accounts and register for services."
+              maxLength={600}
+            />
+          </label>
+        </div>
+
+        <div className="ob-fact" style={d(2)}>
+          {tag(read && form.audience === facts?.audience)}
+          <label className="block">
+            <span className={label}>Who your customers are</span>
+            <input
+              className={`${field} h-13 py-3`}
+              value={form.audience}
+              onChange={(e) => setForm({ ...form, audience: e.target.value })}
+              placeholder="e.g. Founders abroad starting a US company, digital nomads, new immigrants"
+              maxLength={300}
+            />
+          </label>
+        </div>
+
+        <div className={`ob-fact ${nudge && !form.reach ? "ob-need" : ""}`} style={d(3)}>
+          {form.reach && tag(read && form.reach === facts?.reach)}
+          <span className={label}>Where are your customers?</span>
+          {!form.reach && <p className="-mt-0.5 mb-3 text-[13.5px] text-muted">{read ? "We couldn’t tell for sure from your website. Pick one:" : "Pick one. This changes every question we ask."}</p>}
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            {reachCard(
+              "local",
+              <svg viewBox="0 0 24 24" className="ob-pin size-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+                <circle cx="12" cy="9.5" r="2.5" />
+              </svg>,
+              "In my city or area",
+              "Customers visit you, or you go to them: a clinic, a restaurant, a plumber.",
+            )}
+            {reachCard("online", <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18" />
+                <ellipse className="ob-globe origin-center" cx="12" cy="12" rx="4" ry="9" />
+              </svg>, "Online, anywhere", "Customers find and buy from you online, wherever they are.")}
+          </div>
+          {form.reach === "local" && (
+            <div className="ob-rise mt-4 grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className={label}>City or area</span>
+                <input className={`${field} h-12 py-2.5`} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value, cityFromSite: false })} placeholder="e.g. Austin" maxLength={80} required />
+              </label>
+              <label className="block">
+                <span className={label}>State or country {opt}</span>
+                <input className={`${field} h-12 py-2.5`} value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} placeholder="e.g. TX" maxLength={40} />
+              </label>
+            </div>
+          )}
+          {form.reach === "online" && (
+            <label className="ob-rise mt-4 block">
+              <span className={label}>Where your customers are</span>
+              <input className={`${field} h-12 py-2.5`} value={form.market ?? ""} onChange={(e) => setForm({ ...form, market: e.target.value })} placeholder="e.g. Worldwide, United States, UK and Europe" maxLength={60} />
+            </label>
+          )}
+        </div>
+
+        <div className="ob-fact" style={d(4)}>
+          {tag(read && form.services.length > 0 && form.services.every((s) => facts?.services.includes(s)))}
           <span className={label}>Your main services {opt}</span>
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-2 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
-            {form.services.map((s) => (
-              <span key={s} className="inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1.5 text-sm font-medium">
+            {form.services.map((s, i) => (
+              <span key={s} className="ob-pop inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1.5 text-sm font-medium" style={{ "--d": `${500 + i * 60}ms` } as React.CSSProperties}>
                 {s}
                 <button type="button" aria-label={`Remove ${s}`} onClick={() => setForm({ ...form, services: form.services.filter((x) => x !== s) })} className="text-muted hover:text-bad">
                   ×
@@ -435,34 +759,39 @@ function AboutForm({ form, setForm, onBack, onDone, banner }: { form: About; set
               }}
               onBlur={addService}
               placeholder={form.services.length ? "Add another…" : "Type a service and press Enter"}
-              className="h-9 min-w-[180px] flex-1 bg-transparent px-2 text-[15px] outline-none placeholder:text-faint"
+              className="h-9 min-w-[160px] flex-1 bg-transparent px-2 text-[15px] outline-none placeholder:text-faint"
               maxLength={80}
             />
           </div>
         </div>
-        {!fromGoogle && (
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className="block">
-              <span className={label}>City {opt}</span>
-              <input className={`${field} h-13 py-3`} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value, cityFromSite: false })} placeholder="Empty if you serve everyone online" maxLength={80} />
-            </label>
-            <label className="block">
-              <span className={label}>State or country {opt}</span>
-              <input className={`${field} h-13 py-3`} value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} placeholder="e.g. TX" maxLength={40} />
-            </label>
-          </div>
-        )}
+
+        <div className="ob-fact" style={d(5)}>
+          <label className="block">
+            <span className={label}>Business name</span>
+            <input className={`${field} h-12 py-2.5`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} />
+          </label>
+        </div>
       </div>
       {banner}
-      <PrimaryButton type="submit" disabled={!ready} className="mt-8">
-        Research my market →
+      <PrimaryButton type="submit" aria-disabled={!ready} className={`mt-8 ${ready ? "" : "opacity-60"}`}>
+        {read ? "Yes, that’s us. Research my market →" : "Research my market →"}
       </PrimaryButton>
-      {!ready && form.name.trim() && !fromGoogle && <p className="mt-3 text-center text-sm text-muted">Add a sentence about what you do to continue.</p>}
+      {!ready && (
+        <p className="mt-3 text-center text-sm text-muted">
+          {!(form.category ?? "").trim()
+            ? "Say what you sell to continue."
+            : form.description.trim().length < 15
+              ? "Add a sentence about what you do to continue."
+              : !form.reach
+                ? "Pick where your customers are to continue."
+                : "Add the city you serve to continue."}
+        </p>
+      )}
     </form>
   );
 }
 
-function AboutAside({ form, engines }: { form: About | null; engines: EngineId[] }) {
+function AboutAside({ form, engines }: { form?: About | null; engines: EngineId[] }) {
   return (
     <div className="space-y-5">
       <Card>
@@ -474,6 +803,16 @@ function AboutAside({ form, engines }: { form: About | null; engines: EngineId[]
             {form ? <p className="truncate text-sm text-muted">{form.address ?? hostOf(form.website)}</p> : <span className="mt-2 block h-3 w-28 rounded-full bg-ink/[.05]" />}
           </div>
         </div>
+        {(form?.category || form?.reach) && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {form.category && <span key={form.category} className="ob-pop rounded-full bg-ink px-3 py-1 text-xs font-bold text-white">{form.category}</span>}
+            {form.reach && (
+              <span key={form.reach} className="ob-pop rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent">
+                {form.reach === "online" ? `Online · ${form.market || "Worldwide"}` : `Local · ${[form.city, form.region].filter(Boolean).join(", ") || "your area"}`}
+              </span>
+            )}
+          </div>
+        )}
         <div className="mt-4 min-h-[60px] rounded-2xl bg-cream2 p-4 text-sm leading-relaxed text-ink/80">
           {form?.description ? form.description : <span className="text-faint">Your description shapes every question we research…</span>}
         </div>

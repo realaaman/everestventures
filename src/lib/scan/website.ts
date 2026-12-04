@@ -229,7 +229,7 @@ export function nameFromTitle(title: string) {
   return (notHome.length > 1 ? notHome.sort((a, b) => a.length - b.length)[0] : notHome[0] ?? parts[0]).slice(0, 80);
 }
 
-export async function scanWebsite(website: string, maxPages = 15, opts: { googlePhone?: string; googleStreet?: string; deadlineMs?: number } = {}): Promise<WebsiteScan> {
+export async function scanWebsite(website: string, maxPages = 15, opts: { googlePhone?: string; googleStreet?: string; deadlineMs?: number; onPage?: (url: string, title: string) => void } = {}): Promise<WebsiteScan> {
   const deadline = Date.now() + (opts.deadlineMs ?? 14_000);
   let origin: string;
   try {
@@ -276,7 +276,8 @@ export async function scanWebsite(website: string, maxPages = 15, opts: { google
   let maxScripts = 0;
   const allLinks = new Set<string>();
   const seen = new Set<string>();
-  const norm = (u: string) => u.replace(/\/$/, "");
+  // "/index.html" is the homepage again, not a page of its own.
+  const norm = (u: string) => u.replace(/\/index\.(html?|php)$/i, "/").replace(/\/$/, "");
   const queue: string[] = [];
   const enqueue = (urls: string[]) => {
     for (const u of urls) {
@@ -289,6 +290,9 @@ export async function scanWebsite(website: string, maxPages = 15, opts: { google
   const absorb = (url: string, html: string) => {
     const p = parsePage(url, html);
     pages.push(p.page);
+    try {
+      opts.onPage?.(p.page.url, p.page.title);
+    } catch {}
     headings.push(...p.headings);
     for (const [k, v] of Object.entries(p.identity)) if (v && !identity[k as keyof SiteIdentity]) identity[k as keyof SiteIdentity] = v;
     schemaComplete = Math.max(schemaComplete, p.schemaComplete);

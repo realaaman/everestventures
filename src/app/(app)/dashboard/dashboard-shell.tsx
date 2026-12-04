@@ -378,8 +378,9 @@ function TopBar({ name, email, role, clients, selected, scans, view, credits, on
     setErr(null);
     try {
       const res = await fetch("/api/scans", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ placeId: selected.placeId }) });
-      const d = (await res.json()) as { token?: string; error?: string; needCredits?: boolean };
+      const d = (await res.json()) as { token?: string; error?: string; needCredits?: boolean; setup?: string };
       if (d.token) router.push(`/scan/${d.token}`);
+      else if (d.setup) router.push(d.setup);
       else if (d.needCredits) router.push("/dashboard?view=billing&need=credits");
       else setErr(d.error ?? "Couldn’t start a scan.");
     } catch {
