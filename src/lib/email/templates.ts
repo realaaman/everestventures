@@ -154,9 +154,9 @@ export function goalEmail(o: { site: string; url: string; business: string; done
     .join("");
   const n = o.done.length;
   const body = `${h1(`Done for you today: ${esc(o.business)}`)}
-${p(`Visibloom finished ${n} thing${n > 1 ? "s" : ""} on your website today. Each one helps AI assistants and search engines understand and recommend you.`)}
+${p(`Here&rsquo;s what Visibloom did for you today. New pages wait for your approval before anything goes live, so take a quick look.`)}
 <div style="margin:0 0 18px;padding:18px 20px;background:#FBF7F2;border-radius:18px">${list}</div>
-<div style="margin:22px 0 6px">${btn(o.url, "See it on your dashboard")}</div>`;
+<div style="margin:22px 0 6px">${btn(o.url, "Review your pages")}</div>`;
   return {
     subject: `Done for you: ${n} update${n > 1 ? "s" : ""} for ${o.business}`,
     html: layout({ site: o.site, preheader: o.done[0] ?? "Today's progress", body, footer: "You get this email on days Visibloom finishes work on your website. Your plan includes it." }),

@@ -13,6 +13,7 @@ import type { Traffic } from "@/lib/traffic";
 import { ClientsView, CompetitorsView, ExecutiveOverview, RANGES, RecentReports, TasksView, card, type RangeId } from "./executive";
 import { BillingView, type BillingSetup, type Credits, type Sub } from "./billing";
 import type { OrgTier } from "@/lib/billing/org-plan";
+import { PagesView, type PagesData } from "./pages-view";
 import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view";
 import type { Client, DashFix, DashScan, EngineIssue } from "./types";
 import { AdminView } from "./admin";
@@ -51,6 +52,7 @@ type Props = {
   brief: Brief | null;
   traffic: Traffic | null;
   appUrl: string;
+  pages: PagesData | null;
 };
 
 type NavItem = { id: string; label: string; icon: ReactNode; badge?: number; tone?: "accent"; soon?: boolean };
@@ -65,6 +67,7 @@ const VIEWS: Record<string, { eyebrow: string; title?: string }> = {
   tasks: { eyebrow: "Operations", title: "Tasks" },
   billing: { eyebrow: "Settings", title: "Billing & plans" },
   website: { eyebrow: "Website" },
+  pages: { eyebrow: "SEO autopilot", title: "SEO pages" },
   admin: { eyebrow: "Visibloom team", title: "Admin" },
 };
 
@@ -85,6 +88,7 @@ export function DashboardShell(p: Props) {
         { id: "competitors", label: "Competitors", icon: <IconPeople /> },
         { id: "recommendations", label: "Recommendations", icon: <IconBulb /> },
         { id: "website", label: "Website", icon: <IconGlobe /> },
+        { id: "pages", label: "SEO pages", icon: <IconDoc />, badge: p.pages?.drafts.filter((d) => d.status === "pending").length || undefined, tone: "accent" },
       ],
     },
     {
@@ -220,6 +224,8 @@ export function DashboardShell(p: Props) {
             ) : (
               <EmptyState />
             )
+          ) : view === "pages" ? (
+            p.pages && p.selected ? <PagesView key={p.selected.id} data={p.pages} locationId={p.selected.id} /> : <EmptyState />
           ) : view === "billing" ? (
             <BillingView clients={p.clients} subs={p.subs} checkout={p.checkout} ready={p.billingReady} credits={p.credits} setup={p.billingSetup} />
           ) : (

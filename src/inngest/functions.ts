@@ -3,6 +3,7 @@ import { prepareScan } from "@/lib/scan/research";
 import { buildReport } from "@/lib/scan/score";
 import { failScan, finishScan, loadScan, markRunning, saveAnswer } from "@/lib/scan/store";
 import { automateSite } from "@/lib/sites/automation";
+import { draftPagesForLocation } from "@/lib/sites/drafts";
 import { inngest } from "./client";
 
 // Smoke-test job: proves the queue is wired end to end (send "system/ping").
@@ -72,4 +73,13 @@ export const automateSiteJob = inngest.createFunction(
   },
 );
 
-export const functions = [ping, runScanJob, automateSiteJob];
+// Businesses with their own website: the day's page drafts to approve and copy.
+export const draftPagesJob = inngest.createFunction(
+  { id: "location-draft-pages", triggers: [{ event: "location/draft-pages" }], retries: 1, concurrency: { limit: 5 } },
+  async ({ event, step }) => {
+    const locationId = (event.data as { locationId: string }).locationId;
+    return step.run("draft", () => draftPagesForLocation(locationId));
+  },
+);
+
+export const functions = [ping, runScanJob, automateSiteJob, draftPagesJob];

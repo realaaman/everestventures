@@ -14,7 +14,8 @@ import { domainsConfigured } from "@/lib/sites/domains";
 import { promptsToWin } from "@/lib/sites/automation";
 import { publicUrl, sitesRoot } from "@/lib/sites/store";
 import type { SiteRow } from "@/lib/sites/types";
-import { tierOf } from "@/lib/sites/tiers";
+import { SITE_TIERS, tierOf } from "@/lib/sites/tiers";
+import type { PagesData } from "./pages-view";
 import { setFixStatus } from "./actions";
 import type { EngineIssue } from "./types";
 import type { WebsiteData } from "./website";
@@ -125,6 +126,24 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
       sitesRoot: sitesRoot(),
     };
   }
+  // SEO pages: drafts waiting for approval, and what's been published or approved.
+  let pages: PagesData | null = null;
+  if (loc) {
+    const { data: drafts, error: draftsError } = await supabase.from("page_drafts").select("id, source, status, page, created_at").eq("location_id", loc.id).neq("status", "rejected").order("created_at", { ascending: false }).limit(200);
+    const { data: flag } = await supabase.from("locations").select("autopublish_pages").eq("id", loc.id).maybeSingle();
+    const month = Date.now() - 30 * 86_400_000;
+    const { count: used } = draftsError ? { count: 0 } : await supabase.from("page_drafts").select("id", { count: "exact", head: true }).eq("location_id", loc.id).gte("created_at", new Date(month).toISOString());
+    const site = website?.site;
+    pages = {
+      ready: !draftsError,
+      drafts: (drafts ?? []) as PagesData["drafts"],
+      autopublish: Boolean((flag as { autopublish_pages?: boolean } | null)?.autopublish_pages),
+      limit: SITE_TIERS[tierOf(loc.plan)].pagesPerMonth,
+      used: used ?? 0,
+      siteUrl: site?.published ? website?.url ?? null : null,
+      business: loc.name,
+    };
+  }
   const history = scans
     .filter((s) => s.status === "done" && !s.is_sample && s.score !== null)
     .map((s) => ({ date: s.finished_at ?? s.created_at, score: s.score as number }))
@@ -220,6 +239,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
       brief={brief}
       traffic={traffic}
       appUrl={siteUrl()}
+      pages={pages}
     />
   );
 }

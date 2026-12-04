@@ -14,6 +14,7 @@ import { GROUND_RULES, factSheet } from "./facts";
 import { excerpt, slugify } from "./generate";
 import { invalidateSite, locationFacts, logAutomation, publicUrl, sitesRoot, siteById } from "./store";
 import { sendGoalEmail } from "@/lib/email/goals";
+import { autopilotPages, locationPlan, saveDrafts, uniqueSlug } from "./drafts";
 import { SITE_TIERS, tierOf, type Tier } from "./tiers";
 import type { ReviewPick, SiteContent, SiteRow, TopicPage } from "./types";
 
@@ -44,16 +45,19 @@ const PAGE_SCHEMA = obj({
   answer: str("A direct 2-3 sentence answer that names the business, what it does and where, using only the facts. This is what AI assistants will quote."),
   sections: arr(obj({ heading: str("H2"), body: str("1-2 short paragraphs, separated by a blank line, facts only") }), "3-4 sections: what to look for, how this business handles it (from reviews), practical details (hours, location, how to book)"),
   faqs: arr(obj({ q: str("A related question"), a: str("2-3 sentences from the facts only") }), "3-4 FAQs"),
+  fit: { type: "boolean", description: "True only if the facts show this business really offers what the question asks about, in the place it asks about. False if the page would mislead or be off-topic." },
 });
 
-export async function writeTopicPage(b: Business, prompt: string, existing: TopicPage[]): Promise<TopicPage> {
+export async function writeTopicPage(b: Business, prompt: string, existing: TopicPage[], notes?: { q: string; a: string }[]): Promise<TopicPage & { fit: boolean }> {
   const system = `You write focused answer pages for a local business's website, each targeting one question customers ask AI assistants and search engines. The page should be the most useful, honest answer to that question for someone in this area, and make clear why this business is a good fit, using only what its facts and reviews show.
 - One question per page, tightly focused. Use the customer's own words: put the key phrase (service + place or situation) in the title, in the first sentence of the answer and in at least one heading, the way a person would naturally say it.
 - Answer first, then detail. Never repeat keywords unnaturally or pad the page: search engines penalise keyword stuffing and thin pages.
 ${GROUND_RULES}
 - Don't name or criticise competitors.
 - If reviewers don't mention something the question asks about, don't claim it; describe what the business does offer and suggest calling to ask.`;
-  const raw = await structured<Omit<TopicPage, "slug" | "prompt" | "createdAt">>(system, `Customer question: "${prompt}"\n\n${factSheet(b)}`, PAGE_SCHEMA, "medium");
+  const owner = notes?.filter((n) => n.a.trim()).map((n) => `- ${n.q}\n  ${n.a.trim()}`).join("\n");
+  const user = `Customer question: "${prompt}"\n\n${factSheet(b)}${owner ? `\n\nThe owner's own answers about this page (true facts from the owner, use them):\n${owner}` : ""}`;
+  const raw = await structured<Omit<TopicPage, "slug" | "prompt" | "createdAt"> & { fit: boolean }>(system, user, PAGE_SCHEMA, "medium");
   const taken = new Set(existing.map((p) => p.slug));
   let slug = slugify(raw.title) || slugify(prompt) || "answer";
   for (let i = 2; taken.has(slug); i++) slug = `${slugify(raw.title).slice(0, 34)}-${i}`;
@@ -164,40 +168,30 @@ export async function automateSite(siteId: string, opts: { force?: boolean } = {
     }
   }
 
-  // 2. New answer pages, spread through the month: the questions AI doesn't
-  // name them for first, then a backlog of long-tail customer questions.
-  const monthPages = content.pages.filter((p) => ago(p.createdAt) < 30 * DAY).length;
-  const due = Math.min(T.pagesPerMonth - monthPages, Math.max(1, Math.ceil(T.pagesPerMonth / 25)), 3);
-  if (aiConfigured() && business && due > 0) {
-    const covered = new Set(content.pages.map((p) => p.prompt.toLowerCase()));
-    let queue = (content.topicQueue ?? []).filter((q) => !covered.has(q.toLowerCase()));
-    const targets = [...new Set([...promptsToWin(facts?.report ?? null, content.pages), ...queue])].slice(0, due);
-    if (targets.length < due || queue.length < 10) {
-      try {
-        const extra = await moreQuestions(business, facts?.prompts ?? [], [...content.pages.map((p) => p.prompt), ...queue]);
-        queue = [...queue, ...extra].slice(0, 80);
-        for (const q of extra) if (targets.length < due && !targets.includes(q)) targets.push(q);
-      } catch (e) {
-        console.error("question backlog failed", e);
+  // 2. New answer pages. They wait for the owner's approval unless the owner
+  // switched on auto-publish (see drafts.ts).
+  if (aiConfigured() && business) {
+    try {
+      const plan = await locationPlan(site.location_id);
+      const r = await autopilotPages({ locationId: site.location_id, tier, business, report: facts?.report ?? null, prompts: facts?.prompts ?? [], livePages: content.pages, queue: content.topicQueue ?? [] });
+      content = { ...content, topicQueue: r.queue };
+      if (r.note) actions.push(r.note);
+      if (plan?.autopublish) {
+        const taken = new Set(content.pages.map((p) => p.slug));
+        const pages = r.pages.map((p) => uniqueSlug(p, taken));
+        await saveDrafts(pages.map((page) => ({ orgId: site.org_id, locationId: site.location_id, source: "autopilot" as const, status: "published" as const, page })));
+        content = { ...content, pages: [...content.pages, ...pages] };
+        for (const p of pages) {
+          actions.push(`Published answer page: "${p.title}"`);
+          changed.push(`/${p.slug}`);
+        }
+      } else {
+        await saveDrafts(r.pages.map((page) => ({ orgId: site.org_id, locationId: site.location_id, source: "autopilot" as const, status: "pending" as const, page })));
+        for (const p of r.pages) actions.push(`Drafted a page for your approval: "${p.title}"`);
       }
+    } catch (e) {
+      console.error("answer pages failed", e);
     }
-    const written = await Promise.allSettled(targets.map((t) => writeTopicPage(business!, t, content.pages)));
-    const pages: TopicPage[] = [];
-    for (const w of written) {
-      if (w.status === "rejected") {
-        console.error("topic page failed", w.reason);
-        continue;
-      }
-      // Slugs were picked independently: keep them unique.
-      let page = w.value;
-      const taken = new Set([...content.pages, ...pages].map((p) => p.slug));
-      for (let i = 2; taken.has(page.slug); i++) page = { ...page, slug: `${w.value.slug.slice(0, 40)}-${i}` };
-      pages.push(page);
-      actions.push(`Published answer page: "${page.title}"`);
-      changed.push(`/${page.slug}`);
-    }
-    const done = new Set(pages.map((p) => p.prompt.toLowerCase()));
-    content = { ...content, pages: [...content.pages, ...pages], topicQueue: queue.filter((q) => !done.has(q.toLowerCase())) };
   }
 
   // 3. FAQ re-tune (Growth, monthly).
