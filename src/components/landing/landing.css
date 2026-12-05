@@ -472,3 +472,32 @@ footer{background:var(--black);color:#C9C5BC;margin-top:70px}
 @media (max-width:960px){.pv-checks-grid{grid-template-columns:1fr 1fr}.pv-topbar-end{display:none}}
 @media (max-width:560px){.pv-checks-grid{grid-template-columns:1fr}.pv-topbar{font-size:12.5px;gap:8px}}
 @media (prefers-reduced-motion:reduce){.pv-deal:after,.pv-ribbon{animation:none}}
+
+/* reviews wall */
+.rv-wall{columns:3;column-gap:18px;margin-top:8px}
+.rv-card{break-inside:avoid;margin:0 0 18px;padding:20px;border-radius:22px;background:#fff;border:1px solid var(--line);box-shadow:0 18px 40px -30px rgba(21,19,15,.35);transition:transform .2s,box-shadow .2s}
+.rv-card:hover{transform:translateY(-3px);box-shadow:0 26px 50px -30px rgba(212,80,15,.45)}
+.rv-who{display:flex;align-items:center;gap:12px}
+.rv-who>span:nth-child(2){display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.rv-who b{font-size:15.5px}
+.rv-who small{color:var(--faint);font-size:12.5px}
+.rv-av{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;font-weight:800;font-size:15px}
+.rv-tag{margin-top:4px;align-self:flex-start;background:#FDEBDF;color:#B23F06;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700}
+.rv-stars{margin-left:auto;color:#F5A524;font-size:13px;letter-spacing:1px;align-self:flex-start}
+.rv-card blockquote{margin:14px 0 0;font-size:15px;line-height:1.6;color:var(--ink)}
+.rv-brand{color:var(--accent)}
+.rv-stats{margin-top:14px;padding:12px;border-radius:16px;background:var(--cream2)}
+.rv-period{font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:8px}
+.rv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rv-st{display:flex;flex-direction:column;padding:8px;border-radius:10px;background:#fff}
+.rv-st small{font-size:10.5px;color:var(--muted);line-height:1.2}
+.rv-st b{font-size:16px;margin-top:2px}
+.rv-hi{background:linear-gradient(135deg,#D4500F,#FF7A2E);color:#fff}
+.rv-hi small{color:#FFE3D1}
+.rv-disclose{text-align:center;font-size:12.5px;color:var(--faint);margin:6px 0 0}
+.rv-cta{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:26px;padding:24px 28px;border-radius:24px;background:linear-gradient(110deg,#FFF1E8,#fff)}
+.rv-cta h3{margin:0;font-size:22px}
+.rv-cta p{margin:4px 0 0;color:var(--muted)}
+.rv-cta-btns{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:1000px){.rv-wall{columns:2}}
+@media (max-width:640px){.rv-wall{columns:1}.rv-grid{grid-template-columns:1fr 1fr}}
