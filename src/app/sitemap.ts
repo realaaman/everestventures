@@ -4,6 +4,7 @@ import { TOOL_PAGES } from "@/lib/tools";
 import { TOOLS_UPDATED } from "@/lib/tools/types";
 import { BOTS } from "@/lib/tools/bots";
 import { TERMS } from "@/lib/tools/glossary";
+import { COMPARE_CHECKED, COMPETITORS } from "@/lib/compare";
 
 // Public pages of visibloom.ai. Businesses' sites have their own sitemaps (s/[site]/sitemap.xml).
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -33,6 +34,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...BOTS.map((b) => ({ url: `${base}/ai-bots/${b.slug}`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly" as const, priority: 0.6 })),
     { url: `${base}/geo-glossary`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.7 },
     ...TERMS.map((t) => ({ url: `${base}/geo-glossary/${t.slug}`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly" as const, priority: 0.5 })),
+    // Comparisons.
+    { url: `${base}/compare`, lastModified: COMPARE_CHECKED, changeFrequency: "monthly", priority: 0.8 },
+    ...COMPETITORS.map((c) => ({ url: `${base}/compare/${c.slug}`, lastModified: COMPARE_CHECKED, changeFrequency: "monthly" as const, priority: 0.8 })),
     { url: `${base}/report/sample`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/plans`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },

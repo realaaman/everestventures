@@ -18,6 +18,7 @@ export function SiteFooter() {
         { href: "/report/sample", label: "Sample report" },
         { href: "/ai-bots", label: "AI crawler directory" },
         { href: "/geo-glossary", label: "GEO glossary" },
+        { href: "/compare", label: "Compare Visibloom" },
       ],
     ],
     ["Free tools", [...tools.slice(0, 7), { href: "/free-tools", label: "All free tools →" }]],
