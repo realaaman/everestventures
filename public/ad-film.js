@@ -35,6 +35,12 @@
   ['timeupdate', 'play', 'pause', 'volumechange', 'seeked'].forEach(function (e) { v.addEventListener(e, draw); });
   v.addEventListener('loadedmetadata', function () { sizes(); draw(); });
   v.addEventListener('ended', function () { poster.classList.remove('gone'); });
-  document.querySelectorAll('[data-play-demo]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(start, 650); }); });
+  var modal = document.getElementById('demoModal');
+  function openDemo() { if (!modal) return; var hv = document.getElementById('hxVideo'); if (hv) hv.pause(); modal.hidden = false; document.body.style.overflow = 'hidden'; sizes(); draw(); start(); }
+  function closeDemo() { if (!modal) return; v.pause(); if (document.fullscreenElement) document.exitFullscreen(); modal.hidden = true; document.body.style.overflow = ''; }
+  document.querySelectorAll('[data-open-demo]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); openDemo(); }); });
+  document.querySelectorAll('[data-close-demo]').forEach(function (a) { a.addEventListener('click', closeDemo); });
+  if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) closeDemo(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal && !modal.hidden) closeDemo(); });
   sizes(); draw();
 })();

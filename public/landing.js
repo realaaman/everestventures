@@ -240,4 +240,7 @@ function confetti(host){
   if (!v || !b) return;
   b.addEventListener('click', function () { b.style.display = 'none'; v.controls = true; v.muted = false; v.play(); });
   v.addEventListener('play', function () { b.style.display = 'none'; v.controls = true; });
+  document.querySelectorAll('[data-play-demo]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(function () { b.click(); }, 650); });
+  });
 })();

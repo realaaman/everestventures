@@ -1,8 +1,19 @@
-<!-- DEMO FILM: Bloom's narrated walkthrough (public/video/visibloom-demo.mp4), with chapters (public/ad-film.js) -->
+<!-- DEMO: the 1-minute explainer is the main video; the 2-minute product demo (public/video/visibloom-demo.mp4, chapters in public/ad-film.js) opens in a pop-up -->
 <section id="demo" class="film-sec">
   <div class="float3d" aria-hidden="true"><i class="o-sphere" style="--x:4%;--y:14%;--s:90px;--z:2"></i><i class="o-torus" style="--x:92%;--y:8%;--s:110px;--z:3"></i><i class="o-cube" style="--x:88%;--y:78%;--s:56px;--z:1.5"></i></div>
   <div class="wrap">
-    <div class="sec-head"><span class="eyebrow">See it in action</span><h2>Watch a business go from invisible to recommended</h2><p>Under two minutes, sound on. Tap a chapter to jump.</p></div>
+    <div class="sec-head"><span class="eyebrow">See it in action</span><h2>Visibloom in 60 seconds</h2><p>Why AI recommends your competitors, and how we make it recommend you.</p></div>
+
+    <div class="hx" id="howExplainer">
+      <video id="hxVideo" src="/video/visibloom-explainer.mp4" poster="/video/visibloom-explainer-poster.jpg" preload="metadata" playsinline></video>
+      <button class="hx-play" id="hxPlay" aria-label="Play the 1-minute explainer"><span class="hx-btn"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13l10.5-6.5z"/></svg></span><span class="hx-txt"><b>How Visibloom works</b><span>1 minute &middot; sound on</span></span></button>
+    </div>
+    <div class="hx-more"><button type="button" class="hx-demo-link" data-open-demo><span class="hx-dl-ic"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Watch the full product demo <small>2 min</small></button></div>
+  </div>
+
+  <div class="demo-modal" id="demoModal" hidden>
+    <div class="dm-box" role="dialog" aria-modal="true" aria-label="Full product demo">
+      <button type="button" class="dm-x" data-close-demo aria-label="Close">&times;</button>
 
     <div class="film" id="adFilm">
       <div class="film-stage">
@@ -29,6 +40,7 @@
         <button id="adMute" class="fbtn" aria-label="Mute"></button>
         <button id="adFull" class="fbtn" aria-label="Full screen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
+    </div>
     </div>
   </div>
 </section>
