@@ -501,3 +501,27 @@ footer{background:var(--black);color:#C9C5BC;margin-top:70px}
 .rv-cta-btns{display:flex;gap:10px;flex-wrap:wrap}
 @media (max-width:1000px){.rv-wall{columns:2}}
 @media (max-width:640px){.rv-wall{columns:1}.rv-grid{grid-template-columns:1fr 1fr}}
+
+/* Sample report: CTA under the deck */
+.sr-cta{max-width:1080px;margin:22px auto 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center;padding:28px 32px;border-radius:22px;background:linear-gradient(120deg,#15130F 0%,#2A1A10 60%,#4A230C 100%);color:#fff;box-shadow:0 30px 70px -35px rgba(212,80,15,.7);position:relative;overflow:hidden}
+.sr-cta:before{content:"";position:absolute;right:-80px;top:-120px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(255,122,46,.45),transparent 65%);pointer-events:none}
+.sr-cta h3{margin:8px 0 6px;font-family:var(--font-display,"Space Grotesk",sans-serif);font-size:26px;line-height:1.15;letter-spacing:-.01em;color:#fff}
+.sr-cta p{margin:0;color:rgba(255,255,255,.72);font-size:14.5px;line-height:1.55;max-width:560px}
+.sr-free{display:inline-block;padding:4px 10px;border-radius:999px;background:#F2641E;color:#fff;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.sr-list{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:14px;font-weight:600}
+.sr-list li{display:flex;align-items:center;gap:8px}
+.sr-list li:before{content:"\2713";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(46,158,107,.2);color:#5BD39A;font-size:12px;font-weight:900;flex:none}
+.sr-cta-btns{display:grid;gap:10px;justify-items:stretch;text-align:center;position:relative}
+.sr-cta-btns .btn-ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.22)}
+.sr-cta-btns small{color:rgba(255,255,255,.6);font-size:12px}
+@media (max-width:820px){.sr-cta{grid-template-columns:1fr;padding:24px 20px}.sr-list{grid-template-columns:1fr}}
+
+/* How it works: 1-minute explainer video */
+.hx{position:relative;max-width:1080px;margin:0 auto 40px;border-radius:24px;overflow:hidden;background:#0B0907;aspect-ratio:16/9;box-shadow:0 40px 90px -40px rgba(21,19,15,.55)}
+.hx video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hx-play{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:flex-start;gap:16px;padding:28px;border:0;cursor:pointer;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.55));font-family:inherit;text-align:left}
+.hx-btn{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#F2641E,#D4500F);box-shadow:0 0 0 14px rgba(242,100,30,.25),0 20px 40px -10px rgba(212,80,15,.8);transition:transform .2s}
+.hx-play:hover .hx-btn{transform:scale(1.07)}
+.hx-txt{display:grid;gap:2px;color:#fff}
+.hx-txt b{font-size:20px}
+.hx-txt span{font-size:14px;opacity:.8}

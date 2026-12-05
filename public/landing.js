@@ -233,3 +233,11 @@ function confetti(host){
     io2.observe(tourEl);
   } else { start(); }
 })();
+
+// How it works: explainer video play overlay
+(function () {
+  var v = document.getElementById('hxVideo'), b = document.getElementById('hxPlay');
+  if (!v || !b) return;
+  b.addEventListener('click', function () { b.style.display = 'none'; v.controls = true; v.muted = false; v.play(); });
+  v.addEventListener('play', function () { b.style.display = 'none'; v.controls = true; });
+})();
