@@ -40,21 +40,26 @@ export const PLANS: Record<PaidPlan, Plan> = {
     authority: 25,
     businesses: 1,
     features: [
+      "# Content",
       "15 SEO-optimized articles per month",
-      "25 tracked AI prompts",
-      "Weekly AI visibility tracking",
-      "25 monthly authority credits",
       "Automated article publishing",
       "AI-powered keyword research",
+      "# AI visibility & authority",
+      "25 tracked AI prompts",
+      "Weekly AI visibility tracking",
+      "AI brand mention tracking",
       "Competitor analysis",
-      "Technical SEO optimization",
+      "25 monthly authority credits",
+      "# Website & SEO",
       "Professional website builder",
       "Custom domain connectivity",
+      "Technical SEO optimization",
+      "# Reviews & Google profile",
       "Google Business Profile optimization",
       "Customer review management",
       "AI review response generator",
       "Google review link and QR code generator",
-      "AI brand mention tracking",
+      "# Reports & support",
       "Basic business growth reports",
       "Email support",
     ],
@@ -71,25 +76,30 @@ export const PLANS: Record<PaidPlan, Plan> = {
     authority: 100,
     businesses: 1,
     features: [
+      "# Content",
       "40 SEO-optimized articles per month",
-      "80 tracked AI prompts",
-      "Weekly AI visibility tracking",
-      "100 monthly authority credits",
-      "Backlink opportunity discovery",
       "Automated article publishing",
       "Advanced AI keyword research",
+      "Content gap analysis",
+      "# AI visibility & authority",
+      "80 tracked AI prompts",
+      "Weekly AI visibility tracking",
+      "Historical visibility tracking",
+      "AI brand mention tracking",
+      "Advanced AI citation tracking",
       "Advanced competitor analysis",
-      "Technical SEO optimization",
+      "100 monthly authority credits",
+      "Backlink opportunity discovery",
+      "# Website & SEO",
       "Professional website builder",
       "Custom domain connectivity",
+      "Technical SEO optimization",
+      "# Reviews & Google profile",
       "Google Business Profile optimization",
       "Advanced customer review management",
       "AI review response generator",
       "Google review link and QR code generator",
-      "AI brand mention tracking",
-      "Advanced AI citation tracking",
-      "Content gap analysis",
-      "Historical visibility tracking",
+      "# Reports & support",
       "Monthly business growth reports",
       "Priority customer support",
     ],
@@ -105,18 +115,22 @@ export const PLANS: Record<PaidPlan, Plan> = {
     authority: 350,
     businesses: 10,
     features: [
+      "Everything included in Pro",
+      "# Content",
       "120 SEO-optimized articles per month",
+      "Advanced keyword and content research",
+      "# AI visibility & authority",
       "300 tracked AI prompts",
       "Weekly AI visibility tracking",
+      "Advanced AI citation intelligence",
+      "Advanced competitor intelligence",
       "350 monthly authority credits",
-      "Everything included in Pro",
       "Advanced backlink opportunity discovery",
+      "# Multiple businesses",
       "Multiple business management",
       "Multiple website management",
-      "Advanced competitor intelligence",
-      "Advanced AI citation intelligence",
-      "Advanced keyword and content research",
       "Agency dashboard access",
+      "# Reports & support",
       "White-label reports",
       "Custom report branding",
       "Advanced business growth analytics",
@@ -138,6 +152,20 @@ export const PLANS: Record<PaidPlan, Plan> = {
     features: [],
   },
 };
+
+/** Feature lists use "# Heading" lines to start a group. */
+export function featureGroups(features: string[]) {
+  const groups: { title: string | null; items: string[] }[] = [];
+  for (const f of features) {
+    if (f.startsWith("#")) groups.push({ title: f.replace(/^#+\s*/, ""), items: [] });
+    else if (f.trim()) {
+      if (!groups.length) groups.push({ title: null, items: [] });
+      groups[groups.length - 1].items.push(f);
+    }
+  }
+  return groups.filter((g) => g.items.length);
+}
+export const featureItems = (features: string[]) => features.filter((f) => f.trim() && !f.startsWith("#"));
 
 /** Monthly add-ons on top of any plan. */
 export type AddonId = "articles" | "prompts" | "authority";

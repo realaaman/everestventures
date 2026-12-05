@@ -318,3 +318,37 @@ export async function expirePlans() {
   const { data: addons } = await db.from("plan_addons").update({ status: "canceled" }).eq("status", "canceling").lt("current_period_end", now.slice(0, 10)).select("id");
   return { ended: done?.length ?? 0, addonsEnded: addons?.length ?? 0 };
 }
+
+/**
+ * Daily: about two days before a trial turns into a paid plan, remind the
+ * owners what will be charged and how to cancel. The daily cron's 24-hour
+ * window means each trial gets one reminder.
+ */
+export async function remindTrials() {
+  const { sendEmail } = await import("@/lib/email/postmark");
+  const { trialEndingEmail } = await import("@/lib/email/templates");
+  const db = supabaseAdmin();
+  const from = new Date(Date.now() + 36 * 3_600_000).toISOString();
+  const to = new Date(Date.now() + 60 * 3_600_000).toISOString();
+  const { data: subs, error } = await db.from("subscriptions").select("org_id, plan, amount, billing_interval, trial_ends_at").eq("status", "trialing").gte("trial_ends_at", from).lt("trial_ends_at", to);
+  if (error) return { reminded: 0 };
+  const names = (await getPricing()).plans;
+  let reminded = 0;
+  for (const s of subs ?? []) {
+    const { data: owners } = await db.from("org_members").select("user_id").eq("org_id", s.org_id).eq("role", "owner");
+    const mail = trialEndingEmail({
+      site: siteUrl(),
+      plan: names[s.plan as PaidPlan]?.name ?? String(s.plan),
+      amount: `$${Number(s.amount ?? 0).toLocaleString("en-US")}`,
+      per: s.billing_interval === "year" ? "a year" : "a month",
+      date: new Date(s.trial_ends_at as string).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
+    });
+    for (const o of owners ?? []) {
+      const u = await db.auth.admin.getUserById(o.user_id as string);
+      if (!u.data?.user?.email) continue;
+      const r = await sendEmail({ to: u.data.user.email, ...mail, tag: "trial-ending" });
+      if (r.ok) reminded++;
+    }
+  }
+  return { reminded };
+}

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { perMonthYearly, type Interval, type PaidPlan, type Plan } from "@/lib/billing/plans";
+import { useEffect, useState } from "react";
+import { TRIAL_DAYS, featureGroups, perMonthYearly, type Interval, type PaidPlan, type Plan } from "@/lib/billing/plans";
 
 export type SalePlan = { id: PaidPlan; plan: Plan };
 
-const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 
 /** Monthly / yearly switch. Yearly is two months free. */
 export function IntervalToggle({ value, onChange }: { value: Interval; onChange: (i: Interval) => void }) {
@@ -48,49 +49,93 @@ export function PricingCards({
   onPick?: (id: PaidPlan) => void;
   href?: (id: PaidPlan) => string;
 }) {
+  const [trialEnd, setTrialEnd] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the date depends on the visitor's clock
+    setTrialEnd(new Date(Date.now() + TRIAL_DAYS * 86_400_000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
+  }, []);
   return (
-    <div className="grid items-stretch gap-5 lg:grid-cols-3">
+    <div className="grid items-start gap-4 lg:grid-cols-3">
       {plans.map(({ id, plan }) => {
         const pop = Boolean(plan.popular);
         const isCurrent = current === id;
-        const price = interval === "month" ? plan.month : perMonthYearly(plan);
+        const charge = interval === "month" ? `$${money(plan.month)}/mo` : `$${money(plan.yearTotal)}/yr`;
         const label = isCurrent ? "Your current plan" : busy === id ? "Opening…" : plan.button;
-        const btn = `mt-6 flex h-12 w-full items-center justify-center rounded-full px-5 text-[15px] font-bold transition disabled:opacity-60 ${
-          pop ? "bg-white text-accent hover:bg-cream2" : "bg-ink text-white hover:bg-black"
-        }`;
+        const main =
+          "mt-5 flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-accent2 to-accent px-5 text-[15px] font-bold text-white shadow-[0_12px_26px_-14px_rgba(212,80,15,.9)] transition hover:-translate-y-px disabled:opacity-60 disabled:hover:translate-y-0";
         return (
           <div
             key={id}
-            className={`relative flex flex-col rounded-[26px] p-6 sm:p-7 ${pop ? "bg-accent text-white shadow-[0_24px_60px_-24px_rgba(212,80,15,.9)] lg:-my-3 lg:py-9" : "border border-line bg-white"}`}
+            className={`flex flex-col rounded-[24px] p-6 ${pop ? "order-first border-2 border-accent bg-[#FFF6F0] shadow-[0_26px_60px_-30px_rgba(212,80,15,.55)] lg:order-none" : "border border-line bg-white"}`}
           >
-            {pop && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-[11px] font-bold tracking-wider text-white uppercase">Most popular</span>}
-            <p className="font-display text-xl font-bold">{plan.name}</p>
-            <p className={`mt-1 min-h-[3em] text-sm ${pop ? "text-white/85" : "text-muted"}`}>{plan.for}</p>
-            <p className="mt-4 flex items-end gap-1.5">
-              <span className="font-display text-[44px] leading-none font-bold tabular-nums">{money(price)}</span>
-              <span className={`pb-1 text-sm ${pop ? "text-white/80" : "text-muted"}`}>/month</span>
-            </p>
-            <p className={`mt-1 text-xs ${pop ? "text-white/80" : "text-faint"}`}>
-              {interval === "year" ? `${money(plan.yearTotal)} billed yearly · 2 months free` : `or ${money(perMonthYearly(plan))}/mo billed yearly`}
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-display text-[22px] font-bold">{plan.name}</p>
+              {pop && <span className="rounded-full bg-accent px-3 py-1 text-[11px] font-extrabold tracking-wider text-white uppercase">Most popular</span>}
+            </div>
+            <p className="mt-1.5 min-h-[40px] text-[13.5px] text-muted">{plan.for}</p>
+            {trial && !isCurrent ? (
+              <>
+                <p className="mt-4 flex items-baseline gap-2">
+                  <span className="font-display text-[52px] leading-none font-bold">$0</span>
+                  <span className="font-semibold text-muted">today</span>
+                </p>
+                <p className="mt-2 text-[13.5px] font-semibold text-good">
+                  {TRIAL_DAYS}-day free trial, then <b className="text-ink">{charge}</b>
+                  {trialEnd ? ` on ${trialEnd}` : ""}.
+                </p>
+              </>
+            ) : (
+              <p className="mt-4 flex items-baseline gap-1.5">
+                <span className="font-display text-[48px] leading-none font-bold tabular-nums">${money(interval === "month" ? plan.month : perMonthYearly(plan))}</span>
+                <span className="text-sm text-muted">/month</span>
+              </p>
+            )}
+            <p className="mt-1 text-xs text-faint">
+              {interval === "year" ? `$${money(plan.yearTotal)} billed yearly · 2 months free` : `or $${money(perMonthYearly(plan))}/mo billed yearly (2 months free)`}
             </p>
             {onPick ? (
-              <button type="button" disabled={isCurrent || Boolean(busy)} onClick={() => onPick(id)} className={btn}>
-                {label}
+              <button type="button" disabled={isCurrent || Boolean(busy)} onClick={() => onPick(id)} className={main}>
+                {label} {!isCurrent && <span aria-hidden>→</span>}
               </button>
             ) : (
-              <Link href={href?.(id) ?? "/signup"} className={btn}>
-                {label}
+              <Link href={href?.(id) ?? "/scan"} className={main}>
+                {label} <span aria-hidden>→</span>
               </Link>
             )}
-            {trial && !isCurrent && <p className={`mt-2 text-center text-xs ${pop ? "text-white/80" : "text-muted"}`}>7-day free trial · card required</p>}
-            <ul className={`mt-6 space-y-2.5 border-t pt-5 text-sm ${pop ? "border-white/25" : "border-line"}`}>
-              {plan.features.map((f) => (
-                <li key={f} className="flex gap-2.5">
-                  <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full text-[10px] ${pop ? "bg-white text-accent" : "bg-good/10 text-good"}`}>✓</span>
-                  {f}
-                </li>
+            <Link href="/book" className="mt-2.5 flex h-[50px] items-center justify-center gap-2 rounded-full border-[1.5px] border-ink text-[15px] font-semibold transition hover:bg-ink hover:text-white">
+              Book a strategy call
+            </Link>
+            <div className="mt-3.5 flex gap-2.5 rounded-2xl border border-line bg-white p-3 text-[12.5px] text-muted">
+              <svg viewBox="0 0 24 24" className="mt-0.5 size-[18px] shrink-0 text-good" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="M12 3 5 6v5c0 4.4 3 8.4 7 9.5 4-1.1 7-5.1 7-9.5V6l-7-3Z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              <span>
+                <b className="block text-[13px] text-ink">90-Day Money-Back Guarantee</b>
+                Eligible customers are protected, subject to our{" "}
+                <Link href="/refund-policy" className="text-ink underline">
+                  refund policy
+                </Link>
+                .
+              </span>
+            </div>
+            <div className="mt-3">
+              {featureGroups(plan.features).map((g, i) => (
+                <div key={i}>
+                  {g.title && (
+                    <p className="mt-4 mb-1 flex items-center gap-2.5 text-[11px] font-extrabold tracking-[.1em] text-accent uppercase after:h-px after:flex-1 after:bg-line">{g.title}</p>
+                  )}
+                  <ul>
+                    {g.items.map((f) => (
+                      <li key={f} className="flex gap-2.5 py-1 text-sm text-[#3E3B34]">
+                        <span className="mt-0.5 shrink-0 text-accent">✓</span>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         );
       })}

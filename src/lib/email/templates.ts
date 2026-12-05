@@ -247,3 +247,17 @@ Open your report: ${r.url}
     text,
   };
 }
+
+/* ------------------------------------------------------------ billing */
+
+export function trialEndingEmail(o: { site: string; plan: string; amount: string; per: string; date: string }) {
+  const body = `${h1("Your free trial ends soon")}
+${p(`Your Visibloom ${esc(o.plan)} trial ends on <b>${esc(o.date)}</b>. If you keep it, your plan starts automatically and your card is charged <b>${esc(o.amount)} ${esc(o.per)}</b>, renewing until you cancel.`)}
+${p("Not for you? Cancel in one click from Billing in your dashboard before the trial ends and you won&rsquo;t be charged.")}
+<div style="margin:22px 0 6px">${btn(`${o.site}/dashboard?view=billing`, "Manage my plan")}</div>`;
+  return {
+    subject: `Your Visibloom trial ends on ${o.date}`,
+    html: layout({ site: o.site, preheader: `Your trial ends on ${o.date}. Cancel any time before then and you won't be charged.`, body, footer: "You get this email because you started a Visibloom free trial." }),
+    text: `Your Visibloom ${o.plan} trial ends on ${o.date}. If you keep it, your card is charged ${o.amount} ${o.per}, renewing until you cancel.\nCancel any time before then from Billing in your dashboard: ${o.site}/dashboard?view=billing\n`,
+  };
+}

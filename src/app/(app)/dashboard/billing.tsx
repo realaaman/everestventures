@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/app/logo";
 import { confetti, Reveal } from "@/components/app/motion";
 import { AUTHORITY_DISCLAIMER, GuaranteeNote, IntervalToggle, PricingCards, TrialNote, type SalePlan } from "@/components/billing/pricing-cards";
-import { TRIAL_DAYS, chargeFor, isPaidPlan, type Addon, type AddonId, type Interval, type PaidPlan } from "@/lib/billing/plans";
+import { TRIAL_DAYS, chargeFor, featureItems, isPaidPlan, type Addon, type AddonId, type Interval, type PaidPlan } from "@/lib/billing/plans";
 import type { Allowance, Usage } from "@/lib/billing/usage";
 import { card } from "./executive";
 import type { Client } from "./types";
@@ -103,7 +103,7 @@ export function BillingView({ clients, subs, checkout, ready, setup }: { clients
       amount: trial ? 0 : price,
       period: trial ? "due today" : iv === "month" ? "per month" : "per year",
       lines: [
-        ...p.features.slice(0, 4),
+        ...featureItems(p.features).slice(0, 4),
         ...(trial
           ? [`A payment method is required. We check your card with a $1 hold, released straight away. Unless you cancel before day ${TRIAL_DAYS}, your card is charged $${price.toLocaleString("en-US")} ${per} automatically until you cancel.`]
           : [`Renews automatically ${per} until you cancel.`, ...(sub ? ["Your current plan stops billing when this starts."] : [])]),

@@ -21,14 +21,29 @@ document.querySelectorAll('.tab').forEach(function(t){
 });
 
 // pricing toggle
-var billSwitch=document.getElementById('billSwitch'),annual=false;
-if(billSwitch)billSwitch.addEventListener('click',function(){
-  annual=!annual;billSwitch.classList.toggle('on',annual);
-  var k=annual?'data-a':'data-m';
-  document.querySelectorAll('.price').forEach(function(p){p.textContent='$'+p.getAttribute(k)});
-  document.querySelectorAll('.pbill').forEach(function(p){p.innerHTML=p.getAttribute(k)});
-  document.querySelectorAll('.plan-cta').forEach(function(a){a.setAttribute('href',a.getAttribute(k))});
+// pricing: each card has its own "Pay yearly" switch
+document.querySelectorAll('.pv-card').forEach(function(card){
+  var sw=card.querySelector('.pv-yr-in');if(!sw)return;
+  sw.addEventListener('change',function(){
+    var k=sw.checked?'data-a':'data-m';
+    card.querySelectorAll('[data-m][data-a]').forEach(function(el){
+      if(el.tagName==='A'){el.setAttribute('href',el.getAttribute(k));return}
+      el.innerHTML=el.getAttribute(k);el.classList.remove('pv-flip');void el.offsetWidth;el.classList.add('pv-flip');
+    });
+  });
 });
+// The date the trial turns into a paid plan, in the visitor's own calendar.
+(function(){
+  var d=new Date(Date.now()+7*864e5).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  document.querySelectorAll('.pv-date').forEach(function(el){el.textContent=d});
+})();
+// Pricing cards rise in as they scroll into view.
+(function(){
+  var cards=document.querySelectorAll('.pv-card');if(!cards.length)return;
+  if(!('IntersectionObserver' in window)){cards.forEach(function(c){c.classList.add('pv-in')});return}
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('pv-in');io.unobserve(e.target)}})},{threshold:.12});
+  cards.forEach(function(c){io.observe(c)});
+})();
 
 // hero scan simulation
 function runScan(e){

@@ -18,9 +18,14 @@ const read = (f: string) =>
 const withBooking = (html: string) => html.replace("{{BOOK_URL}}", "/book");
 const markup = withBooking(read("markup.html").replace("<!--FILM-->", read("film.html") + read("sample-report.html")));
 
+// Logos of the AI platforms we track, reused from the homepage's trust row.
+const LOGOS = ["ChatGPT", "Gemini", "Google AI Overviews", "Perplexity", "Claude"]
+  .map((name) => markup.split('<span class="eng">').find((part) => part.includes(`<b>${name}</b>`))?.match(/<svg class="eng-logo"[\s\S]*?<\/svg>/)?.[0])
+  .filter((x): x is string => Boolean(x));
+
 export default async function Home() {
   // Pricing comes from the live pricing settings (admin-editable).
-  const html = markup.replace("<!--PRICING-->", pricingHtml(await getPricing()));
+  const html = markup.replace("<!--PRICING-->", pricingHtml(await getPricing(), LOGOS));
   return (
     <>
       <div dangerouslySetInnerHTML={{ __html: html }} />

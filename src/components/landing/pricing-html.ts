@@ -1,14 +1,58 @@
 import "server-only";
-import { SALE_PLANS, TRIAL_DAYS, perMonthYearly } from "@/lib/billing/plans";
+import { SALE_PLANS, TRIAL_DAYS, featureGroups, perMonthYearly, type PaidPlan } from "@/lib/billing/plans";
 import type { Pricing } from "@/lib/billing/pricing";
 
 // The homepage pricing section, built from live pricing so the homepage,
 // /plans, billing and checkout always show the same numbers.
+// Each card has its own "Pay yearly" switch; elements with data-m / data-a
+// inside a card swap between monthly and yearly (public/landing.js).
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const money = (n: number) => (Number.isInteger(n) ? n.toLocaleString("en-US") : n.toFixed(2));
 const tick =
-  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12l4 4 10-10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12l4 4 10-10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ring =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="m8.5 12 2.5 2.5 4.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const box =
+  '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor"/><path d="m7 12.5 3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const shield =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.4 7 9.5 4-1.1 7-5.1 7-9.5V6l-7-3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const cal =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+const BADGE: Record<string, string> = { starter: "Get found", pro: "Most popular", growth: "For serious growth" };
+
+/** What a plan doesn't include, shown greyed out so the step up is clear. */
+const NOT_IN: Partial<Record<PaidPlan, [string, string][]>> = {
+  starter: [
+    ["Content gap analysis", "Pro &amp; Growth"],
+    ["Backlink opportunity discovery", "Pro &amp; Growth"],
+    ["White-label reports", "Growth only"],
+    ["Monthly strategy consultation", "Growth only"],
+  ],
+  pro: [
+    ["Up to 10 businesses in one account", "Growth only"],
+    ["White-label reports", "Growth only"],
+    ["Monthly strategy consultation", "Growth only"],
+  ],
+};
+
+// Included on every plan, and the free extras. Only things that work today.
+const ALL_PLANS = [
+  ["AI visibility checks", "on ChatGPT, Google AI Overviews, Google AI Mode, Gemini and Perplexity, with the competitors AI names instead of you."],
+  ["Website audit", "of what AI and Google read: AI crawler access, sitemap, llms.txt, titles, schema, speed and contact details."],
+  ["A fix list in plain English", "ranked by impact, so you always know what to do next."],
+  ["Schema markup", "for your business, services, reviews and FAQs, so AI can quote you correctly."],
+  ["A review-built website", "made from your real Google reviews, on our subdomain or your own domain."],
+  ["Google review link and QR code", "so happy customers can leave a review in one tap."],
+  ["AI review replies", "drafted in your voice from each review, ready to paste."],
+  ["Nothing goes live without you.", "Every change to your site waits for your OK and can be undone."],
+];
+const BONUSES = [
+  ["Free AI visibility scan", "see where you stand before you pay anything."],
+  ["Personalized fix list", "written for your business and updated each time you re-scan."],
+  ["Free review-built website", "live on day one, built from your Google reviews."],
+];
 
 const SOON = [
   {
@@ -28,35 +72,64 @@ const SOON = [
   },
 ];
 
-export function pricingHtml(p: Pricing) {
-  const cards = SALE_PLANS.map((id) => {
+/** `logos`: the AI platform logos from the homepage, shown beside tracked prompts. */
+export function pricingHtml(p: Pricing, logos: string[] = []) {
+  const chips = logos.length ? `<span class="pv-chips">${logos.slice(0, 3).map((l) => `<i>${l}</i>`).join("")}${logos.length > 3 ? `<em>+${logos.length - 3} more</em>` : ""}</span>` : "";
+
+  const cards = SALE_PLANS.map((id, n) => {
     const plan = p.plans[id];
     const pop = Boolean(plan.popular);
     const href = (i: string) => `/dashboard?view=billing&amp;plan=${id}&amp;i=${i}`;
-    return `<div class="plan${pop ? " pop" : ""}">
-        ${pop ? '<span class="tag">Most popular</span>' : ""}
-        <div class="pname">${esc(plan.name)}</div>
-        <div class="pfor">${esc(plan.for)}</div>
-        <div class="amt"><span class="price" data-m="${money(plan.month)}" data-a="${money(perMonthYearly(plan))}">$${money(plan.month)}</span><span class="per">/month</span></div>
-        <div class="pbill" data-m="or $${money(perMonthYearly(plan))}/mo billed yearly" data-a="$${money(plan.yearTotal)} billed yearly &middot; 2 months free">or $${money(perMonthYearly(plan))}/mo billed yearly</div>
-        <a href="${href("month")}" data-m="${href("month")}" data-a="${href("year")}" class="btn plan-cta">${esc(plan.button)}</a>
-        <div class="ptrial">${TRIAL_DAYS}-day free trial &middot; card required</div>
-        <ul>${plan.features.map((f) => `<li>${tick} ${esc(f)}</li>`).join("")}</ul>
+    const save = plan.month * 12 - plan.yearTotal;
+    const groups = featureGroups(plan.features)
+      .map((g, i) => {
+        const items = g.items
+          .map((f) => {
+            const withChips = /tracked AI prompts/i.test(f) ? chips : "";
+            const strong = f.replace(/^(\d[\d,]*\s[^,]*?)(\s(?:per month|a month))?$/, (_m, a, b) => `<b>${esc(a)}</b>${b ? esc(b) : ""}`);
+            return `<li>${tick}<span>${/^\d/.test(f) ? strong : esc(f)}${withChips}</span></li>`;
+          })
+          .join("");
+        const head = g.title ? `<div class="pv-ghead">${esc(g.title)}</div>` : "";
+        return i === 0 && g.title ? `<div class="pv-firstgroup">${head}<ul class="pv-list">${items}</ul></div>` : `${head}<ul class="pv-list">${items}</ul>`;
+      })
+      .join("");
+    const missing = (NOT_IN[id] ?? []).map(([f, who]) => `<li class="pv-no"><span class="pv-dash"></span><span>${esc(f)} <small>${who}</small></span></li>`).join("");
+    return `<div class="pv-card${pop ? " pv-pop" : ""}" style="--d:${n * 0.12}s">
+        <div class="pv-top"><div class="pv-name">${esc(plan.name)}</div><span class="pv-badge">${BADGE[id] ?? ""}</span></div>
+        <div class="pv-for">${esc(plan.for)}</div>
+        <div class="pv-amt"><s data-m="$${money(plan.month)}" data-a="$${money(plan.yearTotal)}">$${money(plan.month)}</s><span class="pv-zero">$0</span><span class="pv-today">today</span></div>
+        <div class="pv-then">${TRIAL_DAYS}-day free trial, then <span data-m="$${money(plan.month)}/mo" data-a="$${money(plan.yearTotal)}/yr">$${money(plan.month)}/mo</span> on <span class="pv-date">day ${TRIAL_DAYS + 1}</span>.</div>
+        <div class="pv-alt" data-m="Renews monthly. Cancel anytime." data-a="That&rsquo;s $${money(perMonthYearly(plan))}/mo &middot; 2 months free.">Renews monthly. Cancel anytime.</div>
+        <label class="pv-yr"><input type="checkbox" class="pv-yr-in"><span class="pv-sw"><i></i></span>Pay yearly &middot; <b>Get 2 Months Free</b> <span class="pv-save">save $${money(save)}</span></label>
+        <a href="${href("month")}" data-m="${href("month")}" data-a="${href("year")}" class="pv-btn pv-main"><span>${esc(plan.button)}</span> <span class="pv-arrow" aria-hidden="true">&rarr;</span></a>
+        <a href="/book" class="pv-btn pv-call">${cal} Book a strategy call</a>
+        <div class="pv-guar">${shield}<div><b>90-Day Money-Back Guarantee</b><span>Eligible customers are protected, subject to our <a href="/refund-policy">refund policy</a>.</span></div></div>
+        <div class="pv-feats">${groups}${missing ? `<ul class="pv-list">${missing}</ul>` : ""}</div>
       </div>`;
   }).join("\n      ");
 
   const addons = p.addons.map((a) => `<li><b>${a.amount} ${esc(a.label)}</b><span>$${money(a.price)}/month</span></li>`).join("");
 
-  return `<section id="pricing" style="background:var(--cream2)">
+  return `<section id="pricing" class="pv" style="background:var(--cream2)">
   <div class="wrap">
-    <div class="sec-head"><span class="eyebrow">Pricing</span><h2>More Growth. More Visibility. Less Cost.</h2><p>Get discovered on Google, recommended by AI, and attract more customers. Everything your business needs to grow, in one powerful platform.</p></div>
-    <div class="toggle">
-      <span>Monthly</span>
-      <button class="switch" id="billSwitch" aria-label="Toggle yearly billing"><i></i></button>
-      <span>Yearly <span class="save">Get 2 Months Free</span></span>
+    <div class="pv-head">
+      <div><span class="pv-eyebrow">Pricing</span><h2><span class="pv-l1">More Growth. More Visibility.</span><br><em>Less Cost.</em></h2></div>
+      <div class="pv-side"><p>Get discovered on Google, recommended by AI, and attract more customers. Everything your business needs to grow, in one powerful platform.</p>
+        <div class="pv-side-row"><span>${ring} ${TRIAL_DAYS}-day free trial</span><span>${ring} 90-day guarantee</span><span>${ring} Cancel anytime</span></div>
+      </div>
     </div>
-    <div class="prices">
+    <div class="pv-grid">
       ${cards}
+    </div>
+    <div class="pv-promise"><span>${ring} Cancel in one click from your dashboard</span><span>${ring} Nothing is charged after you cancel</span><span>${ring} <b>Risk free</b>&nbsp;&middot; ${TRIAL_DAYS}-day trial</span></div>
+    <div class="pv-include">
+      <h3>Every plan also includes:</h3>
+      <div class="pv-include-grid">${ALL_PLANS.map(([b, t]) => `<p>${ring}<span><b>${esc(b)}</b> ${esc(t)}</span></p>`).join("")}</div>
+      <div class="pv-bonus">
+        <h4>Free bonuses included:</h4>
+        ${BONUSES.map(([b, t]) => `<p>${ring}<span><b>${esc(b)}</b> &mdash; ${esc(t)}</span></p>`).join("")}
+      </div>
     </div>
     <div class="pv-trust">
       <div class="pv-trust-box">
@@ -69,9 +142,15 @@ export function pricingHtml(p: Pricing) {
       </div>
     </div>
     <div class="pv-addons">
-      <div><h3>Add-ons</h3><p>Need more in a month? Add extra capacity to any plan from your dashboard.</p></div>
+      <div><h3>Need more? Add it any time.</h3><p>You can always add more articles, tracked AI prompts and authority credits right in your dashboard.</p></div>
       <ul>${addons}</ul>
       <p class="pv-fine">Authority credits are used for backlink opportunity discovery, publisher research, outreach preparation, and authority-building opportunities. They do not guarantee backlink placements.</p>
+    </div>
+    <div class="pv-end">
+      <p class="pv-end-title">You can always increase your articles, prompts and authority credits right in your dashboard.</p>
+      <p class="pv-fine">All prices in USD, billed monthly or yearly and renewing until cancelled. Start with a free AI visibility scan, no card required.</p>
+      <a href="/scan" class="pv-glow">Start your free scan <span aria-hidden="true">&rarr;</span></a>
+      <div class="pv-mini"><span>${box} Cancel anytime</span><span>${box} No contract</span></div>
     </div>
     <div class="pv-soon">
       <div class="sec-head"><span class="eyebrow">Coming soon</span><h2>Your Growth Toolkit Is Getting Even More Powerful.</h2><p>We&rsquo;re bringing even more powerful marketing automation tools to Visibloom, helping you discover customers, generate leads, and grow your business from one platform.</p></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DomainGuide } from "./domain-guide";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -485,7 +486,7 @@ function PlanLadder({ tier }: { tier: Tier }) {
 function UpgradeNote() {
   return (
     <p className="mt-4 rounded-2xl bg-accent/[.07] p-4 text-sm">
-      <b>Free includes your report and a website preview.</b> Pro puts the site live on your own domain and switches on the SEO autopilot.{" "}
+      <b>Free includes your report and a website preview.</b> Every paid plan puts the site live on your own domain and switches on the SEO autopilot.{" "}
       <Link href="/dashboard?view=billing" className="font-bold text-accent underline">See plans</Link>
     </p>
   );
@@ -571,9 +572,9 @@ function DomainTab({ site, data, onSite, onSlug, locationId }: { site: SiteRow; 
         <h3 className="font-display text-lg font-bold">Your own domain</h3>
         <p className="text-sm text-muted">Use a domain you own, like <b>yourbusiness.com</b>. We handle the SSL certificate.</p>
         {!limits.customDomain ? (
-          <p className="mt-4 rounded-2xl bg-accent/[.07] p-4 text-sm">Custom domains come with Pro and Growth. <Link href={`/dashboard?view=billing&loc=${locationId}`} className="font-bold text-accent underline">Upgrade</Link></p>
+          <p className="mt-4 rounded-2xl bg-accent/[.07] p-4 text-sm">Custom domains come with every paid plan. <Link href={`/dashboard?view=billing&loc=${locationId}`} className="font-bold text-accent underline">Upgrade</Link></p>
         ) : !data.domainsReady ? (
-          <p className="mt-4 rounded-2xl bg-cream2 p-4 text-sm text-muted">Custom domains switch on once the Vercel connection is set up (VERCEL_API_TOKEN and VERCEL_PROJECT_ID).</p>
+          <p className="mt-4 rounded-2xl bg-cream2 p-4 text-sm text-muted">Custom domains are being switched on for your account. Check back shortly, or book a call and we&rsquo;ll connect it with you.</p>
         ) : (
           <>
             <div className="mt-4 flex gap-2">
@@ -608,6 +609,7 @@ function DomainTab({ site, data, onSite, onSlug, locationId }: { site: SiteRow; 
                         </tbody>
                       </table>
                     </div>
+                    <DomainGuide domain={site.custom_domain} records={records} />
                   </>
                 )}
               </div>
