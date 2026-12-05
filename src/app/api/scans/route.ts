@@ -10,7 +10,7 @@ import { noCredits, overDailyLimit, requester, scanCharge, scanCost } from "@/li
 import { MAX_QUESTIONS, readDraft, type Draft } from "@/lib/scan/draft";
 import { ResolveError, businessInput, clean, resolveBusiness } from "@/lib/scan/resolve";
 import { cleanDomain } from "@/lib/scan/research";
-import { createScan, failScan, recentScanFor } from "@/lib/scan/store";
+import { attachLeadToScan, createScan, failScan, recentScanFor } from "@/lib/scan/store";
 import type { Business, Prompt, Rival } from "@/lib/scan/types";
 
 // The scan itself may run in this function after the response (see dispatch),
@@ -54,7 +54,12 @@ export async function POST(req: NextRequest) {
     // Reuse a fresh scan of the same place rather than re-asking every AI.
     if (input.placeId && !r.paying) {
       const cached = await recentScanFor(input.placeId, r.sample);
-      if (cached) return NextResponse.json({ token: cached, reused: true });
+      if (cached) {
+        const { scanByToken } = await import("@/lib/scan/store");
+        const found = await scanByToken(cached);
+        if (found) await attachLeadToScan(req.cookies.get("vb_lead")?.value, found.scan.id as string).catch(() => {});
+        return NextResponse.json({ token: cached, reused: true });
+      }
     }
     try {
       business = await resolveBusiness(input);
@@ -99,6 +104,8 @@ export async function POST(req: NextRequest) {
         throw e;
       }
     }
+    // Came from the free audit page: email them this report when it's done.
+    await attachLeadToScan(req.cookies.get("vb_lead")?.value, scanId).catch((e) => console.error("attach lead failed", e));
     await dispatchScan(scanId);
     return NextResponse.json({ token });
   } catch (e) {

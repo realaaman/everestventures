@@ -368,6 +368,36 @@ export async function saveLead(input: { email: string; scanId: string; business?
   return data.id as string;
 }
 
+/**
+ * An email from the free audit page, saved before the scan exists. Without the
+ * newer columns (migration not run yet) it still saves the email.
+ */
+export async function saveAuditLead(input: { email: string; website: string; country: string; consent: boolean; requesterHash: string }) {
+  const base = {
+    email: input.email,
+    business_name: input.website.slice(0, 200),
+    marketing_consent: input.consent,
+    consent_text: input.consent ? CONSENT_TEXT : null,
+    requester_hash: input.requesterHash,
+  };
+  const db = supabaseAdmin();
+  let r = await db.from("leads").insert({ ...base, website: input.website, country: input.country, source: "free-audit" }).select("id").single();
+  if (r.error && /column|PGRST204/i.test(`${r.error.code} ${r.error.message}`)) r = await db.from("leads").insert(base).select("id").single();
+  if (r.error) throw r.error;
+  return r.data.id as string;
+}
+
+/** A free-audit email given in the last few hours, not yet tied to a scan: tie it to this one. */
+export async function attachLeadToScan(leadId: string | undefined, scanId: string) {
+  if (!leadId || !/^[0-9a-f-]{36}$/i.test(leadId)) return;
+  await supabaseAdmin()
+    .from("leads")
+    .update({ scan_id: scanId })
+    .eq("id", leadId)
+    .is("scan_id", null)
+    .gte("created_at", new Date(Date.now() - 6 * 3600_000).toISOString());
+}
+
 /** Has this browser already given us an email (cookie holds a lead id)? */
 export async function isKnownLead(leadId: string | undefined) {
   const valid = Boolean(leadId && /^[0-9a-f-]{36}$/i.test(leadId));

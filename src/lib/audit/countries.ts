@@ -1,0 +1,2 @@
+/** Countries offered on the free audit page (United States first: the default). */
+export const COUNTRIES = ["United States", "Canada", "United Kingdom", "Ireland", "Australia", "New Zealand", "Germany", "France", "Spain", "Italy", "Netherlands", "Belgium", "Sweden", "Denmark", "Norway", "Switzerland", "Austria", "Portugal", "Poland", "India", "Singapore", "United Arab Emirates", "South Africa", "Other"];

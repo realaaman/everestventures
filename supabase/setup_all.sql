@@ -729,3 +729,10 @@ create policy "members read page drafts" on page_drafts for select using (is_org
 
 -- Off by default: autopilot pages wait for the owner's approval.
 alter table locations add column if not exists autopublish_pages boolean not null default false;
+
+-- 20261205000000_audit_leads.sql
+-- The free AI audit page (/free-ai-audit) collects the website and target
+-- country with the email, before the scan exists; the scan is linked later.
+alter table leads add column if not exists website text check (char_length(website) <= 300);
+alter table leads add column if not exists country text check (char_length(country) <= 60);
+alter table leads add column if not exists source  text check (char_length(source) <= 40);
