@@ -203,6 +203,8 @@ function Toc({ t }: { t: ToolPage }) {
 
 export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
   const others = TOOL_PAGES.filter((o) => o.slug !== t.slug);
+  const kind = t.kind ?? "tracker";
+  const near = others.filter((o) => (o.kind ?? "tracker") === kind);
 
   return (
     <div className="min-h-dvh">
@@ -255,7 +257,7 @@ export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
                   </li>
                 ))}
               </ul>
-              {!t.engine && (
+              {!t.engine && kind === "tracker" && (
                 <div className="mt-6 flex flex-wrap gap-2">
                   {ALL_ENGINES.map((e) => (
                     <span key={e} className="grid size-10 place-items-center rounded-full bg-white shadow-sm">
@@ -264,9 +266,9 @@ export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
                   ))}
                 </div>
               )}
-              <p className="mt-7 text-sm font-semibold">{t.engine ? "Track your visibility across other AI platforms:" : "Go deeper on one platform:"}</p>
+              <p className="mt-7 text-sm font-semibold">{kind === "utility" ? "More free tools for your website:" : t.engine ? "Track your visibility across other AI platforms:" : "Go deeper on one platform:"}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {others.map((o) => (
+                {near.map((o) => (
                   <Link key={o.slug} href={`/${o.slug}`} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-sm font-semibold shadow-sm hover:text-accent">
                     {o.engine && <EngineLogo engine={o.engine} className="size-4" />} {o.label}
                   </Link>
@@ -282,6 +284,9 @@ export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
             </div>
           </div>
         </section>
+
+        {/* Instant tools show their results here, full width under the hero. */}
+        <div id="tool-results" />
 
         {/* Guide with table of contents */}
         <div className="bg-cream2">

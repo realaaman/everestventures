@@ -28,6 +28,7 @@ export type ToolPage = {
   name: string; // short name used in copy, e.g. "Perplexity"
   label: string; // tool name, e.g. "Perplexity Visibility Tracker"
   badge?: string; // short mark on the free tools hub for cross-platform tools (default "vs")
+  kind?: "tracker" | "utility"; // trackers ask AI about you; utilities check or build things for your site (default "tracker")
   h1: [string, string]; // [plain, accent]
   source: string; // lead tag saved with the email
   title: string; // <title> without the brand

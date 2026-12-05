@@ -7,7 +7,7 @@ import { TOOL_PAGES } from "@/lib/tools";
 
 export const metadata: Metadata = {
   title: { absolute: "Free AI Visibility Tools: ChatGPT, Perplexity, Gemini & Google AI Overviews | Visibloom" },
-  description: "Free tools to check how AI search sees your business: ChatGPT, Perplexity, Gemini and Google AI Overviews visibility trackers, AI competitor analysis and a full AI visibility audit.",
+  description: "Free tools to check how AI search sees your business: ChatGPT, Perplexity, Gemini and Google AI Overviews visibility trackers, AI competitor analysis, a GEO rank tracker, an AI readiness checker, AI crawler checker, llms.txt, schema and robots.txt generators, and a full AI visibility audit.",
   alternates: { canonical: "/free-tools" },
 };
 
@@ -62,10 +62,25 @@ export default function FreeToolsPage() {
             <p className="mt-2 text-[15px] leading-relaxed text-white/70">The full picture: your score on every AI platform, competitors, sources and a ranked fix list.</p>
             <span className="mt-4 inline-block text-sm font-semibold text-accent">Run the audit →</span>
           </Link>
-          {TOOL_PAGES.map((t) => (
+          {TOOL_PAGES.filter((t) => t.kind !== "utility").map((t) => (
             <Link key={t.slug} href={`/${t.slug}`} className="group rounded-[24px] bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-center gap-2">{t.engine ? <EngineLogo engine={t.engine} className="size-6" /> : <span className="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-white">{t.badge ?? "vs"}</span>}</div>
               <h2 className="mt-3 font-display text-xl font-bold group-hover:text-accent">{t.label}</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">{t.lead}</p>
+              <span className="mt-4 inline-block text-sm font-semibold text-accent">Open the tool →</span>
+            </Link>
+          ))}
+        </div>
+
+        <h2 className="mt-16 font-display text-[28px] leading-[1.1] font-bold sm:text-[36px]">
+          Make your website <span className="text-accent">AI-ready</span>
+        </h2>
+        <p className="mt-3 max-w-[60ch] text-[17px] leading-relaxed text-muted">Instant checks and generators for the files and markup AI relies on. Results in seconds, right on the page.</p>
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {TOOL_PAGES.filter((t) => t.kind === "utility").map((t) => (
+            <Link key={t.slug} href={`/${t.slug}`} className="group rounded-[24px] bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+              <span className="inline-grid h-7 min-w-7 place-items-center rounded-full bg-black px-2 font-mono text-[11px] font-bold text-white">{t.badge}</span>
+              <h3 className="mt-3 font-display text-xl font-bold group-hover:text-accent">{t.label}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-muted">{t.lead}</p>
               <span className="mt-4 inline-block text-sm font-semibold text-accent">Open the tool →</span>
             </Link>

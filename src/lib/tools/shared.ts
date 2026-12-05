@@ -13,6 +13,12 @@ export const LINKS = {
   sample: "[sample report](/report/sample)",
   plans: "[plans](/plans)",
   tools: "[free tools](/free-tools)",
+  geo: "[GEO rank tracker](/geo-rank-tracker)",
+  crawlers: "[AI crawler checker](/ai-crawler-checker)",
+  llms: "[llms.txt generator](/llms-txt-generator)",
+  schema: "[schema markup generator](/schema-markup-generator)",
+  readiness: "[AI readiness checker](/ai-readiness-checker)",
+  robots: "[robots.txt generator for AI bots](/robots-txt-generator)",
 };
 
 /** "How does the tracker work": five steps, with the platform-specific middle step. */

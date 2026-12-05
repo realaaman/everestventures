@@ -18,7 +18,7 @@ export function SiteFooter() {
         { href: "/report/sample", label: "Sample report" },
       ],
     ],
-    ["Free tools", [...tools.slice(0, 9), { href: "/free-tools", label: "All free tools →" }]],
+    ["Free tools", [...tools, { href: "/free-tools", label: "All free tools →" }]],
     [
       "For agencies",
       [
