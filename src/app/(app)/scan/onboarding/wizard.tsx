@@ -420,7 +420,7 @@ function AboutStep({ engines, onPick, banner }: { engines: EngineId[]; onPick: (
           <li key={m.placeId} className="ob-rise" style={{ "--d": `${i * 70}ms` } as React.CSSProperties}>
             <button
               onClick={() => onPick({ placeId: m.placeId, website, name: m.name, address: m.address })}
-              className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_14px_30px_-22px_rgba(242,100,30,.7)] focus-visible:outline-2 focus-visible:outline-accent"
+              className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_14px_30px_-22px_rgba(212,80,15,.7)] focus-visible:outline-2 focus-visible:outline-accent"
             >
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cream2 font-display font-bold text-accent transition group-hover:rotate-[-8deg] group-hover:scale-110">{m.name.slice(0, 1)}</span>
               <span className="min-w-0 flex-1">
@@ -555,7 +555,7 @@ const BITS = Array.from({ length: 26 }, (_, i) => {
   const j = ((i * 9301 + 49297) % 233280) / 233280;
   const a = (i / 26) * Math.PI * 2 + j * 0.3;
   const d = 70 + j * 110;
-  return { dx: `${Math.round(Math.cos(a) * d)}px`, dy: `${Math.round(Math.sin(a) * d - 40)}px`, r: `${Math.round(j * 540)}deg`, c: ["#F2641E", "#FF7A2E", "#2E9E6B", "#7C5CFF", "#FFB27A"][i % 5] };
+  return { dx: `${Math.round(Math.cos(a) * d)}px`, dy: `${Math.round(Math.sin(a) * d - 40)}px`, r: `${Math.round(j * 540)}deg`, c: ["#D4500F", "#FF7A2E", "#2E9E6B", "#7C5CFF", "#FFB27A"][i % 5] };
 });
 
 function Burst({ at }: { at: { x: number; y: number } | null }) {
@@ -1016,13 +1016,13 @@ function TopicsStep({ topics, setTopics, onAdd, onNext, research }: { topics: To
       <ul className="mt-7 space-y-2.5">
         {topics.map((t) => (
           <li key={t.id}>
-            <label className={`flex cursor-pointer items-start gap-4 rounded-2xl border p-4 transition ${t.on ? "border-accent/40 bg-card shadow-[0_14px_30px_-26px_rgba(242,100,30,.9)]" : "border-line bg-card/50 opacity-70"}`}>
+            <label className={`flex cursor-pointer items-start gap-4 rounded-2xl border p-4 transition ${t.on ? "border-accent/40 bg-card shadow-[0_14px_30px_-26px_rgba(212,80,15,.9)]" : "border-line bg-card/50 opacity-70"}`}>
               <input
                 type="checkbox"
                 checked={t.on}
                 disabled={!t.on && on >= MAX_TOPICS}
                 onChange={() => setTopics((all) => all.map((x) => (x.id === t.id ? { ...x, on: !x.on } : x)))}
-                className="mt-1 size-5 shrink-0 accent-[#f2641e]"
+                className="mt-1 size-5 shrink-0 accent-[#D4500F]"
               />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
@@ -1218,7 +1218,7 @@ function QuestionRow({ q, canTurnOn, onToggle, onEdit, onRemove }: { q: Q; canTu
   }
   return (
     <div className={`group flex items-start gap-3 px-4 py-2.5 ${q.on ? "" : "opacity-55"}`}>
-      <input type="checkbox" checked={q.on} disabled={!q.on && !canTurnOn} onChange={onToggle} className="mt-1 size-[18px] shrink-0 accent-[#f2641e]" aria-label="Ask this question" />
+      <input type="checkbox" checked={q.on} disabled={!q.on && !canTurnOn} onChange={onToggle} className="mt-1 size-[18px] shrink-0 accent-[#D4500F]" aria-label="Ask this question" />
       <div className="min-w-0 flex-1">
         <p className="text-[15px] leading-snug">{q.text}</p>
         <p className="mt-1 text-xs text-faint">{q.mine ? "Written by you" : q.basis}</p>

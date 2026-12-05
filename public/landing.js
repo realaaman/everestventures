@@ -142,7 +142,7 @@ function confetti(host){
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   var cv=document.createElement('canvas');cv.className='confetti';host.appendChild(cv);
   var w=cv.width=host.clientWidth,h=cv.height=host.clientHeight,ctx=cv.getContext('2d');
-  var cols=['#F2641E','#FF7A2E','#2E9E6B','#E7D9F4','#15130F','#FFC24B'],ps=[];
+  var cols=['#D4500F','#FF7A2E','#2E9E6B','#E7D9F4','#15130F','#FFC24B'],ps=[];
   for(var i=0;i<110;i++)ps.push({x:w*0.5,y:h*0.42,vx:(Math.random()-0.5)*13,vy:-Math.random()*11-3,
     r:Math.random()*Math.PI,vr:(Math.random()-0.5)*0.3,s:5+Math.random()*6,c:cols[i%cols.length]});
   var t0=performance.now();

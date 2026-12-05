@@ -104,7 +104,7 @@ export function LlmsGenerator() {
                         .filter((p) => p.group === g)
                         .map((p) => (
                           <label key={p.url} className="flex cursor-pointer gap-3 border-t border-black/5 px-4 py-2.5 hover:bg-cream2/50">
-                            <input type="checkbox" className="mt-1 accent-[#F2641E]" checked={on.has(p.url)} onChange={() => toggle(p.url)} />
+                            <input type="checkbox" className="mt-1 accent-[#D4500F]" checked={on.has(p.url)} onChange={() => toggle(p.url)} />
                             <span className="min-w-0">
                               <span className="block truncate text-sm font-semibold">{p.title}</span>
                               <span className="block truncate text-xs text-muted">{new URL(p.url).pathname}</span>

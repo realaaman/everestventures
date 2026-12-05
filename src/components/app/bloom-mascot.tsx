@@ -71,7 +71,7 @@ export function BloomMascot({ mood, openness, celebrate = 0, className = "" }: P
       scene.add(root);
 
       // Body: a soft orange bud.
-      const torso = new THREE.Mesh(sphere, mat(0xf2641e));
+      const torso = new THREE.Mesh(sphere, mat(0xd4500f));
       torso.scale.set(1, 0.95, 0.92);
       body.add(torso);
       const belly = new THREE.Mesh(sphere, mat(0xff8a4c, { roughness: 0.5 }));

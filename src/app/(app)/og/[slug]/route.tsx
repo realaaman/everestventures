@@ -22,14 +22,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#EFEBE3", padding: 72, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <div style={{ width: 52, height: 52, borderRadius: 26, background: "#F2641E", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 30, fontWeight: 800 }}>V</div>
+          <div style={{ width: 52, height: 52, borderRadius: 26, background: "#D4500F", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 30, fontWeight: 800 }}>V</div>
           <div style={{ fontSize: 34, fontWeight: 700, color: "#15130F" }}>Visibloom</div>
-          <div style={{ marginLeft: 18, fontSize: 22, fontWeight: 700, letterSpacing: 4, color: "#F2641E" }}>FREE TOOL</div>
+          <div style={{ marginLeft: 18, fontSize: 22, fontWeight: 700, letterSpacing: 4, color: "#D4500F" }}>FREE TOOL</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", flexWrap: "wrap", fontSize: 84, fontWeight: 800, lineHeight: 1.02, color: "#15130F", letterSpacing: -2 }}>
             <span>{t.h1[0]}&nbsp;</span>
-            <span style={{ color: "#F2641E" }}>{t.h1[1]}</span>
+            <span style={{ color: "#D4500F" }}>{t.h1[1]}</span>
           </div>
           <div style={{ marginTop: 28, fontSize: 30, lineHeight: 1.35, color: "#6C695F", maxWidth: 980 }}>{t.lead.length > 150 ? `${t.lead.slice(0, 147)}…` : t.lead}</div>
         </div>

@@ -68,7 +68,7 @@ function ChatDemo() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="relative mt-9 rounded-[24px] border border-white/10 bg-white/[.06] p-5 shadow-[0_40px_80px_-40px_rgba(242,100,30,.55)] backdrop-blur">
+    <div className="relative mt-9 rounded-[24px] border border-white/10 bg-white/[.06] p-5 shadow-[0_40px_80px_-40px_rgba(212,80,15,.55)] backdrop-blur">
       <div className="flex items-center justify-between">
         <div className="flex -space-x-1.5">
           {ENGINES.map((e, i) => (

@@ -53,7 +53,7 @@ function Ring({ score, size = 180, dark, label = "out of 100" }: { score: number
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90">
         <circle cx="50" cy="50" r="44" fill="none" stroke={dark ? "rgba(255,255,255,.1)" : "rgba(21,19,15,.07)"} strokeWidth="9" />
-        <circle cx="50" cy="50" r="44" fill="none" stroke="#F2641E" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(c * score) / 100} ${c}`} />
+        <circle cx="50" cy="50" r="44" fill="none" stroke="#D4500F" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(c * score) / 100} ${c}`} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>

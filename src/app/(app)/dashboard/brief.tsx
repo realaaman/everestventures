@@ -51,7 +51,7 @@ export function TodaysBrief({ brief, business, locationId }: { brief: Brief; bus
   );
 }
 
-const SOURCE_COLOR: Record<string, string> = { ai: "#F2641E", search: "#1F5EFF", social: "#B23A6B", direct: "#15130F", other: "#9A958A" };
+const SOURCE_COLOR: Record<string, string> = { ai: "#D4500F", search: "#1F5EFF", social: "#B23A6B", direct: "#15130F", other: "#9A958A" };
 
 export function TrafficCard({ traffic, locationId, appUrl, hasSite, compact }: { traffic: Traffic | null; locationId: string; appUrl: string; hasSite: boolean; compact?: boolean }) {
   const [copied, setCopied] = useState(false);

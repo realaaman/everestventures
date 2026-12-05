@@ -45,7 +45,7 @@ export async function hostedPaymentToken(o: { amount: number; invoice: string; d
   const settings = [
     { settingName: "hostedPaymentReturnOptions", settingValue: JSON.stringify({ showReceipt: false, url: o.returnUrl, urlText: "Continue", cancelUrl: o.cancelUrl, cancelUrlText: "Cancel" }) },
     { settingName: "hostedPaymentButtonOptions", settingValue: JSON.stringify({ text: o.button ?? "Subscribe" }) },
-    { settingName: "hostedPaymentStyleOptions", settingValue: JSON.stringify({ bgColor: "#F2641E" }) },
+    { settingName: "hostedPaymentStyleOptions", settingValue: JSON.stringify({ bgColor: "#D4500F" }) },
     // Embedded (iframe) mode: the form reports back through our communicator page.
     ...(o.communicatorUrl ? [{ settingName: "hostedPaymentIFrameCommunicatorUrl", settingValue: JSON.stringify({ url: o.communicatorUrl }) }] : []),
     { settingName: "hostedPaymentOrderOptions", settingValue: JSON.stringify({ show: true, merchantName: "Visibloom" }) },

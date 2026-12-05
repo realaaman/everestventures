@@ -15,6 +15,7 @@ export async function sendEmail(msg: {
   tag: string;
   stream?: Stream;
   unsubscribeUrl?: string;
+  attachments?: { name: string; content: string; contentType: string }[]; // content is plain text; encoded here
 }): Promise<{ ok: true; id: string } | { ok: false; skipped?: true; error?: string }> {
   if (!isEmailConfigured()) return { ok: false, skipped: true };
   const stream = msg.stream === "broadcast" ? (process.env.POSTMARK_BROADCAST_STREAM ?? "broadcast") : (process.env.POSTMARK_TRANSACTIONAL_STREAM ?? "outbound");
@@ -39,6 +40,7 @@ export async function sendEmail(msg: {
         MessageStream: stream,
         TrackOpens: true,
         Headers: headers,
+        Attachments: msg.attachments?.map((a) => ({ Name: a.name, Content: Buffer.from(a.content, "utf8").toString("base64"), ContentType: a.contentType })),
       }),
       signal: AbortSignal.timeout(15_000),
     });

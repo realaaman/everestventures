@@ -108,7 +108,7 @@ export function RobotsGenerator() {
                     </span>
                     <span className="flex items-center gap-3">
                       <Tone tone={b.purpose === "training" ? "neutral" : "good"}>{LABEL[b.purpose]}</Tone>
-                      <input type="checkbox" role="switch" className="size-5 accent-[#F2641E]" checked={allow[b.bot]} onChange={(e) => setAllow((a) => ({ ...a, [b.bot]: e.target.checked }))} aria-label={`Allow ${b.bot}`} />
+                      <input type="checkbox" role="switch" className="size-5 accent-[#D4500F]" checked={allow[b.bot]} onChange={(e) => setAllow((a) => ({ ...a, [b.bot]: e.target.checked }))} aria-label={`Allow ${b.bot}`} />
                     </span>
                   </label>
                 ))}

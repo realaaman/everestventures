@@ -22,7 +22,7 @@ type Device = "desktop" | "tablet" | "mobile";
 type Panel = "sections" | "design" | "pages" | "settings";
 
 const DEVICE_W: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
-const ACCENTS = ["#F2641E", "#E0464E", "#B23A6B", "#6D3FD8", "#1F5EFF", "#0E9F7E", "#2F6B3F", "#C8A24A", "#15130F"];
+const ACCENTS = ["#D4500F", "#E0464E", "#B23A6B", "#6D3FD8", "#1F5EFF", "#0E9F7E", "#2F6B3F", "#C8A24A", "#15130F"];
 
 /** The parts of the content a save sends (facts from Google and pages are not the editor's). */
 const editable = (c: SiteContent) => ({
@@ -313,7 +313,7 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
                 <button onClick={() => confirm("Take your website offline?") && publish(false)} className="h-9 rounded-r-lg border-l border-white/30 bg-good px-2 text-[12px] font-bold text-white/90 hover:text-white" title="Unpublish">⏻</button>
               </div>
             ) : (
-              <button onClick={() => publish(true)} className="h-9 rounded-lg bg-accent px-4 text-[13px] font-bold text-white shadow-[0_8px_20px_-10px_rgba(242,100,30,.9)] hover:bg-accent2">Publish</button>
+              <button onClick={() => publish(true)} className="h-9 rounded-lg bg-accent px-4 text-[13px] font-bold text-white shadow-[0_8px_20px_-10px_rgba(212,80,15,.9)] hover:bg-accent2">Publish</button>
             )
           ) : (
             <Link href="/plans" className="flex h-9 items-center rounded-lg bg-accent px-4 text-[13px] font-bold text-white">Upgrade to publish</Link>
@@ -485,7 +485,7 @@ function SectionsPanel({ template, order, content, selected, onSelect, onOrder, 
   return (
     <>
       <PanelHead title="Your page" sub={`Top to bottom. Drag to move. ${TEMPLATES[template].name} design.`} />
-      <button onClick={onAdd} className="mb-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[14.5px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] transition hover:bg-accent2">
+      <button onClick={onAdd} className="mb-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[14.5px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(212,80,15,.9)] transition hover:bg-accent2">
         <span className="text-[20px] leading-none" aria-hidden>+</span> Add a section
       </button>
       <ul className="space-y-1.5">
@@ -502,7 +502,7 @@ function SectionsPanel({ template, order, content, selected, onSelect, onOrder, 
               onDragEnd={() => (setDrag(null), setOver(null))}
               onDragOver={(e) => (e.preventDefault(), setOver(id))}
               onDrop={() => (drop(id), setOver(null))}
-              className={`group flex items-center gap-1 rounded-xl border bg-white pr-1 transition ${selected === id ? "border-accent shadow-[0_6px_18px_-12px_rgba(242,100,30,.9)]" : "border-line hover:border-ink/25"} ${over === id && drag !== id ? "ring-2 ring-accent/50" : ""} ${drag === id ? "opacity-40" : ""}`}
+              className={`group flex items-center gap-1 rounded-xl border bg-white pr-1 transition ${selected === id ? "border-accent shadow-[0_6px_18px_-12px_rgba(212,80,15,.9)]" : "border-line hover:border-ink/25"} ${over === id && drag !== id ? "ring-2 ring-accent/50" : ""} ${drag === id ? "opacity-40" : ""}`}
             >
               <span className="cursor-grab px-2 text-faint active:cursor-grabbing" aria-hidden>⋮⋮</span>
               <button onClick={() => onSelect(id)} className={`min-w-0 flex-1 py-2 text-left ${hidden ? "text-faint line-through" : ""}`}>
@@ -959,7 +959,7 @@ function AiBar({ busy, section, onAsk, credits, cost }: { busy: boolean; section
           </div>
         )}
       </div>
-      <style>{`@keyframes vbglow{0%,100%{box-shadow:0 0 0 0 rgba(242,100,30,.0),0 24px 60px -20px rgba(21,19,15,.8)}50%{box-shadow:0 0 0 6px rgba(242,100,30,.25),0 24px 60px -20px rgba(21,19,15,.8)}}.vb-glow{animation:vbglow 1.6s ease-in-out infinite}`}</style>
+      <style>{`@keyframes vbglow{0%,100%{box-shadow:0 0 0 0 rgba(212,80,15,.0),0 24px 60px -20px rgba(21,19,15,.8)}50%{box-shadow:0 0 0 6px rgba(212,80,15,.25),0 24px 60px -20px rgba(21,19,15,.8)}}.vb-glow{animation:vbglow 1.6s ease-in-out infinite}`}</style>
     </div>
   );
 }

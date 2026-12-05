@@ -41,7 +41,7 @@ export function ReportBar({ date, full, onRescan, rescanning }: { date?: string;
           {full ? "Full report" : "Free report"}
         </span>
         {onRescan && (
-          <button onClick={onRescan} disabled={rescanning} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-60 sm:text-sm">
+          <button onClick={onRescan} disabled={rescanning} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(212,80,15,.9)] hover:bg-accent2 disabled:opacity-60 sm:text-sm">
             <svg viewBox="0 0 24 24" className={`size-4 ${rescanning ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
               <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" />
             </svg>
@@ -400,7 +400,7 @@ export function RecommendationsCard({ fixes }: { fixes: Fix[] }) {
     <Reveal
       as="section"
       delay={160}
-      className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FF8A3D] via-accent to-[#D9501A] p-6 text-white shadow-[0_30px_60px_-30px_rgba(242,100,30,.8)] sm:p-7"
+      className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FF8A3D] via-accent to-[#D9501A] p-6 text-white shadow-[0_30px_60px_-30px_rgba(212,80,15,.8)] sm:p-7"
     >
       <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-white/15 blur-2xl glow" />
       <h2 className="relative flex items-center gap-2.5 font-display text-xl font-bold">
@@ -452,7 +452,7 @@ function Ring({ score, size }: { score: number | null; size: number }) {
     return () => cancelAnimationFrame(raf);
   }, [score]);
   const c = 2 * Math.PI * 52;
-  const color = score === null ? "#F2641E" : score >= 70 ? "#2E9E6B" : score >= 40 ? "#F2641E" : "#C0392B";
+  const color = score === null ? "#D4500F" : score >= 70 ? "#2E9E6B" : score >= 40 ? "#D4500F" : "#C0392B";
   return (
     <div className="relative" style={{ width: size, height: size }}>
       {score === null && <div aria-hidden className="sweep absolute inset-1 rounded-full border-[3px] border-transparent border-t-accent/70" />}
@@ -594,8 +594,8 @@ export function TrendCard({ history, score }: { history: HistoryPoint[]; score: 
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={`Visibility score over time, latest ${last.score}`}>
         <defs>
           <linearGradient id="vb-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#F2641E" stopOpacity=".22" />
-            <stop offset="1" stopColor="#F2641E" stopOpacity="0" />
+            <stop offset="0" stopColor="#D4500F" stopOpacity=".22" />
+            <stop offset="1" stopColor="#D4500F" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 25, 50, 75, 100].map((v) => (
@@ -607,9 +607,9 @@ export function TrendCard({ history, score }: { history: HistoryPoint[]; score: 
           </g>
         ))}
         {pts.length > 1 && <path d={area} fill="url(#vb-area)" className="vb-fade" />}
-        {pts.length > 1 && <path d={line} fill="none" stroke="#F2641E" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="vb-draw" />}
+        {pts.length > 1 && <path d={line} fill="none" stroke="#D4500F" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="vb-draw" />}
         {pts.map((p, i) => (
-          <circle key={i} cx={x(i)} cy={y(p.score)} r={i === pts.length - 1 ? 5.5 : 3.5} fill={i === pts.length - 1 ? "#F2641E" : "#fff"} stroke="#F2641E" strokeWidth="2" className="pop" style={{ ["--d" as string]: `${400 + i * 120}ms` }} />
+          <circle key={i} cx={x(i)} cy={y(p.score)} r={i === pts.length - 1 ? 5.5 : 3.5} fill={i === pts.length - 1 ? "#D4500F" : "#fff"} stroke="#D4500F" strokeWidth="2" className="pop" style={{ ["--d" as string]: `${400 + i * 120}ms` }} />
         ))}
         {pts.map((p, i) => (
           <text key={`t${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10.5" fill="#6C695F">
@@ -720,18 +720,18 @@ function LensArt({ className = "" }: { className?: string }) {
     <svg viewBox="0 0 160 150" className={className} aria-hidden>
       <rect x="18" y="10" width="112" height="118" rx="14" fill="#fff" stroke="#F1E6DA" strokeWidth="2" transform="rotate(-6 74 69)" />
       <g transform="rotate(-6 74 69)">
-        <circle cx="34" cy="26" r="3.5" fill="#F2641E" />
+        <circle cx="34" cy="26" r="3.5" fill="#D4500F" />
         <circle cx="45" cy="26" r="3.5" fill="#FFB47E" />
         <circle cx="56" cy="26" r="3.5" fill="#F6D9C3" />
         <rect x="32" y="42" width="30" height="30" rx="8" fill="#FDEBDD" />
-        <path d="M41 52c0-3 2-4 4-4 1.6 0 2 1 3 1s1.4-1 3-1c2 0 4 1 4 4 0 2.5-1.3 3.6-1.8 6-.4 2-.8 5-2 5-1.4 0-1.4-3.6-3.2-3.6S46.6 63 45.2 63c-1.2 0-1.6-3-2-5-.5-2.4-2.2-3.5-2.2-6Z" fill="none" stroke="#F2641E" strokeWidth="1.8" />
+        <path d="M41 52c0-3 2-4 4-4 1.6 0 2 1 3 1s1.4-1 3-1c2 0 4 1 4 4 0 2.5-1.3 3.6-1.8 6-.4 2-.8 5-2 5-1.4 0-1.4-3.6-3.2-3.6S46.6 63 45.2 63c-1.2 0-1.6-3-2-5-.5-2.4-2.2-3.5-2.2-6Z" fill="none" stroke="#D4500F" strokeWidth="1.8" />
         <rect x="70" y="46" width="46" height="6" rx="3" fill="#EDE6DB" />
         <rect x="70" y="58" width="34" height="6" rx="3" fill="#EDE6DB" />
         <rect x="32" y="84" width="84" height="6" rx="3" fill="#EDE6DB" />
         <rect x="32" y="96" width="64" height="6" rx="3" fill="#EDE6DB" />
       </g>
-      <circle cx="112" cy="98" r="24" fill="#FFF6EE" fillOpacity=".7" stroke="#F2641E" strokeWidth="7" />
-      <path d="m129 116 18 18" stroke="#F2641E" strokeWidth="10" strokeLinecap="round" />
+      <circle cx="112" cy="98" r="24" fill="#FFF6EE" fillOpacity=".7" stroke="#D4500F" strokeWidth="7" />
+      <path d="m129 116 18 18" stroke="#D4500F" strokeWidth="10" strokeLinecap="round" />
     </svg>
   );
 }
@@ -835,7 +835,7 @@ export function RecommendationsSection({ fixes, hidden, href }: { fixes: Fix[]; 
   return (
     <section className="grid items-center gap-8 md:grid-cols-[minmax(0,.8fr)_minmax(0,1.4fr)]">
       <Reveal className="mx-auto w-full max-w-[380px]">
-        <ClipboardArt className="float w-full drop-shadow-[0_30px_40px_rgba(242,100,30,.25)]" />
+        <ClipboardArt className="float w-full drop-shadow-[0_30px_40px_rgba(212,80,15,.25)]" />
       </Reveal>
       <Reveal delay={100} className="md:border-l md:border-line md:pl-8">
         <h2 className="flex items-center gap-3 font-display text-[clamp(24px,3vw,32px)] font-bold">
@@ -958,10 +958,10 @@ export function EmailGate({ token, business, done, onUnlocked }: { token: string
             />
           </label>
           <label className="flex cursor-pointer items-start gap-3 text-sm text-muted">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#F2641E]" />
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#D4500F]" />
             <span>Send me tips and updates to improve my AI visibility. Unsubscribe anytime.</span>
           </label>
-          <button disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-accent to-accent2 text-[17px] font-bold text-white shadow-[0_16px_30px_-14px_rgba(242,100,30,.9)] hover:brightness-105 disabled:opacity-60">
+          <button disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-accent to-accent2 text-[17px] font-bold text-white shadow-[0_16px_30px_-14px_rgba(212,80,15,.9)] hover:brightness-105 disabled:opacity-60">
             {busy ? "Unlocking…" : done ? "Unlock my free report" : "Send me my report"} <span aria-hidden>→</span>
           </button>
           {err && <p className="text-sm text-bad">{err}</p>}
@@ -984,10 +984,10 @@ function ClipboardArt({ className = "" }: { className?: string }) {
         </linearGradient>
         <linearGradient id="cb-o" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#FFA05C" />
-          <stop offset="1" stopColor="#F2641E" />
+          <stop offset="1" stopColor="#D4500F" />
         </linearGradient>
       </defs>
-      <ellipse cx="160" cy="282" rx="120" ry="12" fill="#F2641E" opacity=".12" />
+      <ellipse cx="160" cy="282" rx="120" ry="12" fill="#D4500F" opacity=".12" />
       <rect x="40" y="40" width="190" height="236" rx="26" fill="url(#cb-board)" transform="rotate(-8 135 158)" />
       <rect x="58" y="58" width="156" height="204" rx="16" fill="#FFF8F1" transform="rotate(-8 135 158)" />
       <g transform="rotate(-8 135 158)">
@@ -1009,7 +1009,7 @@ function ClipboardArt({ className = "" }: { className?: string }) {
         <circle cx="236" cy="212" r="12" fill="#FFF3E8" />
         <path d="M236 212 292 150" stroke="#5E4B3E" strokeWidth="6" strokeLinecap="round" />
         <path d="M288 138l14-4-4 14-10 6Z" fill="url(#cb-o)" />
-        <path d="M284 154l-12 2 2-12" fill="none" stroke="#F2641E" strokeWidth="5" strokeLinejoin="round" />
+        <path d="M284 154l-12 2 2-12" fill="none" stroke="#D4500F" strokeWidth="5" strokeLinejoin="round" />
       </g>
     </svg>
   );
@@ -1024,15 +1024,15 @@ function LaptopArt({ className = "" }: { className?: string }) {
           <stop offset="1" stopColor="#2A2522" />
         </linearGradient>
       </defs>
-      <ellipse cx="120" cy="160" rx="110" ry="10" fill="#F2641E" opacity=".35" />
+      <ellipse cx="120" cy="160" rx="110" ry="10" fill="#D4500F" opacity=".35" />
       <path d="M48 22h128a10 10 0 0 1 10 10v92H38V32a10 10 0 0 1 10-10Z" fill="url(#lp-s)" transform="rotate(-6 112 80)" />
       <path d="M20 128h196l-12 20H36Z" fill="#C9BFB6" />
       <path d="M20 128h196v4H20Z" fill="#E7DFD7" />
       <g transform="translate(112 74) rotate(-6)">
         {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x="-2.5" y="-22" width="5" height="18" rx="2.5" fill="#F2641E" transform={`rotate(${i * 45})`} />
+          <rect key={i} x="-2.5" y="-22" width="5" height="18" rx="2.5" fill="#D4500F" transform={`rotate(${i * 45})`} />
         ))}
-        <circle r="4" fill="#F2641E" />
+        <circle r="4" fill="#D4500F" />
       </g>
     </svg>
   );

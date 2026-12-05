@@ -197,7 +197,7 @@ export function AddSection({ hidden, labelOf, onAdd, onRestore, onClose }: { hid
     <Modal title="Add a section" sub="Pick one. It appears on your page, and you can type straight into it." onClose={onClose} wide>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {(Object.keys(BLOCK_TYPES) as CustomBlock["type"][]).map((t) => (
-          <button key={t} onClick={() => onAdd(t)} className="group rounded-2xl border border-line bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_14px_30px_-18px_rgba(242,100,30,.8)]">
+          <button key={t} onClick={() => onAdd(t)} className="group rounded-2xl border border-line bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_14px_30px_-18px_rgba(212,80,15,.8)]">
             <span className="flex h-20 flex-col items-start justify-center gap-1.5 rounded-xl bg-cream2 p-3">{BLOCK_ART[t]}</span>
             <span className="mt-2.5 flex items-center gap-1.5 text-[14.5px] font-bold"><span aria-hidden className="text-accent">{BLOCK_TYPES[t].icon}</span>{BLOCK_TYPES[t].name}</span>
             <span className="mt-0.5 block text-[12.5px] text-muted">{BLOCK_TYPES[t].hint}</span>

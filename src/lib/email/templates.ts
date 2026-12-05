@@ -1,8 +1,8 @@
 // Email-safe HTML (tables + inline styles). Brand: cream/orange, Space Grotesk falls back to Arial.
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-function layout(o: { site: string; preheader: string; body: string; footer?: string }) {
+export function layout(o: { site: string; preheader: string; body: string; footer?: string }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#F7F4EE;font-family:Inter,Arial,Helvetica,sans-serif;color:#15130F">
 <span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden">${esc(o.preheader)}</span>
@@ -14,11 +14,11 @@ function layout(o: { site: string; preheader: string; body: string; footer?: str
 </table></td></tr></table></body></html>`;
 }
 
-const btn = (href: string, label: string) =>
-  `<a href="${href}" style="display:inline-block;background:#F2641E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px">${esc(label)}</a>`;
+export const btn = (href: string, label: string) =>
+  `<a href="${href}" style="display:inline-block;background:#D4500F;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px">${esc(label)}</a>`;
 
-const h1 = (t: string) => `<h1 style="margin:0 0 10px;font-family:'Space Grotesk',Arial,sans-serif;font-size:26px;line-height:1.2;color:#15130F">${t}</h1>`;
-const p = (t: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3D3A33">${t}</p>`;
+export const h1 = (t: string) => `<h1 style="margin:0 0 10px;font-family:'Space Grotesk',Arial,sans-serif;font-size:26px;line-height:1.2;color:#15130F">${t}</h1>`;
+export const p = (t: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3D3A33">${t}</p>`;
 
 export type ReportEmail = {
   site: string;
@@ -58,7 +58,7 @@ ${
 ${
   fixes.length
     ? `<h2 style="margin:0 0 8px;font-size:16px;color:#15130F">Your top fixes</h2>${fixes
-        .map((f) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr><td width="22" valign="top" style="color:#F2641E;font-size:16px;font-weight:700">&#10003;</td><td style="font-size:14px;line-height:1.5"><b>${esc(f.title)}</b><br><span style="color:#6C695F">${esc(f.detail)}</span></td></tr></table>`)
+        .map((f) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr><td width="22" valign="top" style="color:#D4500F;font-size:16px;font-weight:700">&#10003;</td><td style="font-size:14px;line-height:1.5"><b>${esc(f.title)}</b><br><span style="color:#6C695F">${esc(f.detail)}</span></td></tr></table>`)
         .join("")}`
     : ""
 }
@@ -113,7 +113,7 @@ export type WeeklyEmail = {
 };
 
 export function weeklyEmail(w: WeeklyEmail) {
-  const mark = { good: ["&#9650;", "#2E9E6B"], bad: ["&#9660;", "#C0392B"], info: ["&#9679;", "#F2641E"] } as const;
+  const mark = { good: ["&#9650;", "#2E9E6B"], bad: ["&#9660;", "#C0392B"], info: ["&#9679;", "#D4500F"] } as const;
   const blocks = w.businesses
     .map(
       (b) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#FBF7F2;border-radius:18px"><tr><td style="padding:20px 22px">
@@ -121,7 +121,7 @@ export function weeklyEmail(w: WeeklyEmail) {
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0 4px"><tr>
 <td style="padding-right:26px"><div style="font-size:28px;font-weight:700;color:#15130F;font-family:'Space Grotesk',Arial,sans-serif">${b.score ?? "–"}<span style="font-size:14px;color:#8A867C">/100</span></div><div style="font-size:12px;color:#6C695F">AI visibility${b.delta ? ` <b style="color:${b.delta > 0 ? "#2E9E6B" : "#C0392B"}">${b.delta > 0 ? "+" : ""}${b.delta}</b>` : ""}</div></td>
 <td style="padding-right:26px"><div style="font-size:28px;font-weight:700;color:#15130F;font-family:'Space Grotesk',Arial,sans-serif">${b.visits}</div><div style="font-size:12px;color:#6C695F">website visits</div></td>
-<td><div style="font-size:28px;font-weight:700;color:#F2641E;font-family:'Space Grotesk',Arial,sans-serif">${b.ai}</div><div style="font-size:12px;color:#6C695F">sent by AI</div></td>
+<td><div style="font-size:28px;font-weight:700;color:#D4500F;font-family:'Space Grotesk',Arial,sans-serif">${b.ai}</div><div style="font-size:12px;color:#6C695F">sent by AI</div></td>
 </tr></table>
 ${b.items
   .slice(0, 4)
@@ -187,7 +187,7 @@ ${h1(c.title)}
 ${p(c.lead)}
 ${o.url ? `<div style="margin:22px 0 22px">${btn(o.url, c.button)}</div>` : codeBox}
 ${p(`<span style="font-size:13px;color:#8A867C">This ${o.url ? "link" : "code"} works once and expires in an hour. If you didn&rsquo;t ask for it, you can ignore this email: nothing changes.</span>`)}
-${o.url ? p(`<span style="font-size:12px;color:#8A867C">Button not working? Copy this link into your browser:<br><a href="${o.url}" style="color:#F2641E;word-break:break-all">${esc(o.url)}</a></span>`) : ""}`;
+${o.url ? p(`<span style="font-size:12px;color:#8A867C">Button not working? Copy this link into your browser:<br><a href="${o.url}" style="color:#D4500F;word-break:break-all">${esc(o.url)}</a></span>`) : ""}`;
   const text = `${c.title.replace(/&rsquo;/g, "’")}
 
 ${c.lead.replace(/&rsquo;/g, "’")}

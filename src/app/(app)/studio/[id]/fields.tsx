@@ -51,7 +51,7 @@ export function Pairs<T extends Row>({ title, items, onChange, fields, max, addL
       </p>
       <ul className="space-y-2">
         {items.map((it, i) => (
-          <li key={i} className={`rounded-xl border bg-white transition ${open === i ? "border-accent/50 shadow-[0_8px_24px_-16px_rgba(242,100,30,.6)]" : "border-line"}`}>
+          <li key={i} className={`rounded-xl border bg-white transition ${open === i ? "border-accent/50 shadow-[0_8px_24px_-16px_rgba(212,80,15,.6)]" : "border-line"}`}>
             <div className="flex items-center gap-1 pr-1.5">
               <button onClick={() => setOpen(open === i ? null : i)} className="min-w-0 flex-1 truncate px-3 py-2.5 text-left text-[13.5px] font-semibold">
                 {it[fields[0].key] || <span className="text-faint">Untitled</span>}

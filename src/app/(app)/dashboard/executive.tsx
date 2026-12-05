@@ -196,7 +196,7 @@ function GaugeCard({ score, delta, clients }: { score: number | null; delta: num
             <defs>
               <linearGradient id="gauge" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0" stopColor="#FF8A3D" />
-                <stop offset="1" stopColor="#F2641E" />
+                <stop offset="1" stopColor="#D4500F" />
               </linearGradient>
             </defs>
             <path d="M22 100 A78 78 0 0 1 178 100" fill="none" stroke="#F1E7DD" strokeWidth="18" strokeLinecap="round" />
@@ -277,8 +277,8 @@ function TrendCard({ clients, from, days }: { clients: Client[]; from: number; d
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={`Visibility ${mode} over time`}>
         <defs>
           <linearGradient id="trend-a" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#F2641E" stopOpacity=".2" />
-            <stop offset="1" stopColor="#F2641E" stopOpacity="0" />
+            <stop offset="0" stopColor="#D4500F" stopOpacity=".2" />
+            <stop offset="1" stopColor="#D4500F" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 20, 40, 60, 80, 100].map((v) => (
@@ -295,9 +295,9 @@ function TrendCard({ clients, from, days }: { clients: Client[]; from: number; d
           </text>
         ))}
         {xy.length > 1 && <path key={mode} d={`${line} L${xy[xy.length - 1][0]},${H - B} L${xy[0][0]},${H - B} Z`} fill="url(#trend-a)" className="vb-fade" />}
-        {xy.length > 1 && <path key={`l${mode}`} d={line} fill="none" stroke="#F2641E" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="vb-draw" />}
+        {xy.length > 1 && <path key={`l${mode}`} d={line} fill="none" stroke="#D4500F" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="vb-draw" />}
         {xy.map(([a, b], i) => (
-          <circle key={`${mode}${i}`} cx={a} cy={b} r={i === xy.length - 1 ? 6 : 3} fill={i === xy.length - 1 ? "#F2641E" : "#fff"} stroke="#F2641E" strokeWidth="2" />
+          <circle key={`${mode}${i}`} cx={a} cy={b} r={i === xy.length - 1 ? 6 : 3} fill={i === xy.length - 1 ? "#D4500F" : "#fff"} stroke="#D4500F" strokeWidth="2" />
         ))}
         {last && (
           <g>
@@ -504,7 +504,7 @@ export function ClientsView({ clients, canDelete = false }: { clients: Client[];
               <div className="relative size-14 shrink-0">
                 <svg viewBox="0 0 52 52" className="size-full -rotate-90" aria-hidden>
                   <circle cx="26" cy="26" r="22" fill="none" stroke="#F1E7DD" strokeWidth="5" />
-                  <circle cx="26" cy="26" r="22" fill="none" stroke={s === null ? "#F1E7DD" : s >= 70 ? "#2E9E6B" : s >= 40 ? "#F2641E" : "#C0392B"} strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C - (C * (s ?? 0)) / 100} />
+                  <circle cx="26" cy="26" r="22" fill="none" stroke={s === null ? "#F1E7DD" : s >= 70 ? "#2E9E6B" : s >= 40 ? "#D4500F" : "#C0392B"} strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C - (C * (s ?? 0)) / 100} />
                 </svg>
                 <span className="absolute inset-0 grid place-items-center font-display text-base font-bold">{s ?? "—"}</span>
               </div>

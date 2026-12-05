@@ -105,7 +105,7 @@ export function PrimaryButton({ children, busy, ...rest }: React.ButtonHTMLAttri
   return (
     <button
       {...rest}
-      className={`inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-accent px-8 text-base font-bold text-white shadow-[0_16px_34px_-16px_rgba(242,100,30,.95)] transition hover:bg-accent2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 ${rest.className ?? ""}`}
+      className={`inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-accent px-8 text-base font-bold text-white shadow-[0_16px_34px_-16px_rgba(212,80,15,.95)] transition hover:bg-accent2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 ${rest.className ?? ""}`}
     >
       {busy && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />}
       {children}

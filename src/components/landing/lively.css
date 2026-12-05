@@ -7,8 +7,8 @@
 .float3d i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);display:block;
   transform:translate3d(calc(var(--mx,0)*var(--z)*14px),calc(var(--my,0)*var(--z)*14px + var(--sy,0)*var(--z)*-40px),0);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .float3d i::before{content:"";position:absolute;inset:0;border-radius:50%}
-.o-sphere::before{background:radial-gradient(circle at 32% 28%,#fff,#FFB27A 28%,#F2641E 60%,#8E300D);box-shadow:0 24px 40px -16px rgba(242,100,30,.6),inset -8px -10px 20px rgba(80,20,0,.25);animation:lv-bob 6.5s ease-in-out infinite}
-.o-torus::before{border:calc(var(--s)*.2) solid transparent;background:conic-gradient(from 30deg,#F2641E,#FFD6B8,#F2641E,#8E300D,#F2641E) border-box;
+.o-sphere::before{background:radial-gradient(circle at 32% 28%,#fff,#FFB27A 28%,#D4500F 60%,#8E300D);box-shadow:0 24px 40px -16px rgba(212,80,15,.6),inset -8px -10px 20px rgba(80,20,0,.25);animation:lv-bob 6.5s ease-in-out infinite}
+.o-torus::before{border:calc(var(--s)*.2) solid transparent;background:conic-gradient(from 30deg,#D4500F,#FFD6B8,#D4500F,#8E300D,#D4500F) border-box;
   -webkit-mask:radial-gradient(circle,transparent calc(var(--s)*.29),#000 calc(var(--s)*.3));mask:radial-gradient(circle,transparent calc(var(--s)*.29),#000 calc(var(--s)*.3));animation:lv-roll 14s linear infinite}
 .o-cube{transform-style:preserve-3d}
 .o-cube::before{border-radius:22%;background:linear-gradient(135deg,#F3EAFB,#B79BEA 55%,#7C5CFF);box-shadow:0 18px 30px -14px rgba(124,92,255,.55),inset -6px -8px 14px rgba(40,10,90,.2);animation:lv-roll 18s linear infinite reverse}
@@ -18,15 +18,15 @@
 
 /* ---------- hero demo link ---------- */
 .watch-demo{display:inline-flex;align-items:center;gap:10px;margin-top:16px;font-weight:700;font-size:14.5px;color:var(--ink);text-decoration:none}
-.watch-demo .wd-play{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);box-shadow:0 10px 22px -8px rgba(242,100,30,.8);transition:transform .25s}
-.watch-demo .wd-play::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(242,100,30,.5);animation:lv-ping 2s ease-out infinite}
+.watch-demo .wd-play{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);box-shadow:0 10px 22px -8px rgba(212,80,15,.8);transition:transform .25s}
+.watch-demo .wd-play::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(212,80,15,.5);animation:lv-ping 2s ease-out infinite}
 .watch-demo:hover .wd-play{transform:scale(1.1) rotate(-8deg)}
 @keyframes lv-ping{from{transform:scale(.8);opacity:1}to{transform:scale(1.4);opacity:0}}
 
 /* ---------- 3D toggle: pricing switch with a rolling glossy ball ---------- */
 .switch{width:64px;height:34px;border-radius:999px;perspective:300px;
   background:linear-gradient(180deg,#CFC8BA,#E4DED3);box-shadow:inset 0 3px 6px rgba(0,0,0,.22),inset 0 -2px 3px rgba(255,255,255,.7),0 1px 0 #fff;transition:background .35s}
-.switch.on{background:linear-gradient(180deg,#D4520F,#FF8A45);box-shadow:inset 0 3px 7px rgba(90,25,0,.45),inset 0 -2px 3px rgba(255,220,190,.5),0 0 18px -2px rgba(242,100,30,.55)}
+.switch.on{background:linear-gradient(180deg,#D4520F,#FF8A45);box-shadow:inset 0 3px 7px rgba(90,25,0,.45),inset 0 -2px 3px rgba(255,220,190,.5),0 0 18px -2px rgba(212,80,15,.55)}
 .switch i{top:3px;left:3px;width:28px;height:28px;background:radial-gradient(circle at 34% 28%,#fff 0 18%,#F4F1EB 40%,#C9C2B5 100%);
   box-shadow:0 6px 10px -3px rgba(0,0,0,.35),inset -2px -3px 5px rgba(0,0,0,.12);transition:left .45s cubic-bezier(.5,1.6,.4,1),transform .45s cubic-bezier(.5,1.6,.4,1)}
 .switch i::after{content:"";position:absolute;left:50%;top:22%;width:3px;height:56%;margin-left:-1.5px;border-radius:3px;background:rgba(0,0,0,.12)}
@@ -44,7 +44,7 @@
 #sound{transition:transform .25s,box-shadow .25s;box-shadow:0 5px 0 #000,0 16px 30px -8px rgba(21,19,15,.45),inset 0 1px 0 rgba(255,255,255,.12);transform:translateY(-3px)}
 #sound:hover{transform:translateY(-5px) rotateX(8deg)}
 #sound:active{transform:translateY(1px);box-shadow:0 1px 0 #000,0 6px 12px -6px rgba(21,19,15,.45)}
-#sound.on{box-shadow:0 5px 0 #000,0 0 0 3px rgba(242,100,30,.35),0 16px 34px -8px rgba(242,100,30,.55)}
+#sound.on{box-shadow:0 5px 0 #000,0 0 0 3px rgba(212,80,15,.35),0 16px 34px -8px rgba(212,80,15,.55)}
 
 /* ---------- tilt cards ---------- */
 .lv-tilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;will-change:transform}

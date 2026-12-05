@@ -156,7 +156,7 @@ function BuildHero({ busy, onBuild, msg, name }: { busy: boolean; onBuild: () =>
           <p className="text-xs font-bold tracking-[.16em] text-accent uppercase">Review-built website</p>
           <h2 className="mt-3 font-display text-3xl font-bold leading-tight sm:text-[40px]">A website for {name}, written from what customers already say.</h2>
           <p className="mt-4 max-w-lg text-white/70">Real Google reviews, quoted word for word. Services, FAQ and areas in plain language. Schema, sitemap and llms.txt so ChatGPT, Gemini and Perplexity can read and quote it. Four designs to choose from.</p>
-          <button onClick={onBuild} disabled={busy} className="mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 font-bold text-white shadow-[0_12px_30px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-70">
+          <button onClick={onBuild} disabled={busy} className="mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 font-bold text-white shadow-[0_12px_30px_-12px_rgba(212,80,15,.9)] hover:bg-accent2 disabled:opacity-70">
             {busy ? "Building…" : "Build my website · free"}
           </button>
           {msg && <p className={`mt-4 text-sm ${msg.tone === "bad" ? "text-[#FF9C8A]" : "text-[#8FE3B8]"}`}>{msg.text}</p>}
@@ -285,10 +285,10 @@ function ContentTab({ site, busy, onSave }: { site: SiteRow; busy: boolean; onSa
           <Field label="Description" hint={`${c.seo.description.length}/155`}><textarea className={input} rows={3} value={c.seo.description} maxLength={170} onChange={(e) => set("seo", { ...c.seo, description: e.target.value })} /></Field>
           <Field label="Areas you serve" hint="Comma separated"><input className={input} value={c.areas.join(", ")} onChange={(e) => set("areas", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} /></Field>
           <label className="flex items-center gap-3 text-sm font-semibold">
-            <input type="checkbox" checked={c.showPhotos} onChange={(e) => set("showPhotos", e.target.checked)} className="size-4 accent-[#F2641E]" /> Show photos from Google
+            <input type="checkbox" checked={c.showPhotos} onChange={(e) => set("showPhotos", e.target.checked)} className="size-4 accent-[#D4500F]" /> Show photos from Google
           </label>
         </section>
-        <button disabled={!dirty || busy} onClick={() => onSave(c)} className="h-12 w-full rounded-full bg-accent font-bold text-white shadow-[0_12px_30px_-14px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-50">
+        <button disabled={!dirty || busy} onClick={() => onSave(c)} className="h-12 w-full rounded-full bg-accent font-bold text-white shadow-[0_12px_30px_-14px_rgba(212,80,15,.9)] hover:bg-accent2 disabled:opacity-50">
           {busy ? "Saving…" : dirty ? "Save changes" : "All changes saved"}
         </button>
         {dirty && <button onClick={() => setC(site.content)} className="w-full text-sm font-semibold text-muted hover:text-ink">Discard changes</button>}

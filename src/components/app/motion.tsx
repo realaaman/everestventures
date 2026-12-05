@@ -39,7 +39,7 @@ export function confetti(x = window.innerWidth / 2, y = window.innerHeight / 3, 
   document.body.appendChild(c);
   const g = c.getContext("2d")!;
   g.scale(dpr, dpr);
-  const colors = ["#F2641E", "#FF7A2E", "#E7D9F4", "#2E9E6B", "#FFC23D", "#15130F"];
+  const colors = ["#D4500F", "#FF7A2E", "#E7D9F4", "#2E9E6B", "#FFC23D", "#15130F"];
   const parts = Array.from({ length: amount }, () => {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9;
     const v = 7 + Math.random() * 9;

@@ -168,7 +168,7 @@ export function SchemaGenerator() {
                   {DAYS.map((d) => (
                     <div key={d} className="flex flex-wrap items-center gap-2 text-sm">
                       <label className="flex w-32 items-center gap-2">
-                        <input type="checkbox" className="accent-[#F2641E]" checked={hours[d].open} onChange={(e) => setHours((h) => ({ ...h, [d]: { ...h[d], open: e.target.checked } }))} />
+                        <input type="checkbox" className="accent-[#D4500F]" checked={hours[d].open} onChange={(e) => setHours((h) => ({ ...h, [d]: { ...h[d], open: e.target.checked } }))} />
                         {d}
                       </label>
                       {hours[d].open ? (

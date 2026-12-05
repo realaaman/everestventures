@@ -89,7 +89,7 @@ function AutopublishToggle({ locationId, initial }: { locationId: string; initia
     <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-cream2 p-4">
       <input
         type="checkbox"
-        className="mt-1 size-4 accent-[#F2641E]"
+        className="mt-1 size-4 accent-[#D4500F]"
         checked={on}
         disabled={pending}
         onChange={(e) => {

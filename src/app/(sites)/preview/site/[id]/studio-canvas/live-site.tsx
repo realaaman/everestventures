@@ -206,8 +206,8 @@ export function LiveSite({ initial, photos, base }: { initial: SiteRow; photos: 
         .vb-site [data-vb-section] > * { cursor: default; }
         .vb-site .rv { animation: none !important; opacity: 1 !important; transform: none !important; }
         .vb-site [data-vb-edit] { cursor: text; border-radius: 4px; transition: box-shadow .15s, background .15s; }
-        .vb-site [data-vb-edit]:hover { box-shadow: 0 0 0 2px rgba(242,100,30,.55); background: rgba(242,100,30,.05); }
-        .vb-site [data-vb-edit][contenteditable] { box-shadow: 0 0 0 3px #F2641E !important; background: rgba(255,255,255,.08); outline: none; cursor: text; }
+        .vb-site [data-vb-edit]:hover { box-shadow: 0 0 0 2px rgba(212,80,15,.55); background: rgba(212,80,15,.05); }
+        .vb-site [data-vb-edit][contenteditable] { box-shadow: 0 0 0 3px #D4500F !important; background: rgba(255,255,255,.08); outline: none; cursor: text; }
         .vb-site [data-vb-media] { cursor: pointer; }
         .vb-site details > summary [data-vb-edit] { display: inline-block; }
         .vb-site .cx-ring, .vb-site .cx-orbit-ring, .vb-site .cx-wall-track { animation-play-state: paused !important; }
@@ -228,13 +228,13 @@ function Outline({ box, label, faint }: { box: Box; label: string; faint?: boole
         height: box.height,
         pointerEvents: "none",
         zIndex: 2147483000,
-        outline: faint ? "2px dashed rgba(242,100,30,.45)" : "3px solid #F2641E",
+        outline: faint ? "2px dashed rgba(212,80,15,.45)" : "3px solid #D4500F",
         outlineOffset: -3,
         borderRadius: 6,
         transition: "all .15s ease",
       }}
     >
-      <span style={{ position: "absolute", top: 8, left: 8, padding: "4px 10px", borderRadius: 999, background: faint ? "rgba(21,19,15,.78)" : "#F2641E", color: "#fff", font: "600 12px/1.4 Inter, system-ui, sans-serif" }}>
+      <span style={{ position: "absolute", top: 8, left: 8, padding: "4px 10px", borderRadius: 999, background: faint ? "rgba(21,19,15,.78)" : "#D4500F", color: "#fff", font: "600 12px/1.4 Inter, system-ui, sans-serif" }}>
         {faint ? label : `✎ ${label}`}
       </span>
     </div>
@@ -243,7 +243,7 @@ function Outline({ box, label, faint }: { box: Box; label: string; faint?: boole
 
 function MediaHint({ box }: { box: Box }) {
   return (
-    <div aria-hidden style={{ position: "absolute", top: box.top, left: box.left, width: box.width, height: box.height, pointerEvents: "none", zIndex: 2147483001, display: "grid", placeItems: "center", background: "rgba(21,19,15,.28)", borderRadius: 12, outline: "3px solid #F2641E", outlineOffset: -3 }}>
+    <div aria-hidden style={{ position: "absolute", top: box.top, left: box.left, width: box.width, height: box.height, pointerEvents: "none", zIndex: 2147483001, display: "grid", placeItems: "center", background: "rgba(21,19,15,.28)", borderRadius: 12, outline: "3px solid #D4500F", outlineOffset: -3 }}>
       <span style={{ padding: "10px 18px", borderRadius: 999, background: "#fff", color: "#15130F", font: "700 14px/1 Inter, system-ui, sans-serif", boxShadow: "0 10px 30px rgba(0,0,0,.25)" }}>📷 Change photo</span>
     </div>
   );

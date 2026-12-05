@@ -354,7 +354,7 @@ function WebsiteCard({ business }: { business: Business }) {
 
 function ScoreMini({ value }: { value: number }) {
   const c = 2 * Math.PI * 15;
-  const color = value >= 70 ? "#2E9E6B" : value >= 40 ? "#F2641E" : "#C0392B";
+  const color = value >= 70 ? "#2E9E6B" : value >= 40 ? "#D4500F" : "#C0392B";
   return (
     <div className="relative size-12">
       <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>

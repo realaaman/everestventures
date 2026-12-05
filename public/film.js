@@ -157,7 +157,7 @@
   function confetti() {
     if (reduce) return;
     var cv = film.querySelector('.film-confetti'); if (!cv) return;
-    cv.width = 1280; cv.height = 720; var ctx = cv.getContext('2d'), ps = [], cols = ['#F2641E', '#FF9A5C', '#2E9E6B', '#7C5CFF', '#FFC24B', '#15130F'];
+    cv.width = 1280; cv.height = 720; var ctx = cv.getContext('2d'), ps = [], cols = ['#D4500F', '#FF9A5C', '#2E9E6B', '#7C5CFF', '#FFC24B', '#15130F'];
     for (var i = 0; i < 160; i++) ps.push({ x: 880, y: 330, vx: (Math.random() - 0.5) * 22, vy: -Math.random() * 16 - 4, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, s: 7 + Math.random() * 8, c: cols[i % cols.length] });
     var t0 = performance.now();
     (function tick(now) {

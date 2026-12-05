@@ -52,7 +52,7 @@ export function PlansPicker() {
           </div>
           <Link
             href={href}
-            className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-accent px-8 text-base font-bold text-white shadow-[0_16px_34px_-16px_rgba(242,100,30,.95)] transition hover:bg-accent2"
+            className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-accent px-8 text-base font-bold text-white shadow-[0_16px_34px_-16px_rgba(212,80,15,.95)] transition hover:bg-accent2"
           >
             Start {TRIAL_DAYS}-day free trial · {p.name} ${price}/mo
           </Link>

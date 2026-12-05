@@ -17,6 +17,7 @@ import { PagesView, type PagesData } from "./pages-view";
 import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view";
 import type { Client, DashFix, DashScan, EngineIssue } from "./types";
 import { AdminView } from "./admin";
+import { CalendarView } from "./calendar";
 import { WebsiteView, type WebsiteData } from "./website";
 import { ENGINE_LABELS } from "@/lib/scan/types";
 
@@ -69,10 +70,11 @@ const VIEWS: Record<string, { eyebrow: string; title?: string }> = {
   website: { eyebrow: "Website" },
   pages: { eyebrow: "SEO autopilot", title: "SEO pages" },
   admin: { eyebrow: "Visibloom team", title: "Admin" },
+  calendar: { eyebrow: "Visibloom team", title: "Calendar" },
 };
 
 export function DashboardShell(p: Props) {
-  const view = VIEWS[p.view] && (p.view !== "admin" || p.admin) ? p.view : "overview";
+  const view = VIEWS[p.view] && ((p.view !== "admin" && p.view !== "calendar") || p.admin) ? p.view : "overview";
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [range, setRange] = useState<RangeId>("30");
@@ -105,7 +107,7 @@ export function DashboardShell(p: Props) {
       items: [
         { id: "billing", label: "Billing", icon: <IconCard /> },
         { id: "settings", label: "Settings", icon: <IconGear />, soon: true },
-        ...(p.admin ? [{ id: "admin", label: "Admin", icon: <IconShield />, tone: "accent" as const }] : []),
+        ...(p.admin ? [{ id: "calendar", label: "Calendar", icon: <IconCal /> }, { id: "admin", label: "Admin", icon: <IconShield />, tone: "accent" as const }] : []),
       ],
     },
   ];
@@ -185,6 +187,8 @@ export function DashboardShell(p: Props) {
 
           {view === "admin" && p.admin ? (
             <AdminView />
+          ) : view === "calendar" && p.admin ? (
+            <CalendarView />
           ) : p.clients.length === 0 ? (
             <EmptyState />
           ) : view === "overview" ? (
@@ -314,7 +318,7 @@ function Sidebar({ view, nav, selected, onNavigate }: Props & { view: string; na
           <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#FFF1E6] to-[#FFE2CC] p-4 pr-24">
             <p className="font-display text-[17px] font-bold">Upgrade to Pro</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">We do the fixes, monthly re-scans and your AI-ready website.</p>
-            <Link href={`/dashboard?view=billing&loc=${selected.id}`} onClick={onNavigate} className="mt-3 inline-flex h-9 items-center rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2">
+            <Link href={`/dashboard?view=billing&loc=${selected.id}`} onClick={onNavigate} className="mt-3 inline-flex h-9 items-center rounded-full bg-accent px-4 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(212,80,15,.9)] hover:bg-accent2">
               Upgrade now
             </Link>
             <div className="absolute -right-3 -bottom-3 size-28">
@@ -438,7 +442,7 @@ function TopBar({ name, email, role, clients, selected, scans, view, credits, on
             </Link>
           )}
           {view === "visibility" && selected && !selected.placeId?.startsWith("sample-") && (
-            <button onClick={rescan} disabled={busy || running} className="hidden h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(242,100,30,.9)] hover:bg-accent2 disabled:opacity-60 sm:inline-flex">
+            <button onClick={rescan} disabled={busy || running} className="hidden h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(212,80,15,.9)] hover:bg-accent2 disabled:opacity-60 sm:inline-flex">
               <svg viewBox="0 0 24 24" className={`size-4 ${busy ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
                 <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" />
               </svg>

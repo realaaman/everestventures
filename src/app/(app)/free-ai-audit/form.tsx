@@ -49,7 +49,7 @@ export function AuditForm({ cta = "Run my free audit", source = "free-audit" }: 
         </select>
       </label>
       <label className="flex cursor-pointer items-start gap-3 text-sm text-muted">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 accent-[#F2641E]" />
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 accent-[#D4500F]" />
         Also send me tips to improve my AI visibility. Unsubscribe anytime.
       </label>
       <button disabled={busy} className="h-13 rounded-full bg-accent py-3.5 text-[15px] font-semibold text-white transition hover:bg-accent2 disabled:opacity-60">

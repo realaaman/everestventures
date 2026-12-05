@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/scan`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/free-ai-audit`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${base}/book`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/geo-rank-tracker`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/geo-rank-tracker/sample`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/chatgpt-visibility-tracker`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.9 },
