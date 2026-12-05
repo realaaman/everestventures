@@ -199,7 +199,7 @@ export const TERMS: Term[] = [
       "It’s a more stable measure than a single ranking, because it averages over many prompts and runs.",
     ],
     related: ["ai-visibility", "prompt-tracking", "brand-mention"],
-    tool: ["AI competitor analysis", "/ai-competitor-analysis"],
+    tool: ["AI share of voice calculator", "/ai-share-of-voice-calculator"],
     cat: "Measuring",
   },
   {
@@ -235,6 +235,7 @@ export const TERMS: Term[] = [
       "Looking at which sites AI cites for your category, such as review sites, directories or local news, shows where to earn mentions.",
     ],
     related: ["brand-mention", "retrieval-augmented-generation", "local-citation"],
+    tool: ["AI citation source finder", "/ai-citation-source-finder"],
     cat: "Measuring",
   },
   {

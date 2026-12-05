@@ -36,6 +36,8 @@ export const LINKS = {
   nap: "[NAP consistency checker](/nap-consistency-checker)",
   accuracy: "[AI hallucination checker](/ai-hallucination-checker)",
   sentiment: "[AI brand sentiment checker](/ai-brand-sentiment-checker)",
+  sources: "[AI citation source finder](/ai-citation-source-finder)",
+  sov: "[AI share of voice calculator](/ai-share-of-voice-calculator)",
   glossary: "[GEO glossary](/geo-glossary)",
 };
 
