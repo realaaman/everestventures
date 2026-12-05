@@ -16,6 +16,8 @@ export function SiteFooter() {
         { href: "/plans", label: "Pricing" },
         { href: "/scan", label: "Free scan" },
         { href: "/report/sample", label: "Sample report" },
+        { href: "/ai-bots", label: "AI crawler directory" },
+        { href: "/geo-glossary", label: "GEO glossary" },
       ],
     ],
     ["Free tools", [...tools, { href: "/free-tools", label: "All free tools →" }]],

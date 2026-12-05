@@ -123,6 +123,7 @@ export const robots: ToolPage = {
       blocks: [
         { p: "Letting AI in is step one. Visibloom tracks whether ChatGPT, Gemini, Perplexity, Claude and Google’s AI recommend you, and helps fix what doesn’t." },
         { cards: [["Weekly AI tracking", "Your visibility and competitors on every major AI platform."], ["Fix list", "Crawler access, content, structured data, reviews and listings."], ["Pages written for you", "Drafts for the questions you’re missing."], ["Review-built website", "A structured, AI-friendly site from your reviews."]] },
+        { p: `Want the details on a single bot? The ${LINKS.bots} has a page for each one, with what it does and the exact robots.txt lines.` },
         { cta: "Build my robots.txt" },
       ],
     },

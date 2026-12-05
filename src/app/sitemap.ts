@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/env";
 import { TOOL_PAGES } from "@/lib/tools";
 import { TOOLS_UPDATED } from "@/lib/tools/types";
+import { BOTS } from "@/lib/tools/bots";
+import { TERMS } from "@/lib/tools/glossary";
 
 // Public pages of visibloom.ai. Businesses' sites have their own sitemaps (s/[site]/sitemap.xml).
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -22,6 +24,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // Utility tools (the trackers are listed above).
     ...TOOL_PAGES.filter((t) => t.kind === "utility").map((t) => ({ url: `${base}/${t.slug}`, lastModified: t.updated ?? TOOLS_UPDATED, changeFrequency: "monthly" as const, priority: 0.8 })),
     { url: `${base}/free-tools`, changeFrequency: "monthly", priority: 0.7 },
+    // Reference directories.
+    { url: `${base}/ai-bots`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.7 },
+    ...BOTS.map((b) => ({ url: `${base}/ai-bots/${b.slug}`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly" as const, priority: 0.6 })),
+    { url: `${base}/geo-glossary`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.7 },
+    ...TERMS.map((t) => ({ url: `${base}/geo-glossary/${t.slug}`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly" as const, priority: 0.5 })),
     { url: `${base}/report/sample`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/plans`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },

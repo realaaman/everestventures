@@ -130,6 +130,22 @@ export default function FreeToolsPage() {
           ))}
         </div>
 
+        <h2 className="mt-16 font-display text-[28px] leading-[1.1] font-bold sm:text-[36px]">
+          Free <span className="text-accent">references</span>
+        </h2>
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <Link href="/ai-bots" className="group rounded-[24px] bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+            <h3 className="font-display text-xl font-bold group-hover:text-accent">AI crawler directory</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted">Every major AI bot, from GPTBot to Google-Extended: who runs it, what it does, and whether to allow or block it.</p>
+            <span className="mt-4 inline-block text-sm font-semibold text-accent">Browse the bots →</span>
+          </Link>
+          <Link href="/geo-glossary" className="group rounded-[24px] bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+            <h3 className="font-display text-xl font-bold group-hover:text-accent">GEO &amp; AI search glossary</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted">Plain-English definitions of the terms behind AI visibility, from AI Overviews to query fan-out.</p>
+            <span className="mt-4 inline-block text-sm font-semibold text-accent">Read the glossary →</span>
+          </Link>
+        </div>
+
         <section aria-labelledby="what-are-ai-visibility-tools" className="mt-20 grid gap-10 lg:grid-cols-2">
           <div>
             <h2 id="what-are-ai-visibility-tools" className="font-display text-[28px] leading-[1.1] font-bold sm:text-[34px]">

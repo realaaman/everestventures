@@ -3,13 +3,20 @@ import { TOOL_PAGES, toolBySlug } from "@/lib/tools";
 
 // Share image (1200×630) for each free tool page: name, promise, brand.
 
+// Share images for pages that aren't tools (hub, directories).
+const EXTRA: Record<string, { h1: string[]; lead: string }> = {
+  "free-tools": { h1: ["Free AI visibility", "tools"], lead: "Trackers for ChatGPT, Perplexity, Gemini and Google AI, plus checkers and generators that make your website AI-ready." },
+  "ai-bots": { h1: ["AI crawler", "directory"], lead: "Every major AI bot: who runs it, what it does, and whether to allow or block it in robots.txt." },
+  "geo-glossary": { h1: ["GEO & AI search", "glossary"], lead: "Plain-English definitions of the terms behind AI visibility, from AI Overviews to llms.txt." },
+};
+
 export function generateStaticParams() {
-  return [...TOOL_PAGES.map((t) => ({ slug: t.slug })), { slug: "free-tools" }];
+  return [...TOOL_PAGES.map((t) => ({ slug: t.slug })), ...Object.keys(EXTRA).map((slug) => ({ slug }))];
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug;
-  const t = slug === "free-tools" ? { h1: ["Free AI visibility", "tools"], lead: "Trackers for ChatGPT, Perplexity, Gemini and Google AI, plus checkers and generators that make your website AI-ready." } : toolBySlug(slug);
+  const t = EXTRA[slug] ?? toolBySlug(slug);
   if (!t) return new Response("Not found", { status: 404 });
   return new ImageResponse(
     (

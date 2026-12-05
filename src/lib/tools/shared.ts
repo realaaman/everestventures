@@ -31,6 +31,8 @@ export const LINKS = {
   landing: "[local landing page generator](/local-landing-page-generator)",
   reviewKit: "[review request kit](/review-request-generator)",
   rating: "[review rating calculator](/review-rating-calculator)",
+  bots: "[AI crawler directory](/ai-bots)",
+  glossary: "[GEO glossary](/geo-glossary)",
 };
 
 /** "How does the tracker work": five steps, with the platform-specific middle step. */

@@ -172,6 +172,7 @@ export const crawlers: ToolPage = {
       blocks: [
         { p: "Open doors don’t guarantee recommendations. Visibloom measures whether AI actually names and cites you, then helps you earn it." },
         { cards: [["Track your AI visibility", "Weekly checks across ChatGPT, Gemini, Perplexity, Claude and Google’s AI."], ["Know what to fix", "A ranked fix list covering crawler access, content, reviews and listings."], ["Pages written for you", "Drafts aimed at the questions where you’re missing. Nothing goes live without your approval."], ["Competitor watch", "See who AI recommends instead of you, and the sources behind them."]] },
+        { p: `Want the details on a single bot? The ${LINKS.bots} has a page for each one, with what it does and the exact robots.txt lines.` },
         { cta: "Check my crawler access" },
       ],
     },
