@@ -50,7 +50,7 @@
     <a href="{{BOOK_URL}}" class="btn btn-ghost book-call" data-book-call><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" stroke="#D4500F" stroke-width="2"/><path d="M8 3v4M16 3v4M3.5 10h17" stroke="#D4500F" stroke-width="2" stroke-linecap="round"/><path d="M12 13v3l2 1" stroke="#D4500F" stroke-width="2" stroke-linecap="round"/></svg>Book a strategy call</a>
     <p class="guarantee"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.4 7 9.5 4-1.1 7-5.1 7-9.5V6l-7-3Z" stroke="#2E9E6B" stroke-width="2" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="#2E9E6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>90-Day Money-Back Guarantee.</strong> Eligible customers are protected, subject to our <a href="/refund-policy" style="text-decoration:underline">refund policy</a>.</p>
     <ul class="micro checks"><li>Free scan</li><li>No card</li><li>Results in 60 seconds</li></ul>
-    <a href="#demo" class="watch-demo" data-play-demo><span class="wd-play"><svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Watch how it works (1 min)</a>
+    <a href="#how" class="watch-demo" data-play-demo><span class="wd-play"><svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Watch how it works (1 min)</a>
   </div>
   <div class="wrap trust" style="padding-top:34px">
     <span class="trust-lab">Checks across</span>
@@ -85,81 +85,6 @@
 </section>
 
 <!--FILM-->
-
-<!-- HOW -->
-<section id="how">
-  <div class="wrap">
-    <div class="sec-head"><span class="eyebrow">How it works</span><h2>Five steps, done for you every month</h2><p>From your first scan to being the name AI recommends. Tap any step to see it.</p></div>
-
-    <div class="tour card">
-      <div class="tour-stage">
-        <div class="tour-rail">
-          <div class="trk active" data-s="0"><div class="ti">1</div><div><h4>Connect</h4><p>Paste your Google link or company website &mdash; we pull your profile &amp; reviews.</p></div></div>
-          <div class="trk" data-s="1"><div class="ti">2</div><div><h4>Scan AI</h4><p>We ask ChatGPT, Gemini &amp; Perplexity what your customers ask.</p></div></div>
-          <div class="trk" data-s="2"><div class="ti">3</div><div><h4>Diagnose</h4><p>We find exactly what&rsquo;s keeping AI from naming you.</p></div></div>
-          <div class="trk" data-s="3"><div class="ti">4</div><div><h4>Fix &amp; build</h4><p>We fix listings and build your review-based site &mdash; automatically.</p></div></div>
-          <div class="trk" data-s="4"><div class="ti">5</div><div><h4>Win</h4><p>You get recommended, and see every call it brings.</p></div></div>
-          <div class="tour-controls">
-            <button id="tourPlay" aria-label="Play or pause the tour"></button>
-            <div class="pbar"><i></i></div>
-          </div>
-        </div>
-
-        <div class="tour-screen">
-          <div class="scr" data-step="0">
-            <div class="scr-h">We connect to your business</div>
-            <div class="scr-s">Paste your Google link or company website. We import your profile, photos and reviews in seconds.</div>
-            <div class="urlbar"><span class="dot"></span> maps.google.com &rsaquo; Austin Dental Studio</div>
-            <div class="rev" style="animation-delay:.35s">&#9733;&#9733;&#9733;&#9733;&#9733; &ldquo;Dr. Lee was so gentle with my kids&rdquo;</div>
-            <div class="rev" style="animation-delay:.65s">&#9733;&#9733;&#9733;&#9733;&#9733; &ldquo;Best teeth whitening on South Congress&rdquo;</div>
-            <div class="rev" style="animation-delay:.95s">&#9733;&#9733;&#9733;&#9733;&#9734; &ldquo;Got an emergency slot same day&rdquo;</div>
-            <div class="rev fill" style="animation-delay:1.3s">&#10003; 128 reviews imported</div>
-          </div>
-
-          <div class="scr" data-step="1">
-            <div class="scr-h">We ask AI what your customers ask</div>
-            <div class="scr-s">The real questions &mdash; across every major AI engine.</div>
-            <div class="chat" style="animation-delay:.2s"><div class="ab" style="background:#10a37f">GPT</div><div class="bub">&ldquo;best dentist near South Congress?&rdquo; &rarr; names <b>a competitor</b></div></div>
-            <div class="chat" style="animation-delay:.6s"><div class="ab" style="background:#4285F4">&#9673;</div><div class="bub">&ldquo;emergency dentist Austin?&rdquo; &rarr; you&rsquo;re <b>#6</b></div></div>
-            <div class="chat" style="animation-delay:1s"><div class="ab" style="background:#1FB8CD">P</div><div class="bub">&ldquo;teeth whitening South Congress?&rdquo; &rarr; <b>recommends you &#10003;</b></div></div>
-            <div class="rev fill accent" style="animation-delay:1.4s">Visibility score: <b id="tourScore">42</b>/100</div>
-          </div>
-
-          <div class="scr" data-step="2">
-            <div class="scr-h">We find exactly what&rsquo;s holding you back</div>
-            <div class="scr-s">Every gap, ranked by impact &mdash; no jargon.</div>
-            <div class="chk" style="animation-delay:.2s"><span class="st bad">&#9679;</span> Google profile missing services &amp; hours</div>
-            <div class="chk" style="animation-delay:.5s"><span class="st bad">&#9679;</span> No FAQ page AI can quote</div>
-            <div class="chk" style="animation-delay:.8s"><span class="st warn">&#9679;</span> Name &amp; address differ across 3 listings</div>
-            <div class="chk" style="animation-delay:1.1s"><span class="st warn">&#9679;</span> Competitor cited 4&times; more often</div>
-          </div>
-
-          <div class="scr" data-step="3">
-            <div class="scr-h">We fix it &amp; build your site &mdash; automatically</div>
-            <div class="scr-s">Done for you, every month. Nothing to learn.</div>
-            <div class="urlbar" style="margin-bottom:4px"><span class="dot"></span> Publishing austindental.visibloom.site&hellip;</div>
-            <div class="skel" style="width:72%"></div>
-            <div class="skel" style="width:92%"></div>
-            <div class="skel done" style="width:58%"></div>
-            <div class="toast" style="animation-delay:1s"><span class="st good">&#10003;</span> FAQ page written from your real reviews</div>
-            <div class="toast" style="animation-delay:1.35s"><span class="st good">&#10003;</span> 3 listings synced &middot; review replies drafted</div>
-          </div>
-
-          <div class="scr" data-step="4">
-            <div class="scr-h">You become the business AI recommends</div>
-            <div class="scr-s">And you see every new call it brings in.</div>
-            <div style="display:flex;align-items:center;gap:22px;margin-bottom:6px">
-              <div><div style="font-family:var(--disp);font-weight:800;font-size:46px;color:var(--accent);line-height:1"><span id="winScore">42</span><span style="font-size:18px;color:var(--faint)">/100</span></div><div class="muted" style="font-size:12px;margin-top:4px">visibility score</div></div>
-              <div class="bars" id="winBars"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
-            </div>
-            <div class="toast" style="animation-delay:1s"><span class="st good">&#9679;</span> ChatGPT just recommended you</div>
-            <div class="toast" style="animation-delay:1.3s"><span class="st good">&#9679;</span> New booking from AI search</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
 <!-- FEATURES -->
 <!-- FREE CHECK -->
