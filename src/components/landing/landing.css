@@ -174,7 +174,7 @@ details p{color:var(--muted);font-size:14.5px;margin:0 0 18px;line-height:1.6}
 .cta h2{color:#FFF7F1;font-size:34px;line-height:1.1}
 .cta p{color:#FFF1E6;font-size:16px;margin:10px 0 24px;opacity:.92}
 footer{background:var(--black);color:#C9C5BC;margin-top:70px}
-.foot{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px;padding-top:54px;padding-bottom:30px}
+.foot{display:grid;grid-template-columns:1.6fr 1fr 1.2fr 1fr 1fr;gap:28px;padding-top:54px;padding-bottom:30px}
 .foot .logo{color:#FBF7F0}
 .foot h4{color:#fff;font-size:13px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 14px}
 .foot a{display:block;color:#C9C5BC;font-size:14px;margin-bottom:10px}

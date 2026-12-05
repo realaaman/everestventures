@@ -3,10 +3,11 @@ import { COUNTRIES } from "@/lib/audit/countries";
 import { isSupabaseConfigured } from "@/lib/env";
 import { clientIp } from "@/lib/request";
 import { cleanDomain } from "@/lib/scan/research";
+import { TRACKER_SOURCES } from "@/lib/tools/trackers";
 import { requesterHash, saveAuditLead } from "@/lib/scan/store";
 
 /** Which page the email came from, for counting what works. */
-const SOURCES = ["free-audit", "chatgpt-tracker"];
+const SOURCES = ["free-audit", ...TRACKER_SOURCES];
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
 
 // The free audit page: save the email first, then hand over to the guided scan.
