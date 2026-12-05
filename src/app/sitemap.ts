@@ -21,6 +21,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/ai-competitor-analysis`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/is-my-business-on-chatgpt`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/ai-overview-checker`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${base}/ai-hallucination-checker`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/ai-brand-sentiment-checker`, lastModified: TOOLS_UPDATED, changeFrequency: "monthly", priority: 0.8 },
     // Utility tools (the trackers are listed above).
     ...TOOL_PAGES.filter((t) => t.kind === "utility").map((t) => ({ url: `${base}/${t.slug}`, lastModified: t.updated ?? TOOLS_UPDATED, changeFrequency: "monthly" as const, priority: 0.8 })),
     { url: `${base}/free-tools`, changeFrequency: "monthly", priority: 0.7 },

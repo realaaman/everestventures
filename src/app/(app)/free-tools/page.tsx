@@ -116,9 +116,9 @@ export default function FreeToolsPage() {
         </div>
 
         <h2 className="mt-16 font-display text-[28px] leading-[1.1] font-bold sm:text-[36px]">
-          Get more <span className="text-accent">reviews</span>
+          Win locally: <span className="text-accent">listings &amp; reviews</span>
         </h2>
-        <p className="mt-3 max-w-[60ch] text-[17px] leading-relaxed text-muted">Reviews shape what customers and AI say about you. Ask the right way and know what it takes to hit your target rating.</p>
+        <p className="mt-3 max-w-[60ch] text-[17px] leading-relaxed text-muted">Your Google listing and reviews shape what customers and AI say about you. Audit the listing, keep your details consistent and get more reviews the right way.</p>
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {TOOL_PAGES.filter((t) => REVIEW_SLUGS.includes(t.slug)).map((t) => (
             <Link key={t.slug} href={`/${t.slug}`} className="group rounded-[24px] bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md">

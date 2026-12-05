@@ -20,7 +20,7 @@ const plain = (s: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-function Answer({ prompt, text, citations }: { prompt: string; text: string; citations: Cite[] }) {
+export function Answer({ prompt, text, citations }: { prompt: string; text: string; citations: Cite[] }) {
   const [open, setOpen] = useState(false);
   const body = plain(text);
   return (

@@ -32,6 +32,10 @@ export const LINKS = {
   reviewKit: "[review request kit](/review-request-generator)",
   rating: "[review rating calculator](/review-rating-calculator)",
   bots: "[AI crawler directory](/ai-bots)",
+  gbpAudit: "[Google Business Profile audit](/google-business-profile-audit)",
+  nap: "[NAP consistency checker](/nap-consistency-checker)",
+  accuracy: "[AI hallucination checker](/ai-hallucination-checker)",
+  sentiment: "[AI brand sentiment checker](/ai-brand-sentiment-checker)",
   glossary: "[GEO glossary](/geo-glossary)",
 };
 

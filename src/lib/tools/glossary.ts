@@ -161,6 +161,7 @@ export const TERMS: Term[] = [
       "The best defence is making the correct facts easy to find and consistent everywhere: your website, Google Business Profile, directories and structured data.",
     ],
     related: ["nap-consistency", "entity", "structured-data"],
+    tool: ["AI hallucination checker", "/ai-hallucination-checker"],
     cat: "Content & reputation",
   },
   {
@@ -364,6 +365,7 @@ export const TERMS: Term[] = [
       "NAP consistency is a long-standing local SEO principle that matters even more with AI, which pieces together facts from many sources. Conflicting details can lead to wrong answers or less confident recommendations.",
     ],
     related: ["entity", "local-citation", "google-business-profile"],
+    tool: ["NAP consistency checker", "/nap-consistency-checker"],
     cat: "Content & reputation",
   },
   {
@@ -409,6 +411,7 @@ export const TERMS: Term[] = [
       "Being mentioned isn’t enough if the answer says you’re expensive or slow to respond. Tracking how AI describes you shows which perceptions to address, often by fixing the issue and earning newer reviews that say otherwise.",
     ],
     related: ["online-reviews", "brand-mention", "hallucination"],
+    tool: ["AI brand sentiment checker", "/ai-brand-sentiment-checker"],
     cat: "Measuring",
   },
   {
