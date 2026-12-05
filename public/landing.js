@@ -30,8 +30,35 @@ document.querySelectorAll('.pv-card').forEach(function(card){
       if(el.tagName==='A'){el.setAttribute('href',el.getAttribute(k));return}
       el.innerHTML=el.getAttribute(k);el.classList.remove('pv-flip');void el.offsetWidth;el.classList.add('pv-flip');
     });
+    // The launch offer is for monthly plans: hide its ribbon on yearly.
+    card.querySelectorAll('[data-mo]').forEach(function(el){el.style.visibility=sw.checked?'hidden':''});
   });
 });
+// Launch offer: tick the countdowns; once it's over, drop the offer and show plain prices.
+(function(){
+  var cds=document.querySelectorAll('.pv-cd[data-end]');if(!cds.length)return;
+  var end=+cds[0].getAttribute('data-end');
+  function over(){
+    document.querySelectorAll('.pv-offer').forEach(function(el){el.remove()});
+    document.querySelectorAll('[data-m-plain]').forEach(function(el){
+      el.setAttribute('data-m',el.getAttribute('data-m-plain'));
+      var card=el.closest('.pv-card'),sw=card&&card.querySelector('.pv-yr-in');
+      if(!sw||!sw.checked)el.innerHTML=el.getAttribute('data-m-plain');
+    });
+  }
+  function pad(n){return n<10?'0'+n:''+n}
+  function tick(){
+    var left=end-Date.now();
+    if(left<=0){over();return false}
+    var d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)%60,s=Math.floor(left/1e3)%60;
+    document.querySelectorAll('.pv-cd').forEach(function(c){
+      c.querySelector('[data-u=d]').textContent=d;c.querySelector('[data-u=h]').textContent=pad(h);
+      c.querySelector('[data-u=m]').textContent=pad(m);c.querySelector('[data-u=s]').textContent=pad(s);
+    });
+    return true;
+  }
+  if(tick()){var t=setInterval(function(){if(!tick())clearInterval(t)},1000)}
+})();
 // The date the trial turns into a paid plan, in the visitor's own calendar.
 (function(){
   var d=new Date(Date.now()+7*864e5).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});

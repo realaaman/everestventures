@@ -117,6 +117,31 @@ export function PricingEditor() {
         </label>
       </div>
 
+      <h3 className="mt-6 text-sm font-bold">Launch offer</h3>
+      <p className="text-xs text-muted">Percent off the first monthly charges, for checkouts started on or before the end date (end of day, US Pacific). Checkout charges it. Monthly plans only.</p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-5">
+        <label className="flex items-center gap-2 text-sm sm:col-span-1">
+          <input type="checkbox" checked={p.promo.on} onChange={(e) => setP({ ...p, promo: { ...p.promo, on: e.target.checked } })} className="size-4 accent-[#D4500F]" />
+          Offer on
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          Label
+          <input className={`${field} mt-1`} value={p.promo.label} onChange={(e) => setP({ ...p, promo: { ...p.promo, label: e.target.value } })} />
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          % off
+          <input className={`${field} mt-1`} inputMode="numeric" value={String(p.promo.percent)} onChange={(e) => setP({ ...p, promo: { ...p.promo, percent: Number(e.target.value.replace(/\D/g, "")) || 0 } })} />
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          First months
+          <input className={`${field} mt-1`} inputMode="numeric" value={String(p.promo.months)} onChange={(e) => setP({ ...p, promo: { ...p.promo, months: Number(e.target.value.replace(/\D/g, "")) || 1 } })} />
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          Ends on
+          <input type="date" className={`${field} mt-1`} value={p.promo.endsAt} onChange={(e) => setP({ ...p, promo: { ...p.promo, endsAt: e.target.value } })} />
+        </label>
+      </div>
+
       <h3 className="mt-6 text-sm font-bold">Add-ons</h3>
       <div className="mt-2 grid gap-3 sm:grid-cols-3">
         {p.addons.map((a, i) => (
@@ -140,7 +165,7 @@ export function PricingEditor() {
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           disabled={busy}
-          onClick={() => void save({ plans: Object.fromEntries(Object.entries(p.plans).map(([k, v]) => [k, { ...v, features: v.features.filter((f) => f.trim()) }])), addons: Object.fromEntries(p.addons.map((a) => [a.id, a])), tools: p.tools })}
+          onClick={() => void save({ plans: Object.fromEntries(Object.entries(p.plans).map(([k, v]) => [k, { ...v, features: v.features.filter((f) => f.trim()) }])), addons: Object.fromEntries(p.addons.map((a) => [a.id, a])), tools: p.tools, promo: p.promo })}
           className="h-11 rounded-xl bg-accent px-5 text-sm font-bold text-white disabled:opacity-50"
         >
           {busy ? "Saving…" : "Save pricing"}

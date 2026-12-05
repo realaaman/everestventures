@@ -5,9 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/app/logo";
 import { GuaranteeNote, IntervalToggle, PricingCards, TrialNote, type SalePlan } from "@/components/billing/pricing-cards";
-import { TRIAL_DAYS, type Interval } from "@/lib/billing/plans";
+import { TRIAL_DAYS, type Interval, type Promo } from "@/lib/billing/plans";
 
-export function PlansPicker({ plans }: { plans: SalePlan[] }) {
+export function PlansPicker({ plans, promo }: { plans: SalePlan[]; promo?: Promo }) {
   const q = useSearchParams();
   const [interval, setInterval] = useState<Interval>(q.get("i") === "year" ? "year" : "month");
   const href = (plan: string) => `/dashboard?${new URLSearchParams({ view: "billing", plan, i: interval })}`;
@@ -29,7 +29,7 @@ export function PlansPicker({ plans }: { plans: SalePlan[] }) {
           </div>
         </div>
         <div className="mt-10">
-          <PricingCards plans={plans} interval={interval} trial href={href} />
+          <PricingCards plans={plans} interval={interval} trial href={href} promo={promo} />
         </div>
         <div className="mx-auto mt-10 grid max-w-[900px] gap-4">
           <TrialNote days={TRIAL_DAYS} className="rounded-2xl bg-white/70 p-4" />

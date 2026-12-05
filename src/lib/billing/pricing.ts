@@ -1,14 +1,14 @@
 import "server-only";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { ADDONS, PLANS, PLAN_ORDER, TOOL_LIMITS, type Addon, type PaidPlan, type Plan } from "./plans";
+import { ADDONS, DEFAULT_PROMO, PLANS, PLAN_ORDER, TOOL_LIMITS, type Addon, type PaidPlan, type Plan, type Promo } from "./plans";
 
 // Live pricing: the defaults in plans.ts with the team's overrides from the
 // admin dashboard on top. Everything that shows a price or checks an allowance
 // reads this, so a change in the admin dashboard applies everywhere.
 
-export type Pricing = { plans: Record<PaidPlan, Plan>; addons: Addon[]; tools: typeof TOOL_LIMITS };
-type Overrides = { plans?: Partial<Record<PaidPlan, Partial<Plan>>>; addons?: Partial<Record<string, Partial<Addon>>>; tools?: Partial<Record<PaidPlan, Partial<(typeof TOOL_LIMITS)[PaidPlan]>>> };
+export type Pricing = { plans: Record<PaidPlan, Plan>; addons: Addon[]; tools: typeof TOOL_LIMITS; promo: Promo };
+type Overrides = { promo?: Partial<Promo>; plans?: Partial<Record<PaidPlan, Partial<Plan>>>; addons?: Partial<Record<string, Partial<Addon>>>; tools?: Partial<Record<PaidPlan, Partial<(typeof TOOL_LIMITS)[PaidPlan]>>> };
 
 const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 100) / 100)) : undefined);
 const txt = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -51,14 +51,26 @@ export function cleanOverrides(raw: unknown): Overrides {
       agencyDashboard: typeof t.agencyDashboard === "boolean" ? t.agencyDashboard : undefined,
     });
   }
-  return { plans, addons, tools };
+  const pr = (raw && typeof raw === "object" ? (raw as Record<string, unknown>).promo : null) as Record<string, unknown> | null;
+  const promo: Partial<Promo> | undefined = pr
+    ? def({
+        on: typeof pr.on === "boolean" ? pr.on : undefined,
+        percent: num(pr.percent, 0, 90),
+        months: num(pr.months, 1, 12),
+        endsAt: typeof pr.endsAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(pr.endsAt) ? pr.endsAt : undefined,
+        label: txt(pr.label, 40),
+      })
+    : undefined;
+  return { plans, addons, tools, promo };
 }
 
 export function applyOverrides(o: Overrides): Pricing {
   const plans = Object.fromEntries(PLAN_ORDER.map((id) => [id, { ...PLANS[id], ...(o.plans?.[id] ?? {}) }])) as Record<PaidPlan, Plan>;
   const addons = ADDONS.map((a) => ({ ...a, ...(o.addons?.[a.id] ?? {}) }));
   const tools = Object.fromEntries(PLAN_ORDER.map((id) => [id, { ...TOOL_LIMITS[id], ...(o.tools?.[id] ?? {}) }])) as typeof TOOL_LIMITS;
-  return { plans, addons, tools };
+  const promo = { ...DEFAULT_PROMO, ...(o.promo ?? {}) };
+  promo.months = Math.round(promo.months);
+  return { plans, addons, tools, promo };
 }
 
 export const DEFAULT_PRICING: Pricing = applyOverrides({});

@@ -5,7 +5,7 @@ import { siteUrl } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { cancelSubscription, createSubscription, hostedPageUrl, hostedPaymentToken, recentTransactions, transactionDetails, voidTransaction, type TxDetails } from "./authorize-net";
 import { grantCredits } from "./credits";
-import { CREDIT_PACKS, PLAN_CREDITS, TRIAL_DAYS, TRIAL_HOLD, chargeFor, isSalePlan, trialCredits, type AddonId, type Interval, type PackId, type PaidPlan } from "./plans";
+import { CREDIT_PACKS, PLAN_CREDITS, TRIAL_DAYS, TRIAL_HOLD, chargeFor, promoLive, promoPrice, type Promo, isSalePlan, trialCredits, type AddonId, type Interval, type PackId, type PaidPlan } from "./plans";
 import { getPricing } from "./pricing";
 
 const PAID_TX = new Set(["capturedPendingSettlement", "settledSuccessfully"]);
@@ -16,6 +16,16 @@ const addMonths = (d: Date, n: number) => {
   const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), 28)));
   return x.toISOString().slice(0, 10);
 };
+
+/**
+ * The launch promotion for a monthly checkout started at `at`: the discounted
+ * price and how many monthly charges it covers. Null for yearly plans or when
+ * no offer was running.
+ */
+export function introOffer(promo: Promo, month: number, interval: Interval, at: number) {
+  if (interval !== "month" || !promoLive(promo, at)) return null;
+  return { amount: promoPrice(month, promo), cycles: promo.months, percent: promo.percent };
+}
 
 /** May this account start a free trial? Once per account, never after a paid plan. */
 export async function trialAvailable(orgId: string) {
@@ -31,21 +41,27 @@ export async function trialAvailable(orgId: string) {
 export async function startCheckout(o: { orgId: string; userId: string; email: string | null; plan: PaidPlan; interval: Interval; trial?: boolean; embedded?: boolean }) {
   const db = supabaseAdmin();
   const { data: live } = await db.from("subscriptions").select("plan, billing_interval").eq("org_id", o.orgId).in("status", LIVE_STATUSES).limit(1).maybeSingle();
-  const { plans } = await getPricing();
+  const { plans, promo } = await getPricing();
   const p = plans[o.plan];
   if (!isSalePlan(o.plan)) return { error: "That plan isn’t available." } as const;
+  const intro = introOffer(promo, p.month, o.interval, Date.now());
   if (live?.plan === o.plan && live.billing_interval === o.interval) return { error: `You’re already on ${p.name}.` } as const;
   const trial = Boolean(o.trial) && !live && (await trialAvailable(o.orgId));
   const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`; // 12 chars: fits on one line of the payment page
   const charge = chargeFor(p, o.interval);
-  const amount = trial ? TRIAL_HOLD : charge;
+  // With the promotion, a paid start is charged the discounted first month.
+  const amount = trial ? TRIAL_HOLD : (intro?.amount ?? charge);
   await db.from("billing_checkouts").insert({ invoice, org_id: o.orgId, user_id: o.userId, plan: o.plan, billing_interval: o.interval, amount, charge_amount: charge, trial });
   const back = `${siteUrl()}/billing/cancel`;
   const name = `Visibloom ${p.name} ${o.interval === "month" ? "monthly" : "yearly"}`;
   const token = await hostedPaymentToken({
     amount,
     invoice,
-    description: trial ? `${name} - ${TRIAL_DAYS} days free, then ${charge} USD. 1 USD card check, released` : name,
+    description: intro
+      ? `${name} - ${intro.percent}% off: ${intro.amount} USD a month for ${intro.cycles} months, then ${charge} USD a month${trial ? `. ${TRIAL_DAYS} days free first. 1 USD card check, released` : ""}`
+      : trial
+        ? `${name} - ${TRIAL_DAYS} days free, then ${charge} USD. 1 USD card check, released`
+        : name,
     email: o.email,
     returnUrl: `${siteUrl()}/billing/return/${invoice}`,
     cancelUrl: back,
@@ -156,11 +172,17 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
   if (!claimed?.length) return { status: "processing" as const };
 
   const plan = co.plan as PaidPlan;
-  const planName = (await getPricing()).plans[plan]?.name ?? plan;
+  const pricing = await getPricing();
+  const planName = pricing.plans[plan]?.name ?? plan;
   const interval = co.billing_interval as Interval;
   const months = interval === "year" ? 12 : 1;
   const trial = Boolean(co.trial);
   const charge = Number(co.charge_amount ?? co.amount);
+  // The promotion as it stood when checkout started (the price the customer saw).
+  const started = Date.parse(String(co.created_at ?? "")) || Date.now();
+  const offer = introOffer(pricing.promo, charge, interval, started);
+  // A paid start already used one discounted month today.
+  const intro = offer ? { amount: offer.amount, cycles: trial ? offer.cycles : offer.cycles - 1 } : undefined;
   // Trial: release the card check now; the subscription's first charge is the trial's end.
   if (trial) await voidTransaction(tx.transId).catch((e) => console.error(`checkout ${invoice}: could not release card check`, e));
   const firstCharge = trial ? addDays(new Date(), TRIAL_DAYS) : addMonths(new Date(), months);
@@ -177,6 +199,7 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
       description: `Visibloom ${planName} ${interval === "month" ? "monthly" : "yearly"}`,
       customerProfileId: profileId,
       customerPaymentProfileId: paymentProfileId,
+      intro,
     });
     await db.from("subscriptions").insert({
       org_id: co.org_id,
@@ -324,23 +347,28 @@ export async function expirePlans() {
  * owners what will be charged and how to cancel. The daily cron's 24-hour
  * window means each trial gets one reminder.
  */
+function priceLine(amount: number, interval: Interval, offer: ReturnType<typeof introOffer>, usd: (n: number) => string) {
+  if (offer) return { amount: usd(offer.amount), per: `a month for your first ${offer.cycles} months (${offer.percent}% off), then ${usd(amount)} a month` };
+  return { amount: usd(amount), per: interval === "year" ? "a year" : "a month" };
+}
+
 export async function remindTrials() {
   const { sendEmail } = await import("@/lib/email/postmark");
   const { trialEndingEmail } = await import("@/lib/email/templates");
   const db = supabaseAdmin();
   const from = new Date(Date.now() + 36 * 3_600_000).toISOString();
   const to = new Date(Date.now() + 60 * 3_600_000).toISOString();
-  const { data: subs, error } = await db.from("subscriptions").select("org_id, plan, amount, billing_interval, trial_ends_at").eq("status", "trialing").gte("trial_ends_at", from).lt("trial_ends_at", to);
+  const { data: subs, error } = await db.from("subscriptions").select("org_id, plan, amount, billing_interval, trial_ends_at, created_at").eq("status", "trialing").gte("trial_ends_at", from).lt("trial_ends_at", to);
   if (error) return { reminded: 0 };
-  const names = (await getPricing()).plans;
+  const { plans: names, promo } = await getPricing();
+  const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
   let reminded = 0;
   for (const s of subs ?? []) {
     const { data: owners } = await db.from("org_members").select("user_id").eq("org_id", s.org_id).eq("role", "owner");
     const mail = trialEndingEmail({
       site: siteUrl(),
       plan: names[s.plan as PaidPlan]?.name ?? String(s.plan),
-      amount: `$${Number(s.amount ?? 0).toLocaleString("en-US")}`,
-      per: s.billing_interval === "year" ? "a year" : "a month",
+      ...priceLine(Number(s.amount ?? 0), s.billing_interval === "year" ? "year" : "month", introOffer(promo, Number(s.amount ?? 0), s.billing_interval === "year" ? "year" : "month", Date.parse(String(s.created_at ?? "")) || 0), usd),
       date: new Date(s.trial_ends_at as string).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
     });
     for (const o of owners ?? []) {

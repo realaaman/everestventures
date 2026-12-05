@@ -178,6 +178,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
     want: isSalePlan(params.plan) ? params.plan : undefined,
     interval: params.i === "year" ? "year" : "month",
     plans: SALE_PLANS.map((id) => ({ id, plan: pricing.plans[id] })),
+    promo: pricing.promo,
     addons: pricing.addons,
     allowance: billAllow,
     usage: billUse,

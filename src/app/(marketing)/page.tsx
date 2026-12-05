@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import Script from "next/script";
 import { getPricing } from "@/lib/billing/pricing";
-import { pricingHtml } from "@/components/landing/pricing-html";
+import { pricingHtml, promoBar } from "@/components/landing/pricing-html";
 import "@/components/landing/landing.css";
 import "@/components/landing/film.css";
 import "@/components/landing/lively.css";
@@ -25,7 +25,8 @@ const LOGOS = ["ChatGPT", "Gemini", "Google AI Overviews", "Perplexity", "Claude
 
 export default async function Home() {
   // Pricing comes from the live pricing settings (admin-editable).
-  const html = markup.replace("<!--PRICING-->", pricingHtml(await getPricing(), LOGOS));
+  const pricing = await getPricing();
+  const html = markup.replace("<!--PRICING-->", pricingHtml(pricing, LOGOS)).replace("<header id=\"hdr\">", `<header id="hdr">${promoBar(pricing)}`);
   return (
     <>
       <div dangerouslySetInnerHTML={{ __html: html }} />

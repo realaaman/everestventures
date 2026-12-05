@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/app/logo";
 import { confetti, Reveal } from "@/components/app/motion";
 import { AUTHORITY_DISCLAIMER, GuaranteeNote, IntervalToggle, PricingCards, TrialNote, type SalePlan } from "@/components/billing/pricing-cards";
-import { TRIAL_DAYS, chargeFor, featureItems, isPaidPlan, type Addon, type AddonId, type Interval, type PaidPlan } from "@/lib/billing/plans";
+import { TRIAL_DAYS, chargeFor, featureItems, isPaidPlan, type Addon, type AddonId, type Interval, type PaidPlan, type Promo, promoLive, promoPrice } from "@/lib/billing/plans";
 import type { Allowance, Usage } from "@/lib/billing/usage";
 import { card } from "./executive";
 import type { Client } from "./types";
@@ -19,6 +19,7 @@ export type BillingSetup = {
   want?: PaidPlan;
   interval: Interval;
   plans: SalePlan[];
+  promo?: Promo;
   addons: Addon[];
   allowance: Allowance | null;
   usage: Usage | null;
@@ -97,15 +98,20 @@ export function BillingView({ clients, subs, checkout, ready, setup }: { clients
     if (!p) return;
     const price = chargeFor(p, iv);
     const per = iv === "month" ? "a month" : "a year";
+    // The launch offer, as checkout will charge it (monthly plans only).
+    const promo = setup.promo;
+    const deal = promo && iv === "month" && promoLive(promo, Date.now()) ? promoPrice(p.month, promo) : null;
+    const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+    const priceText = deal ? `${usd(deal)} a month for ${promo!.months} months (${promo!.percent}% off), then ${usd(price)} a month` : `${usd(price)} ${per}`;
     return pay(id, { plan: id, interval: iv, trial, embedded: true }, {
       title: `${p.name} plan`,
-      subtitle: trial ? `${TRIAL_DAYS} days free, then $${price.toLocaleString("en-US")} ${per}` : `$${price.toLocaleString("en-US")} ${per}`,
-      amount: trial ? 0 : price,
+      subtitle: trial ? `${TRIAL_DAYS} days free, then ${priceText}` : priceText,
+      amount: trial ? 0 : (deal ?? price),
       period: trial ? "due today" : iv === "month" ? "per month" : "per year",
       lines: [
         ...featureItems(p.features).slice(0, 4),
         ...(trial
-          ? [`A payment method is required. We check your card with a $1 hold, released straight away. Unless you cancel before day ${TRIAL_DAYS}, your card is charged $${price.toLocaleString("en-US")} ${per} automatically until you cancel.`]
+          ? [`A payment method is required. We check your card with a $1 hold, released straight away. Unless you cancel before day ${TRIAL_DAYS}, your card is charged ${priceText} automatically until you cancel.`]
           : [`Renews automatically ${per} until you cancel.`, ...(sub ? ["Your current plan stops billing when this starts."] : [])]),
       ],
     });
@@ -225,7 +231,7 @@ export function BillingView({ clients, subs, checkout, ready, setup }: { clients
           <IntervalToggle value={interval} onChange={setInterval} />
         </div>
         <div className="mt-8">
-          <PricingCards plans={setup.plans} interval={interval} current={sub?.billing_interval === interval ? sub?.plan : null} trial={trial} busy={busy} onPick={ready && setup.owner ? (p) => void choose(p) : undefined} />
+          <PricingCards plans={setup.plans} promo={setup.promo} interval={interval} current={sub?.billing_interval === interval ? sub?.plan : null} trial={trial} busy={busy} onPick={ready && setup.owner ? (p) => void choose(p) : undefined} />
         </div>
         <div className="mt-6 grid gap-3">
           {trial && <TrialNote days={TRIAL_DAYS} />}

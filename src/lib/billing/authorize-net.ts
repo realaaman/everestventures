@@ -91,12 +91,16 @@ export async function recentTransactions() {
 }
 
 /** Recurring billing from the saved card, starting one period after today's payment. */
-export async function createSubscription(o: { name: string; months: 1 | 12; startDate: string; amount: number; invoice: string; description: string; customerProfileId: string; customerPaymentProfileId: string }) {
+export async function createSubscription(o: { name: string; months: 1 | 12; startDate: string; amount: number; invoice: string; description: string; customerProfileId: string; customerPaymentProfileId: string; intro?: { amount: number; cycles: number } }) {
+  // An intro price (a promotion) uses Authorize.net's "trial" fields: the first
+  // `cycles` charges are `amount`, then the normal amount.
+  const intro = o.intro && o.intro.cycles > 0 ? o.intro : null;
   const r = await call<{ subscriptionId: string }>("ARBCreateSubscriptionRequest", {
     subscription: {
       name: plain(o.name, 50),
-      paymentSchedule: { interval: { length: String(o.months), unit: "months" }, startDate: o.startDate, totalOccurrences: "9999" },
+      paymentSchedule: { interval: { length: String(o.months), unit: "months" }, startDate: o.startDate, totalOccurrences: "9999", ...(intro ? { trialOccurrences: String(intro.cycles) } : {}) },
       amount: money(o.amount),
+      ...(intro ? { trialAmount: money(intro.amount) } : {}),
       order: { invoiceNumber: o.invoice, description: plain(o.description, 255) },
       profile: { customerProfileId: o.customerProfileId, customerPaymentProfileId: o.customerPaymentProfileId },
     },

@@ -1,5 +1,5 @@
 import "server-only";
-import { SALE_PLANS, TRIAL_DAYS, featureGroups, perMonthYearly, type PaidPlan } from "@/lib/billing/plans";
+import { SALE_PLANS, TRIAL_DAYS, featureGroups, perMonthYearly, promoEndMs, promoPrice, type PaidPlan, type Promo } from "@/lib/billing/plans";
 import type { Pricing } from "@/lib/billing/pricing";
 
 // The homepage pricing section, built from live pricing so the homepage,
@@ -73,6 +73,28 @@ const SOON = [
   },
 ];
 
+const endLabel = (pr: Promo) => new Date(`${pr.endsAt}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const offerOn = (pr: Promo) => pr.on && pr.percent > 0 && pr.months > 0;
+
+/** Countdown to the offer's end; public/landing.js ticks it and hides offers once it's over. */
+const countdown = (pr: Promo) =>
+  `<span class="pv-cd" data-end="${promoEndMs(pr)}" aria-label="Offer ends ${endLabel(pr)}"><b data-u="d">--</b><i>d</i><b data-u="h">--</b><i>h</i><b data-u="m">--</b><i>m</i><b data-u="s">--</b><i>s</i></span>`;
+
+/** The slim offer bar at the top of the homepage. */
+export function promoBar(p: Pricing) {
+  const pr = p.promo;
+  if (!offerOn(pr)) return "";
+  return `<a href="#pricing" class="pv-topbar pv-offer" data-end="${promoEndMs(pr)}"><span class="pv-topbar-tag">${esc(pr.label)}</span><span><b>${pr.percent}% off</b> your first ${pr.months} months on any monthly plan</span><span class="pv-topbar-end">Ends ${endLabel(pr)} ${countdown(pr)}</span><span class="pv-topbar-go">Claim offer &rarr;</span></a>`;
+}
+
+/** "Not ready? Check for free" links: free tools that need no card. */
+export const FREE_CHECKS: [string, string, string][] = [
+  ["/scan", "Free AI visibility scan", "See if ChatGPT, Gemini and Google AI name you"],
+  ["/is-my-business-on-chatgpt", "Is my business on ChatGPT?", "One question, a straight answer"],
+  ["/free-ai-audit", "Free AI website audit", "What AI can and can&rsquo;t read on your site"],
+  ["/geo-rank-tracker", "GEO rank tracker", "Where you rank in AI answers"],
+];
+
 /** `logos`: the AI platform logos from the homepage, shown beside tracked prompts. */
 export function pricingHtml(p: Pricing, logos: string[] = []) {
   const chips = logos.length ? `<span class="pv-chips">${logos.slice(0, 3).map((l) => `<i>${l}</i>`).join("")}${logos.length > 3 ? `<em>+${logos.length - 3} more</em>` : ""}</span>` : "";
@@ -95,12 +117,19 @@ export function pricingHtml(p: Pricing, logos: string[] = []) {
         return i === 0 && g.title ? `<div class="pv-firstgroup">${head}<ul class="pv-list">${items}</ul></div>` : `${head}<ul class="pv-list">${items}</ul>`;
       })
       .join("");
+    const pr = p.promo;
+    const deal = offerOn(pr) ? promoPrice(plan.month, pr) : null;
+    const thenM = deal
+      ? `<b class="pv-dealprice">$${money(deal)}/mo</b> for ${pr.months} months, then $${money(plan.month)}/mo`
+      : `$${money(plan.month)}/mo`;
+    const plainM = `$${money(plan.month)}/mo`;
     const missing = (NOT_IN[id] ?? []).map(([f, who]) => `<li class="pv-no"><span class="pv-dash"></span><span>${esc(f)} <small>${who}</small></span></li>`).join("");
     return `<div class="pv-card${pop ? " pv-pop" : ""}" style="--d:${n * 0.12}s">
+        ${deal ? `<div class="pv-ribbon pv-offer" data-mo>${pr.percent}% OFF</div>` : ""}
         <div class="pv-top"><div class="pv-name">${esc(plan.name)}</div><span class="pv-badge">${BADGE[id] ?? ""}</span></div>
         <div class="pv-for">${esc(plan.for)}</div>
         <div class="pv-amt"><s data-m="$${money(plan.month)}" data-a="$${money(plan.yearTotal)}">$${money(plan.month)}</s><span class="pv-zero">$0</span><span class="pv-today">today</span></div>
-        <div class="pv-then">${TRIAL_DAYS}-day free trial, then <span data-m="$${money(plan.month)}/mo" data-a="$${money(plan.yearTotal)}/yr">$${money(plan.month)}/mo</span> on <span class="pv-date">day ${TRIAL_DAYS + 1}</span>.</div>
+        <div class="pv-then">Free for ${TRIAL_DAYS} days, until <span class="pv-date">day ${TRIAL_DAYS + 1}</span>. Then <span data-m="${esc(thenM)}" data-m-plain="${esc(plainM)}" data-a="$${money(plan.yearTotal)}/yr">${thenM}</span>.</div>
         <div class="pv-alt" data-m="Renews monthly. Cancel anytime." data-a="That&rsquo;s $${money(perMonthYearly(plan))}/mo &middot; 2 months free.">Renews monthly. Cancel anytime.</div>
         <label class="pv-yr"><input type="checkbox" class="pv-yr-in"><span class="pv-sw"><i></i></span>Pay yearly &middot; <b>Get 2 Months Free</b> <span class="pv-save">save $${money(save)}</span></label>
         <a href="${href("month")}" data-m="${href("month")}" data-a="${href("year")}" class="pv-btn pv-main"><span>${esc(plan.button)}</span> <span class="pv-arrow" aria-hidden="true">&rarr;</span></a>
@@ -120,8 +149,17 @@ export function pricingHtml(p: Pricing, logos: string[] = []) {
         <div class="pv-side-row"><span>${ring} ${TRIAL_DAYS}-day free trial</span><span>${ring} 90-day guarantee</span><span>${ring} Cancel anytime</span></div>
       </div>
     </div>
+    ${
+      offerOn(p.promo)
+        ? `<div class="pv-deal pv-offer"><div class="pv-deal-l"><span class="pv-deal-tag">${esc(p.promo.label)}</span><p><b>${p.promo.percent}% off your first ${p.promo.months} months</b> on any monthly plan. Starts after your free trial. Ends ${endLabel(p.promo)}.</p></div><div class="pv-deal-r"><span>Offer ends in</span>${countdown(p.promo)}</div></div>`
+        : ""
+    }
     <div class="pv-grid">
       ${cards}
+    </div>
+    <div class="pv-checks">
+      <div class="pv-checks-h"><b>Not ready to pick a plan?</b> Run a free check first. No card, no sign-up.</div>
+      <div class="pv-checks-grid">${FREE_CHECKS.map(([h, t, d]) => `<a href="${h}"><b>${t}</b><span>${d}</span><i aria-hidden="true">&rarr;</i></a>`).join("")}</div>
     </div>
     <div class="pv-promise"><span>${ring} Cancel in one click from your dashboard</span><span>${ring} Nothing is charged after you cancel</span><span>${ring} <b>Risk free</b>&nbsp;&middot; ${TRIAL_DAYS}-day trial</span></div>
     <div class="pv-include">

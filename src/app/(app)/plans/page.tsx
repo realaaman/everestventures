@@ -7,10 +7,10 @@ import { PlansPicker } from "./picker";
 export const metadata: Metadata = { title: "Plans" };
 
 export default async function PlansPage() {
-  const { plans } = await getPricing();
+  const { plans, promo } = await getPricing();
   return (
     <Suspense>
-      <PlansPicker plans={SALE_PLANS.map((id) => ({ id, plan: plans[id] }))} />
+      <PlansPicker plans={SALE_PLANS.map((id) => ({ id, plan: plans[id] }))} promo={promo} />
     </Suspense>
   );
 }

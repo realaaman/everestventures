@@ -200,6 +200,22 @@ export const chargeFor = (plan: Pick<Plan, "month" | "yearTotal">, interval: Int
 /** The yearly price per month, for display. */
 export const perMonthYearly = (plan: Pick<Plan, "yearTotal">) => Math.round((plan.yearTotal / 12) * 100) / 100;
 
+/* ------------------------------------------------------------- promotion */
+
+/**
+ * A real launch discount on monthly plans: percent off the first N monthly
+ * charges, for checkouts started on or before endsAt (the end of that day,
+ * US Pacific time). Checkout charges it, so the price shown is the price paid.
+ * Editable from the admin dashboard.
+ */
+export type Promo = { on: boolean; percent: number; months: number; endsAt: string; label: string };
+export const DEFAULT_PROMO: Promo = { on: true, percent: 60, months: 3, endsAt: "2026-12-31", label: "Launch offer" };
+/** When the offer stops: the end of endsAt in US Pacific time (UTC-8 in winter). */
+export const promoEndMs = (p: Pick<Promo, "endsAt">) => Date.parse(`${p.endsAt}T23:59:59-08:00`);
+export const promoLive = (p: Promo, at: number) => p.on && p.percent > 0 && p.months > 0 && at <= promoEndMs(p);
+/** The discounted monthly price, to the cent. */
+export const promoPrice = (month: number, p: Pick<Promo, "percent">) => Math.round(month * (100 - p.percent)) / 100;
+
 /* ------------------------------------------------------------- credits */
 
 /** Free accounts get their first scan only; more scans need a plan or credits. */

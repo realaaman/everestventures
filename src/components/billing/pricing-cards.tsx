@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { TRIAL_DAYS, featureGroups, perMonthYearly, type Interval, type PaidPlan, type Plan } from "@/lib/billing/plans";
+import { TRIAL_DAYS, featureGroups, perMonthYearly, promoLive, promoPrice, type Interval, type PaidPlan, type Plan, type Promo } from "@/lib/billing/plans";
 
 export type SalePlan = { id: PaidPlan; plan: Plan };
 
@@ -40,6 +40,7 @@ export function PricingCards({
   busy,
   onPick,
   href,
+  promo,
 }: {
   plans: SalePlan[];
   interval: Interval;
@@ -48,8 +49,15 @@ export function PricingCards({
   busy?: string | null;
   onPick?: (id: PaidPlan) => void;
   href?: (id: PaidPlan) => string;
+  /** The launch offer: a discount on the first monthly charges. */
+  promo?: Promo;
 }) {
   const [trialEnd, setTrialEnd] = useState<string | null>(null);
+  const [offerOn, setOfferOn] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- whether the offer is still running depends on the visitor's clock
+    setOfferOn(Boolean(promo && promoLive(promo, Date.now())));
+  }, [promo]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the date depends on the visitor's clock
     setTrialEnd(new Date(Date.now() + TRIAL_DAYS * 86_400_000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
@@ -59,15 +67,19 @@ export function PricingCards({
       {plans.map(({ id, plan }) => {
         const pop = Boolean(plan.popular);
         const isCurrent = current === id;
-        const charge = interval === "month" ? `$${money(plan.month)}/mo` : `$${money(plan.yearTotal)}/yr`;
+        const deal = offerOn && promo && interval === "month" && !isCurrent ? promoPrice(plan.month, promo) : null;
+        const charge = deal ? `$${money(deal)}/mo for ${promo!.months} months, then $${money(plan.month)}/mo` : interval === "month" ? `$${money(plan.month)}/mo` : `$${money(plan.yearTotal)}/yr`;
         const label = isCurrent ? "Your current plan" : busy === id ? "Opening…" : plan.button;
         const main =
           "mt-5 flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-accent2 to-accent px-5 text-[15px] font-bold text-white shadow-[0_12px_26px_-14px_rgba(212,80,15,.9)] transition hover:-translate-y-px disabled:opacity-60 disabled:hover:translate-y-0";
         return (
           <div
             key={id}
-            className={`flex flex-col rounded-[24px] p-6 ${pop ? "order-first border-2 border-accent bg-[#FFF6F0] shadow-[0_26px_60px_-30px_rgba(212,80,15,.55)] lg:order-none" : "border border-line bg-white"}`}
+            className={`relative flex flex-col rounded-[24px] p-6 ${pop ? "order-first border-2 border-accent bg-[#FFF6F0] shadow-[0_26px_60px_-30px_rgba(212,80,15,.55)] lg:order-none" : "border border-line bg-white"}`}
           >
+            {deal && (
+              <span className="absolute -top-3 right-5 rounded-full bg-ink px-3 py-1 text-[11px] font-black tracking-wider text-[#FFB36B] shadow-lg">{promo!.percent}% OFF</span>
+            )}
             <div className="flex items-center justify-between gap-3">
               <p className="font-display text-[22px] font-bold">{plan.name}</p>
               {pop && <span className="rounded-full bg-accent px-3 py-1 text-[11px] font-extrabold tracking-wider text-white uppercase">Most popular</span>}
@@ -85,10 +97,18 @@ export function PricingCards({
                 </p>
               </>
             ) : (
-              <p className="mt-4 flex items-baseline gap-1.5">
-                <span className="font-display text-[48px] leading-none font-bold tabular-nums">${money(interval === "month" ? plan.month : perMonthYearly(plan))}</span>
-                <span className="text-sm text-muted">/month</span>
-              </p>
+              <>
+                <p className="mt-4 flex items-baseline gap-1.5">
+                  {deal && <s className="text-lg font-semibold text-faint">${money(plan.month)}</s>}
+                  <span className="font-display text-[48px] leading-none font-bold tabular-nums">${money(deal ?? (interval === "month" ? plan.month : perMonthYearly(plan)))}</span>
+                  <span className="text-sm text-muted">/month</span>
+                </p>
+                {deal && (
+                  <p className="mt-1 text-[13px] font-semibold text-accent">
+                    {promo!.percent}% off your first {promo!.months} months, then ${money(plan.month)}/mo
+                  </p>
+                )}
+              </>
             )}
             <p className="mt-1 text-xs text-faint">
               {interval === "year" ? `$${money(plan.yearTotal)} billed yearly · 2 months free` : `or $${money(perMonthYearly(plan))}/mo billed yearly (2 months free)`}

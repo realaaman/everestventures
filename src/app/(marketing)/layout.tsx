@@ -1,3 +1,4 @@
+import { BookCallModal } from "@/components/booking/book-call-modal";
 import type { Metadata } from "next";
 import { siteUrl } from "@/lib/env";
 import { body, display } from "@/lib/fonts";
@@ -23,7 +24,10 @@ export const metadata: Metadata = {
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <BookCallModal />
+      </body>
     </html>
   );
 }
