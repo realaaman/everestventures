@@ -233,3 +233,17 @@ export function evidenceText(res: GeoResult) {
   ];
   return lines.join("\n");
 }
+
+/** Apply later display fixes to a stored result without re-measuring (older reports). */
+export function polish(r: GeoResult): GeoResult {
+  const official = (d: string) => /\.(gov|edu|mil)(\.[a-z]{2})?$/i.test(d);
+  return {
+    ...r,
+    overall: { ...r.overall, competition: r.prompts.length > 1 ? meanScored(r.prompts.map((p) => p.competition)) : r.overall.competition },
+    citations: { ...r.citations, sources: r.citations.sources.map((s) => ({ ...s, url: cleanUrl(s.url) })) },
+    authority: r.authority.filter((a) => !official(a.domain)).map((a) => ({ ...a, url: cleanUrl(a.url) })),
+    actions: r.actions.filter((a) => !/^Earn accurate inclusion on /.test(a.title) || !official(a.title.replace(/^Earn accurate inclusion on /, ""))),
+    content: r.content.map((c) => ({ ...c, examples: c.examples.map(cleanUrl) })),
+    answers: r.answers.map((a) => ({ ...a, citations: a.citations.map((c) => ({ ...c, url: cleanUrl(c.url) })) })),
+  };
+}

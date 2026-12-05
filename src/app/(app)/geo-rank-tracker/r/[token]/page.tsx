@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { GeoProgressView } from "@/components/geo/geo-progress";
 import { GeoWaitExtras } from "@/components/geo/geo-extras";
-import { GeoReport } from "@/components/geo/geo-report";
+import { GeoDeck } from "@/components/geo/geo-deck";
 import { GeoShell } from "@/components/geo/geo-shell";
+import { polish } from "@/lib/geo/build";
 import { loadByToken } from "@/lib/geo/store";
 
 // A private report: reached only through its link, never indexed.
@@ -30,10 +31,5 @@ async function Result({ params }: { params: Promise<{ token: string }> }) {
       </GeoShell>
     );
   }
-  return (
-    <GeoShell title={`GEO report: ${row.result.brand}`} deckHref={`/geo-rank-tracker/r/${token}/deck`}>
-      <GeoReport r={row.result} token={token} />
-      <GeoWaitExtras />
-    </GeoShell>
-  );
+  return <GeoDeck r={polish(row.result)} token={token} />;
 }

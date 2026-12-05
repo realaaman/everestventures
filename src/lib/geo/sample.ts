@@ -5,7 +5,7 @@ import type { GeoAnswer, GeoConfig, GeoResult } from "./types";
 // synthetic answers generated from a fixed seed. It runs through the same
 // builder as real analyses. It is always labelled as illustrative.
 
-export const GEO_SAMPLE_LABEL = "Illustrative demonstration — fictional company and synthetic data.";
+export { GEO_SAMPLE_LABEL } from "./sample-label";
 
 const BRAND = "Northvale Plumbing & Heating";
 const DOMAIN = "northvale-plumbing.example";
