@@ -9,11 +9,17 @@ export const robots: ToolPage = {
   label: "robots.txt Generator for AI Bots",
   h1: ["robots.txt Generator", "for AI Bots"],
   source: "robots-generator",
-  title: "robots.txt Generator for AI Bots (Free): Allow or Block GPTBot, ClaudeBot & More",
+  title: "robots.txt Generator for AI Bots: Allow or Block GPTBot",
   description:
-    "Free robots.txt generator for AI crawlers. Choose which of 18 AI bots can read your site (OAI-SearchBot, GPTBot, PerplexityBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot and more) and download a clean robots.txt. Presets included.",
+    "Free robots.txt generator for AI bots. Allow or block 18 AI crawlers, from OAI-SearchBot and GPTBot to ClaudeBot and Google-Extended, and download a clean file.",
   keywords: ["robots.txt generator", "robots.txt AI bots", "block GPTBot", "allow OAI-SearchBot", "block AI crawlers robots.txt", "robots.txt for ChatGPT", "block ClaudeBot", "Google-Extended robots.txt", "AI robots.txt template", "disallow AI training", "robots.txt for AI search", "PerplexityBot robots.txt"],
   lead: "Decide which AI bots can read your website: let AI search in, keep training crawlers out, or anything in between. Download a clean robots.txt in a minute.",
+  takeaways: [
+      "AI bots come in three kinds: search bots, user bots and training bots, and each can be allowed or blocked separately.",
+      "Blocking search bots like OAI-SearchBot or PerplexityBot can keep you out of AI answers; blocking training bots doesn’t.",
+      "Never block Googlebot or Bingbot to stop AI training: that removes you from search entirely.",
+      "robots.txt is a request; check that your firewall or CDN isn’t blocking the bots you allow."
+  ],
   heroChecks: ["18 AI bots, each labelled search, user visit or training", "Presets: recommended, allow all, search only, block AI", "Safe by default: never blocks Google or Bing search by accident"],
   formTitle: "Build your robots.txt",
   formLead: "Pick a preset. Fine-tune each bot on the next step. Runs in your browser.",

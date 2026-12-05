@@ -9,11 +9,17 @@ export const llms: ToolPage = {
   label: "llms.txt Generator",
   h1: ["llms.txt", "Generator"],
   source: "llms-txt-generator",
-  title: "Free llms.txt Generator: Create an llms.txt File From Your Website",
+  title: "llms.txt Generator: Create Your llms.txt File Free",
   description:
-    "Free llms.txt generator. Enter your website and we read your pages and build a ready-to-upload llms.txt file in the standard format: summary, key facts and your most important pages. Edit, copy or download. No signup.",
+    "Free llms.txt generator. We read your website and build a ready-to-upload llms.txt in the standard format: summary, key facts and your key pages. Edit and download.",
   keywords: ["llms.txt generator", "llms.txt", "create llms.txt", "llms.txt file", "llms.txt example", "llms.txt format", "what is llms.txt", "llms.txt for WordPress", "AI sitemap", "llms-txt generator free", "llms.txt template", "GEO llms.txt"],
   lead: "Turn your website into a clean llms.txt file in under a minute. We read your pages, write the summary and group the links; you edit and upload.",
+  takeaways: [
+      "llms.txt is an optional Markdown file at your site’s root that summarises your business and links your most important pages for AI tools.",
+      "It doesn’t control crawler access and isn’t a confirmed ranking factor for ChatGPT or Google, so treat it as a cheap extra.",
+      "A good llms.txt has a one-sentence summary, accurate key facts and twenty to forty well-described links.",
+      "It must open at yourdomain.com/llms.txt as plain text, not in a subfolder or behind a redirect to your homepage."
+  ],
   heroChecks: ["Built from your real pages, not a blank template", "Follows the llms.txt format: title, summary, sections of links", "Edit live, then copy or download the file"],
   formTitle: "Generate your llms.txt",
   formLead: "Enter your website. We’ll read up to 30 pages.",

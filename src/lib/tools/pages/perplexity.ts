@@ -8,11 +8,17 @@ export const perplexity: ToolPage = {
   label: "Perplexity Visibility Tracker",
   h1: ["Perplexity Visibility", "Tracker"],
   source: "perplexity-tracker",
-  title: "Perplexity Visibility Tracker (Free): Is Perplexity Citing Your Business?",
+  title: "Perplexity Visibility Tracker: Free Citation Check",
   description:
-    "Free Perplexity visibility tracker. Check if Perplexity AI names your business, cites your website as a source, where you rank, and which competitors and sites it uses instead. No card, no signup.",
+    "Free Perplexity visibility tracker. Find out if Perplexity names your business, whether your website is one of its cited sources, and who it recommends instead.",
   keywords: ["Perplexity visibility tracker", "Perplexity rank tracker", "Perplexity AI citations", "how to get cited by Perplexity", "does Perplexity recommend my business", "Perplexity SEO", "how to rank in Perplexity AI", "Perplexity brand mentions", "track Perplexity citations", "answer engine optimization"],
   lead: "Perplexity answers with sources. Find out if your business is in the answer, if your website is one of the sources, and who Perplexity sends your customers to instead.",
+  takeaways: [
+      "Perplexity searches the web for nearly every question and shows its sources, so being cited is as important as being named.",
+      "It favours pages that answer the question directly and early, with specific facts it can quote.",
+      "Competitors who win on Perplexity often win through one or two well-cited pages, which you can see and out-answer.",
+      "Track the same questions monthly: Perplexity’s sources shift as new pages are published."
+  ],
   heroChecks: ["Whether Perplexity names your business, and in what position", "Whether your website is one of the sources it cites", "Which competitors and websites it relies on instead"],
   formTitle: "Run a free Perplexity visibility check",
   formLead: "See whether Perplexity recommends your business, and whether it cites your site when it does.",

@@ -9,11 +9,17 @@ export const crawlers: ToolPage = {
   label: "AI Crawler Checker",
   h1: ["AI Crawler", "Checker"],
   source: "ai-crawler-checker",
-  title: "AI Crawler Checker (Free): Can GPTBot, PerplexityBot & ClaudeBot Read Your Site?",
+  title: "AI Crawler Checker: Can GPTBot & ClaudeBot Read Your Site?",
   description:
-    "Free AI crawler checker. Test whether OAI-SearchBot, GPTBot, ChatGPT-User, PerplexityBot, ClaudeBot, Google-Extended and 9 more AI bots can access your website, in robots.txt and at your firewall or CDN. Instant results, fix included.",
+    "Free AI crawler checker. Test 15 AI bots, including OAI-SearchBot, GPTBot, PerplexityBot and ClaudeBot, against your robots.txt and your firewall. Fixes included.",
   keywords: ["AI crawler checker", "check if GPTBot can crawl my site", "robots.txt AI bots", "is my site blocking ChatGPT", "PerplexityBot blocked", "ClaudeBot robots.txt", "OAI-SearchBot", "Google-Extended", "AI bot access test", "Cloudflare block AI bots", "LLM crawler test", "AI crawler robots.txt checker"],
   lead: "Find out in seconds whether ChatGPT, Perplexity, Claude, Google and 11 other AI bots can actually read your website, or whether robots.txt or your firewall is quietly shutting them out.",
+  takeaways: [
+      "AI platforms use named crawlers; if robots.txt or your firewall blocks them, AI can’t cite your pages.",
+      "Search bots (like OAI-SearchBot) and training bots (like GPTBot) are separate: you can allow one and block the other.",
+      "Many sites allow AI bots in robots.txt but block them at the CDN, often through Cloudflare’s AI bot settings.",
+      "Google AI Overviews use the normal Googlebot; blocking Google-Extended doesn’t remove you from them."
+  ],
   heroChecks: ["15 AI bots checked against your robots.txt", "A live request as each bot, to catch firewall and CDN blocks", "Copy-paste rules to fix anything that’s blocked"],
   formTitle: "Check your AI crawler access",
   formLead: "Enter your website. Results in about 10 seconds.",

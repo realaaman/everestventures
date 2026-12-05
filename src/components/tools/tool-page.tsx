@@ -6,7 +6,7 @@ import { BrandHeader } from "@/components/app/brand-header";
 import { SiteFooter } from "@/components/app/site-footer";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { TOOL_PAGES } from "@/lib/tools";
-import type { Block, ToolPage } from "@/lib/tools/types";
+import { TOOLS_PUBLISHED, TOOLS_UPDATED, type Block, type ToolPage } from "@/lib/tools/types";
 
 // The layout every free tool page shares: hero with the free-check form, a
 // table of contents (sticky beside the article on desktop, collapsible on
@@ -42,8 +42,10 @@ export function toolMetadata(t: ToolPage): Metadata {
     description: t.description,
     keywords: t.keywords,
     alternates: { canonical: path },
-    openGraph: { title: t.title, description: t.description, url: path, type: "website" },
-    twitter: { card: "summary_large_image", title: t.title, description: t.description },
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large", "max-video-preview": -1 } },
+    openGraph: { title: t.title, description: t.description, url: path, type: "website", siteName: "Visibloom", locale: "en_US", images: [{ url: `/og/${t.slug}`, width: 1200, height: 630, alt: t.label }] },
+    twitter: { card: "summary_large_image", title: t.title, description: t.description, images: [`/og/${t.slug}`] },
+    other: { "article:modified_time": t.updated ?? TOOLS_UPDATED },
   };
 }
 
@@ -53,18 +55,49 @@ function jsonLd(t: ToolPage) {
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "@id": `${SITE}/#organization`,
+        name: "Visibloom",
+        url: SITE,
+        logo: { "@type": "ImageObject", url: `${SITE}/brand/visibloom-logo.png`, width: 352, height: 88 },
+      },
+      { "@type": "WebSite", "@id": `${SITE}/#website`, name: "Visibloom", url: SITE, publisher: { "@id": `${SITE}/#organization` } },
+      {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: t.title,
+        description: t.description,
+        inLanguage: "en",
+        isPartOf: { "@id": `${SITE}/#website` },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+        primaryImageOfPage: { "@type": "ImageObject", url: `${SITE}/og/${t.slug}`, width: 1200, height: 630 },
+        datePublished: TOOLS_PUBLISHED,
+        dateModified: t.updated ?? TOOLS_UPDATED,
+        author: { "@id": `${SITE}/#organization` },
+        publisher: { "@id": `${SITE}/#organization` },
+        mainEntity: { "@id": `${url}#app` },
+        keywords: t.keywords.join(", "),
+        hasPart: t.sections.map((x) => ({ "@type": "WebPageElement", name: x.title, url: `${url}#${x.id}` })),
+      },
+      {
         "@type": "WebApplication",
+        "@id": `${url}#app`,
         name: `Visibloom ${t.label}`,
         url,
         applicationCategory: "BusinessApplication",
         operatingSystem: "Any (web browser)",
+        browserRequirements: "Requires JavaScript",
+        isAccessibleForFree: true,
         description: t.description,
+        featureList: t.heroChecks,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        publisher: { "@type": "Organization", name: "Visibloom", url: SITE },
+        publisher: { "@id": `${SITE}/#organization` },
       },
       { "@type": "FAQPage", mainEntity: t.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: plain(a) } })) },
       {
         "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Visibloom", item: `${SITE}/` },
           { "@type": "ListItem", position: 2, name: "Free tools", item: `${SITE}/free-tools` },
@@ -74,6 +107,10 @@ function jsonLd(t: ToolPage) {
     ],
   };
 }
+
+const wordsIn = (t: ToolPage) =>
+  [t.lead, ...t.takeaways, ...t.sections.flatMap((x) => [x.title, ...x.blocks.map((b) => JSON.stringify(b))]), ...t.faq.flat()].join(" ").split(/\s+/).length;
+const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
 function Check() {
   return <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-bold text-white">✓</span>;
@@ -315,11 +352,38 @@ export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
             </aside>
 
             <article className="min-w-0 max-w-[760px]">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                <span className="font-semibold text-ink">By the Visibloom team</span>
+                <span aria-hidden>·</span>
+                <span>
+                  Updated <time dateTime={t.updated ?? TOOLS_UPDATED}>{longDate(t.updated ?? TOOLS_UPDATED)}</time>
+                </span>
+                <span aria-hidden>·</span>
+                <span>{Math.max(5, Math.round(wordsIn(t) / 230))} min read</span>
+              </p>
+              <aside aria-labelledby="key-takeaways-h" className="mt-5 mb-14 rounded-[24px] border border-accent/20 bg-white p-6 sm:p-7">
+                <h2 id="key-takeaways-h" className="font-display text-xl font-bold">
+                  Key takeaways
+                </h2>
+                <ul className="mt-4 grid gap-3">
+                  {t.takeaways.map((x, i) => (
+                    <li key={i} className="flex gap-3 text-[16px] leading-relaxed">
+                      <Check />
+                      <span>
+                        <Rich text={x} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
               {t.sections.map((s, i) => (
                 <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className={`scroll-mt-6 ${i ? "mt-16" : ""}`}>
-                  <h2 id={`${s.id}-h`} className="font-display text-[28px] leading-[1.12] font-bold sm:text-[34px]">
+                  <h2 id={`${s.id}-h`} className="group font-display text-[28px] leading-[1.12] font-bold sm:text-[34px]">
                     <span className="mr-2 text-accent">{i + 1}.</span>
                     {s.title}
+                    <a href={`#${s.id}`} aria-label={`Link to “${s.title}”`} className="ml-2 align-middle text-xl text-faint no-underline opacity-0 transition group-hover:opacity-100 hover:text-accent focus:opacity-100">
+                      #
+                    </a>
                   </h2>
                   <div className="mt-5 grid gap-5">
                     {s.blocks.map((b, j) => (
@@ -353,6 +417,22 @@ export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
             </article>
           </div>
         </div>
+
+        {/* Related tools: descriptive internal links */}
+        <section aria-labelledby="related-tools-h" className="mx-auto max-w-[1180px] px-5 pt-16 sm:pt-20">
+          <h2 id="related-tools-h" className="font-display text-[28px] leading-[1.1] font-bold sm:text-[34px]">
+            Related free tools
+          </h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[...near, ...others.filter((o) => !near.includes(o))].slice(0, 6).map((o) => (
+              <Link key={o.slug} href={`/${o.slug}`} className="group rounded-[24px] bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+                <h3 className="font-display text-lg font-bold group-hover:text-accent">{o.label}</h3>
+                <p className="mt-2 line-clamp-3 text-[15px] leading-relaxed text-muted">{o.lead}</p>
+                <span className="mt-3 inline-block text-sm font-semibold text-accent">Open the free tool →</span>
+              </Link>
+            ))}
+          </div>
+        </section>
 
         {/* Closing CTA */}
         <section className="mx-auto max-w-[1180px] px-5 py-16 sm:py-24">

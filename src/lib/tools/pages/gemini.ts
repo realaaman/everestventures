@@ -8,11 +8,17 @@ export const gemini: ToolPage = {
   label: "Gemini Visibility Tracker",
   h1: ["Gemini Visibility", "Tracker"],
   source: "gemini-tracker",
-  title: "Gemini Visibility Tracker (Free): Does Google Gemini Recommend Your Business?",
+  title: "Gemini Visibility Tracker: Does Gemini Recommend You?",
   description:
-    "Free Gemini visibility tracker. See if Google Gemini mentions and recommends your business, where you rank, which competitors it suggests, and which sites it relies on. No card, no signup.",
+    "Free Gemini visibility tracker. See whether Google Gemini suggests your business, where it ranks you, which competitors it names and which sources it relies on.",
   keywords: ["Gemini visibility tracker", "Gemini rank tracker", "Google Gemini brand mentions", "does Gemini recommend my business", "how to show up in Google Gemini", "how to rank in Gemini", "Gemini SEO", "Gemini AI visibility", "Google AI assistant visibility", "generative engine optimization"],
   lead: "Gemini is Google’s AI assistant, on the web, on Android and inside Google’s apps. See whether it suggests your business, where you rank, and who it suggests instead.",
+  takeaways: [
+      "Gemini can ground its answers in Google Search and Google’s business data, so your Google presence carries extra weight.",
+      "A complete Google Business Profile, recent reviews and pages Google has indexed are the foundations for Gemini visibility.",
+      "Gemini’s suggestions differ from ChatGPT’s and Perplexity’s, so check it on its own rather than assuming one result fits all.",
+      "The tracker shows your mentions, position, competitors and the websites behind Gemini’s answers."
+  ],
   heroChecks: ["Whether Gemini mentions your business, and where it ranks you", "Which competitors Gemini suggests instead of you", "Which websites Gemini relies on for your category"],
   formTitle: "Run a free Gemini visibility check",
   formLead: "Find out whether Google Gemini recommends your business when customers ask about what you sell.",

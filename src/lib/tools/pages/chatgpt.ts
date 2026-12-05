@@ -8,11 +8,17 @@ export const chatgpt: ToolPage = {
   label: "ChatGPT Visibility Tracker",
   h1: ["ChatGPT Visibility", "Tracker"],
   source: "chatgpt-tracker",
-  title: "ChatGPT Visibility Tracker (Free): Does ChatGPT Recommend Your Business?",
+  title: "ChatGPT Visibility Tracker: Free ChatGPT Rank Check",
   description:
-    "Free ChatGPT visibility tracker. See if ChatGPT mentions and recommends your business, where you rank, which competitors it names instead, and which websites it cites. No card, no signup.",
+    "Free ChatGPT visibility tracker. See if ChatGPT mentions or recommends your business, where it ranks you, which competitors it names and which sites it cites.",
   keywords: ["ChatGPT visibility tracker", "ChatGPT rank tracker", "ChatGPT brand mentions", "does ChatGPT recommend my business", "how to show up in ChatGPT", "how to rank in ChatGPT", "how to get mentioned by ChatGPT", "ChatGPT SEO", "AI visibility checker", "generative engine optimization"],
   lead: "When someone asks ChatGPT who to hire or what to buy, is your business in the answer? Track your mentions, ranking position, citations and the competitors ChatGPT names instead.",
+  takeaways: [
+      "ChatGPT recommends businesses using live web search plus what it learned in training, so reviews, listings and clear pages all matter.",
+      "Visibility is measured over many answers, not one: ChatGPT’s answers vary between chats, so a single check can mislead.",
+      "Being named, being recommended and having your site cited are three different results, and the tracker reports each.",
+      "The fastest wins usually come from pages that answer customer questions directly and from the review sites ChatGPT already cites."
+  ],
   heroChecks: ["Whether ChatGPT mentions your business, and where it ranks you", "Which competitors ChatGPT recommends instead of you", "Which websites ChatGPT cites when it answers"],
   formTitle: "Run a free ChatGPT visibility check",
   formLead: "Find out whether ChatGPT recommends your business when customers ask about what you sell.",

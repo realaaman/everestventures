@@ -7,11 +7,17 @@ export const competitors: ToolPage = {
   label: "AI Competitor Analysis",
   h1: ["AI Competitor", "Analysis"],
   source: "competitor-analysis",
-  title: "AI Competitor Analysis (Free): Who Does AI Recommend Instead of You?",
+  title: "AI Competitor Analysis: Who Does AI Recommend?",
   description:
-    "Free AI competitor analysis. See which competitors ChatGPT, Gemini, Perplexity and Google’s AI Overviews recommend instead of you, their share of voice, the sources behind them, and how to close the gap. No card, no signup.",
+    "Free AI competitor analysis. See which competitors ChatGPT, Gemini, Perplexity and Google’s AI recommend instead of you, their share of voice and their sources.",
   keywords: ["AI competitor analysis", "AI share of voice", "competitor AI visibility", "who does ChatGPT recommend", "competitor analysis tool free", "AI search competitor tracking", "GEO competitor analysis", "track competitors in ChatGPT", "LLM share of voice", "AI brand comparison"],
   lead: "When customers ask AI who to choose, which competitors get named and why? See your share of voice across ChatGPT, Gemini, Perplexity and Google’s AI, and where you’re losing.",
+  takeaways: [
+      "AI answers are short lists, so losing a spot to a competitor means losing the customer before they compare.",
+      "You don’t need to list your competitors: the analysis finds the businesses AI actually names, which are often unexpected.",
+      "Share of voice shows your slice of all AI mentions in your market, compared fairly with each rival.",
+      "The sources cited alongside a competitor show exactly where their AI reputation comes from, and where to win it back."
+  ],
   heroChecks: ["Which competitors AI recommends instead of you", "Your share of voice compared with each of them", "The questions and sources where they beat you"],
   formTitle: "Run a free AI competitor analysis",
   formLead: "See who AI recommends in your market, and where you stand against them.",

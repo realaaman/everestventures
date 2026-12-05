@@ -8,11 +8,17 @@ export const googleAio: ToolPage = {
   label: "Google AI Overviews Tracker",
   h1: ["Google AI Overviews", "Tracker"],
   source: "google-aio-tracker",
-  title: "Google AI Overviews Tracker (Free): Is Your Business in Google’s AI Overview?",
+  title: "Google AI Overviews Tracker: Free AIO Check",
   description:
-    "Free Google AI Overviews tracker. See which of your customers’ searches show an AI Overview, whether it names or cites your business, and which competitors and sites Google features instead. No card, no signup.",
+    "Free Google AI Overviews tracker. See which customer searches trigger an AI Overview, whether it names or links your business, and who Google features instead.",
   keywords: ["Google AI Overviews tracker", "AI Overview rank tracker", "how to appear in Google AI Overviews", "how to get cited in AI Overviews", "AI Overviews SEO", "track AI Overviews", "AI Overview citations", "SGE tracker", "is my business in AI Overviews", "Google AI search visibility"],
   lead: "AI Overviews sit above every other Google result. Find out which of your customers’ searches show one, whether it names or links your business, and who Google features instead.",
+  takeaways: [
+      "AI Overviews appear above the regular results, so being named or linked in one can matter more than ranking first below it.",
+      "They are built from pages Google has already indexed and ranks, so classic SEO foundations still count.",
+      "Not every search shows an AI Overview; the tracker tells you which of your customers’ searches do.",
+      "Pages that answer the search clearly, with specific facts and good structure, are the ones Google links most."
+  ],
   heroChecks: ["Which of your customers’ searches show an AI Overview", "Whether the AI Overview names your business or links your site", "Which competitors and websites Google features instead"],
   formTitle: "Run a free AI Overviews check",
   formLead: "Find out whether Google’s AI Overviews feature your business when customers search for what you sell.",

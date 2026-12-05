@@ -19,6 +19,9 @@ export const LINKS = {
   schema: "[schema markup generator](/schema-markup-generator)",
   readiness: "[AI readiness checker](/ai-readiness-checker)",
   robots: "[robots.txt generator for AI bots](/robots-txt-generator)",
+  brand: "[“Is my business on ChatGPT?” check](/is-my-business-on-chatgpt)",
+  aioCheck: "[AI Overview checker](/ai-overview-checker)",
+  faq: "[AI FAQ generator](/ai-faq-generator)",
 };
 
 /** "How does the tracker work": five steps, with the platform-specific middle step. */

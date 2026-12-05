@@ -8,9 +8,9 @@ export const geo: ToolPage = {
   badge: "#1",
   h1: ["Free GEO", "Rank Tracker"],
   source: "geo-rank-tracker",
-  title: "Free GEO Rank Tracker: Check Your Ranking in ChatGPT, Gemini & AI Search",
+  title: "Free GEO Rank Tracker: Your Ranking in AI Search",
   description:
-    "Free GEO rank tracker. Enter the prompts your customers ask and see where your brand ranks in ChatGPT, Gemini, Perplexity, Claude and Google’s AI: mentions, recommendations, citations, competitors and what to fix.",
+    "Free GEO rank tracker. Check where your brand ranks in ChatGPT, Gemini, Perplexity and Google AI for the prompts customers ask, who beats you and what to fix.",
   keywords: [
     "GEO rank tracker",
     "generative engine optimization tool",
@@ -24,6 +24,12 @@ export const geo: ToolPage = {
     "GEO tool free",
   ],
   lead: "Type the questions your customers ask AI. We ask them for you, several times and in several wordings, then show where you rank, who beats you, which sources AI trusts, and what to do next.",
+  takeaways: [
+      "GEO rank tracking asks AI the questions your customers ask, several times and in several wordings, then measures where you appear.",
+      "Every prompt gets a visibility score, a competition score and your personal entry difficulty, with ranges instead of false precision.",
+      "Mentions, recommendations and citations are measured separately, because AI can name you without recommending you.",
+      "Every number links to the answers behind it, and the report ends with a prioritised action plan."
+  ],
   heroChecks: ["Your rank and visibility score for each prompt", "How crowded each prompt is, and how hard it is for you to break in", "Every answer as evidence, plus a prioritised action plan"],
   formTitle: "Check your AI rankings, free",
   formLead: "Add up to three prompts. Your report is ready in a few minutes.",

@@ -9,11 +9,17 @@ export const schema: ToolPage = {
   label: "Schema Markup Generator",
   h1: ["Local Business Schema", "Generator"],
   source: "schema-generator",
-  title: "Free Schema Markup Generator for Local Business (JSON-LD)",
+  title: "Local Business Schema Generator (JSON-LD), Free",
   description:
-    "Free local business schema markup generator. Build valid LocalBusiness JSON-LD with address, hours, geo, services, areas served, profile links and FAQPage in minutes. 35+ business types. Copy and paste, no signup, nothing stored.",
+    "Free local business schema markup generator. Build LocalBusiness JSON-LD with address, hours, geo, services, areas served, sameAs links and FAQPage. No signup.",
   keywords: ["schema markup generator", "local business schema generator", "JSON-LD generator", "LocalBusiness schema", "structured data generator", "FAQ schema generator", "schema.org generator", "organization schema generator", "schema markup for AI", "local SEO schema", "opening hours schema", "sameAs schema"],
   lead: "Create the structured data that tells Google and AI exactly who you are, where you are and what you do. Fill in a form, copy the code, paste it into your site.",
+  takeaways: [
+      "Schema markup states your business facts (name, type, address, phone, hours) in a format Google and AI read directly.",
+      "Use the most specific business type that’s accurate, and keep every detail identical to your Google Business Profile.",
+      "Don’t mark up your own review stars: Google doesn’t show self-published ratings for local businesses.",
+      "Validate with Google’s Rich Results Test, and avoid duplicate LocalBusiness blocks from several plugins."
+  ],
   heroChecks: ["LocalBusiness JSON-LD with 35+ specific business types", "Hours, geo, services, areas served and profile links", "Optional FAQPage markup, all in one block"],
   formTitle: "Build your schema markup",
   formLead: "Start with the basics. Runs in your browser; nothing is sent to us.",

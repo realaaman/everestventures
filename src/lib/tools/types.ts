@@ -35,6 +35,8 @@ export type ToolPage = {
   description: string;
   keywords: string[];
   lead: string;
+  takeaways: string[]; // "Key takeaways" box at the top of the guide: direct, quotable answers
+  updated?: string; // ISO date the guide was last reviewed (default TOOLS_UPDATED)
   heroChecks: string[];
   formTitle: string;
   formLead: string;
@@ -43,3 +45,7 @@ export type ToolPage = {
   faq: Pair[];
   final: { title: string; lead: string };
 };
+
+/** When the tool guides were first published and last reviewed. */
+export const TOOLS_PUBLISHED = "2026-12-05";
+export const TOOLS_UPDATED = "2026-12-05";

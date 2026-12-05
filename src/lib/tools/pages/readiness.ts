@@ -9,11 +9,17 @@ export const readiness: ToolPage = {
   label: "AI Readiness Checker",
   h1: ["AI Readiness", "Checker"],
   source: "ai-readiness-checker",
-  title: "AI Readiness Checker (Free): Is Your Website Ready for ChatGPT & AI Search?",
+  title: "AI Readiness Checker: Is Your Site Ready for AI Search?",
   description:
-    "Free AI readiness checker. Score your website out of 100 for AI search: crawler access, content AI can read without JavaScript, titles, structured data, FAQ, llms.txt, contact details and more. 20+ checks with fixes, in under a minute.",
+    "Free AI readiness checker. Score your website out of 100 for ChatGPT and AI search: crawler access, readable content, schema, FAQ, llms.txt and 15 more checks.",
   keywords: ["AI readiness checker", "is my website AI ready", "AI SEO checker", "GEO audit", "AI search readiness", "website AI audit free", "LLM SEO checker", "ChatGPT SEO checker", "AI website grader", "generative engine optimization audit", "AI crawlability test", "AEO checker"],
   lead: "Get a score out of 100 for how easy your website is for ChatGPT, Perplexity, Gemini and Google’s AI to read, understand and quote, with a ranked list of fixes.",
+  takeaways: [
+      "AI readiness means AI can reach your pages, read them without JavaScript, understand who you are and find enough detail to quote.",
+      "The biggest blockers are usually blocked AI crawlers, JavaScript-only content and missing business schema.",
+      "A high score means your site isn’t holding you back; recommendations still depend on reviews, listings and reputation.",
+      "Every failed check comes with the affected pages and, where one exists, a free tool that fixes it."
+  ],
   heroChecks: ["20+ checks across access, content and trust signals", "A score out of 100, with each fix ranked by impact", "Links to free tools that fix the gaps"],
   formTitle: "Check your AI readiness",
   formLead: "Enter your website. Results in under a minute.",

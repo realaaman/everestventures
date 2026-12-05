@@ -6,10 +6,22 @@ import { EngineLogo } from "@/components/app/engine-logo";
 import { TOOL_PAGES } from "@/lib/tools";
 
 export const metadata: Metadata = {
-  title: { absolute: "Free AI Visibility Tools: ChatGPT, Perplexity, Gemini & Google AI Overviews | Visibloom" },
-  description: "Free tools to check how AI search sees your business: ChatGPT, Perplexity, Gemini and Google AI Overviews visibility trackers, AI competitor analysis, a GEO rank tracker, an AI readiness checker, AI crawler checker, llms.txt, schema and robots.txt generators, and a full AI visibility audit.",
+  title: { absolute: "Free AI SEO & GEO Tools for Your Business | Visibloom" },
+  description: "Free AI SEO and GEO tools: ChatGPT, Perplexity, Gemini and Google AI Overviews trackers, AI readiness and crawler checkers, llms.txt, schema and robots.txt generators.",
   alternates: { canonical: "/free-tools" },
+  openGraph: { title: "Free AI SEO & GEO Tools for Your Business", url: "/free-tools", type: "website", siteName: "Visibloom", images: [{ url: "/og/free-tools", width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", images: ["/og/free-tools"] },
 };
+
+const FAQ: [string, string][] = [
+  ["Are these AI visibility tools really free?", "Yes. Every tool on this page is free to use with no credit card and no signup. Some have fair daily or hourly limits so everyone gets fast results."],
+  ["Which tool should I start with?", "Start with the free AI visibility audit for the full picture, or the GEO rank tracker if you already know the questions customers ask. If AI never mentions you, run the AI readiness checker to see whether your website is holding you back."],
+  ["What is GEO (generative engine optimization)?", "GEO is the work of getting your business mentioned, recommended and cited in AI answers from ChatGPT, Gemini, Perplexity, Claude and Google’s AI Overviews and AI Mode. It builds on SEO but measures answers, not rankings."],
+  ["How is AI visibility different from SEO?", "SEO tools measure where your pages rank in a list of links. AI visibility tools measure whether AI assistants name you in their answers, how they describe you and which sources they cite."],
+  ["Which AI platforms do the trackers cover?", "ChatGPT, Google AI Overviews, Google AI Mode, Gemini, Perplexity and Claude."],
+  ["Do the website tools change anything on my site?", "No. The checkers only read public pages, and the generators give you files and code to add yourself."],
+  ["How do I improve my AI visibility after a check?", "Fix anything blocking AI crawlers, add clear pages for each service and common question, keep your business details consistent, and earn mentions on the review sites and directories AI cites. Visibloom’s plans track this weekly and help with the fixes."],
+];
 
 const SITE = "https://www.visibloom.ai";
 const jsonLd = {
@@ -20,6 +32,7 @@ const jsonLd = {
       name: "Visibloom free AI visibility tools",
       itemListElement: [...TOOL_PAGES.map((t) => ({ slug: t.slug, name: t.label })), { slug: "free-ai-audit", name: "Free AI Visibility Audit" }].map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.name, url: `${SITE}/${t.slug}` })),
     },
+    { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -86,6 +99,56 @@ export default function FreeToolsPage() {
             </Link>
           ))}
         </div>
+
+        <section aria-labelledby="what-are-ai-visibility-tools" className="mt-20 grid gap-10 lg:grid-cols-2">
+          <div>
+            <h2 id="what-are-ai-visibility-tools" className="font-display text-[28px] leading-[1.1] font-bold sm:text-[34px]">
+              What are AI visibility tools?
+            </h2>
+            <p className="mt-4 text-[17px] leading-relaxed text-ink/85">
+              More customers now ask ChatGPT, Gemini, Perplexity or Google’s AI who to choose instead of scrolling through search results. AI visibility tools show whether those answers mention your business, how they describe you, which competitors they recommend instead and which websites they trust as sources.
+            </p>
+            <p className="mt-4 text-[17px] leading-relaxed text-ink/85">
+              Visibloom’s free tools come in two kinds. <strong>Trackers</strong> ask the AI platforms real customer questions and measure the answers. <strong>Website tools</strong> check and fix the technical side: whether AI crawlers can get in, whether your content is readable, and the files and markup AI relies on.
+            </p>
+          </div>
+          <div>
+            <h2 className="font-display text-[28px] leading-[1.1] font-bold sm:text-[34px]">A simple order to use them in</h2>
+            <ol className="mt-4 grid gap-3 text-[16px] leading-relaxed">
+              {[
+                ["Measure", "Run the free audit or the GEO rank tracker to see where you stand today."],
+                ["Unblock", "Use the AI crawler checker and the robots.txt generator so AI bots can read your site."],
+                ["Clarify", "Run the AI readiness checker, then add schema markup and an llms.txt."],
+                ["Compete", "Use AI competitor analysis to find the sources and questions where rivals beat you."],
+                ["Track", "Re-check monthly, or let Visibloom track and improve it every week."],
+              ].map(([k, d], i) => (
+                <li key={k} className="flex gap-4">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-display text-sm font-bold text-white">{i + 1}</span>
+                  <span className="pt-1">
+                    <strong>{k}.</strong> {d}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section aria-labelledby="free-tools-faq" className="mt-20 max-w-[860px]">
+          <h2 id="free-tools-faq" className="font-display text-[28px] leading-[1.1] font-bold sm:text-[34px]">
+            Frequently asked questions
+          </h2>
+          <div className="mt-6 grid gap-3">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="group rounded-2xl bg-white p-5 open:shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4">
+                  <h3 className="font-display text-[17px] font-bold">{q}</h3>
+                  <span className="text-xl text-accent transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-[15px] leading-relaxed text-muted">{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>
