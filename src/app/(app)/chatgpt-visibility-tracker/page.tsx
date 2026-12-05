@@ -1,9 +1,9 @@
-import { TrackerPage, trackerMetadata } from "@/components/tools/tracker-page";
-import { trackerBySlug } from "@/lib/tools/trackers";
+import { ToolPageView, toolMetadata } from "@/components/tools/tool-page";
+import { toolBySlug } from "@/lib/tools";
 
-const t = trackerBySlug("chatgpt-visibility-tracker")!;
-export const metadata = trackerMetadata(t);
+const t = toolBySlug("chatgpt-visibility-tracker")!;
+export const metadata = toolMetadata(t);
 
 export default function ChatGPTTrackerPage() {
-  return <TrackerPage t={t} />;
+  return <ToolPageView t={t} />;
 }

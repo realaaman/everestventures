@@ -12,6 +12,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/perplexity-visibility-tracker`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/gemini-visibility-tracker`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/google-ai-overviews-tracker`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${base}/ai-competitor-analysis`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${base}/free-tools`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/report/sample`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/plans`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },

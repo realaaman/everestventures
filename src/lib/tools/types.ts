@@ -1,0 +1,43 @@
+import type { EngineId } from "@/lib/scan/types";
+
+// The shape of every free tool page (see src/components/tools/tool-page.tsx).
+// Text may hold internal links written as [words](/path); the template turns
+// them into real links, so pages can link each other in context.
+
+export type Pair = [string, string];
+
+export type Block =
+  | { p: string }
+  | { h3: string }
+  | { list: string[]; ordered?: boolean }
+  | { cards: Pair[] }
+  | { steps: Pair[] }
+  | { table: { head: string[]; rows: string[][] } }
+  | { note: string }
+  | { cta: string };
+
+export type Section = {
+  id: string; // keyword-rich anchor, e.g. "how-to-improve-perplexity-rankings"
+  title: string; // the H2, and the table-of-contents entry
+  blocks: Block[];
+};
+
+export type ToolPage = {
+  slug: string; // URL path, no leading slash
+  engine?: EngineId; // one platform's tracker; omit for cross-platform tools
+  name: string; // short name used in copy, e.g. "Perplexity"
+  label: string; // tool name, e.g. "Perplexity Visibility Tracker"
+  h1: [string, string]; // [plain, accent]
+  source: string; // lead tag saved with the email
+  title: string; // <title> without the brand
+  description: string;
+  keywords: string[];
+  lead: string;
+  heroChecks: string[];
+  formTitle: string;
+  formLead: string;
+  sections: Section[]; // the guide, in table-of-contents order (FAQ is added last)
+  faqId: string;
+  faq: Pair[];
+  final: { title: string; lead: string };
+};
