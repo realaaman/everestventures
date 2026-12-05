@@ -54,6 +54,7 @@ function runScanDemo(e){
 }
 function animateScore(target){
   var arc=document.getElementById('ringArc'),num=document.getElementById('ringNum');
+  if(!arc||!num)return;
   var C=314,off=C-(target/100)*C;
   requestAnimationFrame(function(){arc.style.strokeDashoffset=off});
   var cur=0,step=Math.max(1,Math.round(target/35));
