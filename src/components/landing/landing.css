@@ -274,3 +274,28 @@ footer{background:var(--black);color:#C9C5BC;margin-top:70px}
   .tour-rail{padding:14px}
   .tour-screen{min-height:430px}
 }
+
+/* centered hero (Dec 2026): headline, scan bar, strategy call, guarantee, logo rows, live scan card */
+.hero-center{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:52px}
+.hero-center h1{margin-top:22px;font-size:68px;line-height:1.06}
+.hero-center .h1-brand{display:inline-flex;align-items:center;gap:.18em;white-space:nowrap}
+.hero-center .h1-logo{width:.82em;height:.82em;flex:none}
+.hero-center p.lead{margin:22px auto 0;max-width:640px;text-align:center}
+.hero-center p.lead strong{color:var(--ink)}
+.hero-center .scan-form{width:100%;max-width:720px;margin:30px auto 0;background:#fff;border:1px solid rgba(21,19,15,.12);border-radius:999px;padding:7px;gap:8px;box-shadow:0 22px 50px -28px rgba(21,19,15,.45)}
+.hero-center .scan-form input{border:none;background:transparent;border-radius:999px;padding:14px 18px}
+.hero-center .scan-form input:focus{outline:none}
+.hero-center .scan-form .btn{border-radius:999px;padding:14px 26px}
+.book-call{margin-top:16px;border-radius:999px;border:1.5px solid var(--accent);background:rgba(255,255,255,.6);color:var(--ink)}
+.book-call:hover{background:#fff;box-shadow:0 8px 22px rgba(242,100,30,.18)}
+.guarantee{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:20px 0 0;font-size:14.5px;color:#54514A}
+.guarantee strong{color:var(--ink)}
+.micro.checks{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;padding:0;margin:14px 0 0}
+.micro.checks li{display:inline-flex;align-items:center;gap:7px}
+.micro.checks li::before{content:"";width:14px;height:14px;flex:none;background:no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5' stroke='%23F2641E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.hero-center .watch-demo{margin-top:20px}
+.trust .trust-lab{letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--accent)}
+.hero-card{display:flex;justify-content:center;padding-top:40px;padding-bottom:56px}
+.hero-card .scan-card{width:100%;max-width:620px;text-align:left}
+@media(max-width:900px){.hero-center h1{font-size:46px}}
+@media(max-width:600px){.hero-center{padding-top:34px}.hero-center h1{font-size:34px}.hero-center .scan-form{border-radius:22px}.hero-center .scan-form .btn{width:100%;justify-content:center}.guarantee{font-size:13.5px}}
