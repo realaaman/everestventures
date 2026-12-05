@@ -22,6 +22,15 @@ export const LINKS = {
   brand: "[“Is my business on ChatGPT?” check](/is-my-business-on-chatgpt)",
   aioCheck: "[AI Overview checker](/ai-overview-checker)",
   faq: "[AI FAQ generator](/ai-faq-generator)",
+  prompts: "[customer prompt ideas generator](/ai-prompt-ideas-generator)",
+  reviewReply: "[review reply generator](/review-reply-generator)",
+  gbp: "[Google Business Profile description generator](/google-business-profile-description-generator)",
+  about: "[About us generator](/about-us-generator)",
+  meta: "[meta title and description generator](/meta-title-description-generator)",
+  comparison: "[comparison page generator](/comparison-page-generator)",
+  landing: "[local landing page generator](/local-landing-page-generator)",
+  reviewKit: "[review request kit](/review-request-generator)",
+  rating: "[review rating calculator](/review-rating-calculator)",
 };
 
 /** "How does the tracker work": five steps, with the platform-specific middle step. */

@@ -5,7 +5,7 @@ import { AuditForm } from "@/app/(app)/free-ai-audit/form";
 import { BrandHeader } from "@/components/app/brand-header";
 import { SiteFooter } from "@/components/app/site-footer";
 import { EngineLogo } from "@/components/app/engine-logo";
-import { TOOL_PAGES } from "@/lib/tools";
+import { TOOL_PAGES, WRITER_SLUGS } from "@/lib/tools";
 import { TOOLS_PUBLISHED, TOOLS_UPDATED, type Block, type ToolPage } from "@/lib/tools/types";
 
 // The layout every free tool page shares: hero with the free-check form, a
@@ -241,7 +241,9 @@ function Toc({ t }: { t: ToolPage }) {
 export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
   const others = TOOL_PAGES.filter((o) => o.slug !== t.slug);
   const kind = t.kind ?? "tracker";
-  const near = others.filter((o) => (o.kind ?? "tracker") === kind);
+  const writer = (o: ToolPage) => WRITER_SLUGS.includes(o.slug);
+  // Same kind of tool first; writers list the other writers before the checkers.
+  const near = others.filter((o) => (o.kind ?? "tracker") === kind).sort((a, b) => Number(writer(b) === writer(t)) - Number(writer(a) === writer(t)));
 
   return (
     <div className="min-h-dvh">
@@ -305,7 +307,7 @@ export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
               )}
               <p className="mt-7 text-sm font-semibold">{kind === "utility" ? "More free tools for your website:" : t.engine ? "Track your visibility across other AI platforms:" : "Go deeper on one platform:"}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {near.map((o) => (
+                {near.slice(0, 6).map((o) => (
                   <Link key={o.slug} href={`/${o.slug}`} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-sm font-semibold shadow-sm hover:text-accent">
                     {o.engine && <EngineLogo engine={o.engine} className="size-4" />} {o.label}
                   </Link>
