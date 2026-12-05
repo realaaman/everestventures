@@ -372,7 +372,7 @@ export async function saveLead(input: { email: string; scanId: string; business?
  * An email from the free audit page, saved before the scan exists. Without the
  * newer columns (migration not run yet) it still saves the email.
  */
-export async function saveAuditLead(input: { email: string; website: string; country: string; consent: boolean; requesterHash: string }) {
+export async function saveAuditLead(input: { email: string; website: string; country: string; consent: boolean; requesterHash: string; source?: string }) {
   const base = {
     email: input.email,
     business_name: input.website.slice(0, 200),
@@ -381,7 +381,7 @@ export async function saveAuditLead(input: { email: string; website: string; cou
     requester_hash: input.requesterHash,
   };
   const db = supabaseAdmin();
-  let r = await db.from("leads").insert({ ...base, website: input.website, country: input.country, source: "free-audit" }).select("id").single();
+  let r = await db.from("leads").insert({ ...base, website: input.website, country: input.country, source: input.source ?? "free-audit" }).select("id").single();
   if (r.error && /column|PGRST204/i.test(`${r.error.code} ${r.error.message}`)) r = await db.from("leads").insert(base).select("id").single();
   if (r.error) throw r.error;
   return r.data.id as string;

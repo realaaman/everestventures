@@ -6,7 +6,7 @@ import { COUNTRIES } from "@/lib/audit/countries";
 
 const field = "mt-1.5 h-12 w-full rounded-2xl border border-black/10 bg-cream2 px-4 text-[15px] outline-none transition focus:border-accent focus:bg-white";
 
-export function AuditForm() {
+export function AuditForm({ cta = "Run my free audit", source = "free-audit" }: { cta?: string; source?: string }) {
   const router = useRouter();
   const [website, setWebsite] = useState("");
   const [email, setEmail] = useState("");
@@ -20,7 +20,7 @@ export function AuditForm() {
     setError("");
     setBusy(true);
     try {
-      const res = await fetch("/api/audit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ website, email, country, consent }) });
+      const res = await fetch("/api/audit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ website, email, country, consent, source }) });
       const data = (await res.json().catch(() => ({}))) as { next?: string; error?: string };
       if (!res.ok || !data.next) throw new Error(data.error ?? "Something went wrong. Please try again.");
       router.push(data.next);
@@ -53,7 +53,7 @@ export function AuditForm() {
         Also send me tips to improve my AI visibility. Unsubscribe anytime.
       </label>
       <button disabled={busy} className="h-13 rounded-full bg-accent py-3.5 text-[15px] font-semibold text-white transition hover:bg-accent2 disabled:opacity-60">
-        {busy ? "Starting…" : "Run my free audit"}
+        {busy ? "Starting…" : cta}
       </button>
       {error && <p className="text-sm text-bad">{error}</p>}
       <p className="text-xs leading-relaxed text-muted">
