@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { AuditForm } from "@/app/(app)/free-ai-audit/form";
 import { BrandHeader } from "@/components/app/brand-header";
+import { SiteFooter } from "@/components/app/site-footer";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { TOOL_PAGES } from "@/lib/tools";
 import type { Block, ToolPage } from "@/lib/tools/types";
@@ -381,6 +382,7 @@ export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
           </nav>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandHeader } from "@/components/app/brand-header";
+import { SiteFooter } from "@/components/app/site-footer";
 
 /** Header and title band shared by the GEO report pages. */
 export function GeoShell({ children, title, note, deckHref }: { children: ReactNode; title: string; note?: ReactNode; deckHref?: string }) {
@@ -34,6 +35,7 @@ export function GeoShell({ children, title, note, deckHref }: { children: ReactN
         {note}
       </div>
       {children}
+      <SiteFooter />
     </div>
   );
 }

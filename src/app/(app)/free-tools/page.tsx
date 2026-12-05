@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandHeader } from "@/components/app/brand-header";
+import { SiteFooter } from "@/components/app/site-footer";
 import { EngineLogo } from "@/components/app/engine-logo";
 import { TOOL_PAGES } from "@/lib/tools";
 
@@ -71,6 +72,7 @@ export default function FreeToolsPage() {
           ))}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

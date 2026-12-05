@@ -147,6 +147,25 @@ function Leaderboard({ rows }: { rows: BrandRow[] }) {
   );
 }
 
+function BoardByPrompt({ r }: { r: GeoResult }) {
+  const [p, setP] = useState("all");
+  const rows = p === "all" ? r.leaderboard : (r.prompts[Number(p)]?.leaderboard ?? []);
+  return (
+    <div>
+      {r.prompts.length > 1 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {[["all", "All prompts"], ...r.prompts.map((x) => [String(x.index), x.text] as [string, string])].map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setP(id)} className={`max-w-[320px] truncate rounded-full px-3.5 py-2 text-sm font-semibold ${p === id ? "bg-ink text-white" : "bg-cream2 hover:text-accent"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <Leaderboard rows={rows} />
+    </div>
+  );
+}
+
 function Evidence({ r }: { r: GeoResult }) {
   const [engine, setEngine] = useState("all");
   const [prompt, setPrompt] = useState("all");
@@ -551,7 +570,7 @@ export function GeoReport({ r, token }: { r: GeoResult; token?: string }) {
 
         {/* E */}
         <Section id="leaderboard" letter="E · Leaderboard" title="Who AI names for these prompts" lead="Every brand named across the valid answers. Click a column to sort.">
-          <Leaderboard rows={r.leaderboard} />
+          <BoardByPrompt r={r} />
         </Section>
 
         {/* F */}
@@ -837,7 +856,7 @@ export function GeoReport({ r, token }: { r: GeoResult; token?: string }) {
         </Section>
 
         {/* O */}
-        <section className="rounded-[28px] bg-black p-8 text-white sm:p-10">
+        <section className="rounded-[28px] bg-black p-8 text-white [print-color-adjust:exact] sm:p-10">
           <p className="font-display text-xs font-bold tracking-[.18em] text-accent uppercase">O · Keep tracking</p>
           <h2 className="mt-2 max-w-[24ch] font-display text-[30px] leading-tight font-bold">One check shows where you stand. Continuous tracking shows where you’re going.</h2>
           <p className="mt-3 max-w-[60ch] text-white/70">AI answers shift from week to week. Tracking re-asks these prompts on a schedule, so you see what changed and whether your fixes worked.</p>

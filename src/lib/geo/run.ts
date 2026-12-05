@@ -6,9 +6,9 @@ import type { Business, ScoredAnswer } from "@/lib/scan/types";
 import { isEmailConfigured, sendEmail } from "@/lib/email/postmark";
 import { geoReportEmail } from "@/lib/email/templates";
 import { aiConfigured, readAnswers, variationsOf, writeInsights } from "./ai";
-import { buildResult, evidenceText, type RivalSite, type SiteFacts } from "./build";
+import { buildResult, corePrompt, evidenceText, type RivalSite, type SiteFacts } from "./build";
 import { LANGUAGES } from "./config";
-import { isValid } from "./metrics";
+import { cleanUrl, isValid } from "./metrics";
 import { isSafeHost } from "./safe-url";
 import { failAnalysis, finishAnalysis, loadById, markReportSent, responseCount, saveBusiness, saveResponse, setStage } from "./store";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -102,7 +102,7 @@ function firstRead(a: ScoredAnswer, job: Job, cfg: GeoConfig, brand: string): Ge
     prompt: job.text,
     model: a.model || undefined,
     text: a.text,
-    citations: a.citations.map((c) => ({ url: c.url, title: c.title, domain: c.domain || domainOf(c.url) })),
+    citations: a.citations.map((c) => ({ url: cleanUrl(c.url), title: c.title, domain: c.domain || domainOf(c.url) })),
     noAnswer: a.noAnswer || undefined,
     error: a.error,
     at: new Date().toISOString(),
@@ -208,7 +208,7 @@ export async function rival(id: string, brand: string): Promise<RivalSite | null
   await setStage(id, 7, row.progress);
   const answers = await loadAnswers(id);
   const draft = buildResult({ cfg: row.config, brand, answers, site: { read: false, checks: [], blockedBots: [], pages: [] } });
-  const leader = draft.leaderboard.find((b) => !b.you && b.domain);
+  const leader = corePrompt(draft.prompts)?.leaderboard.find((b) => !b.you && b.domain) ?? draft.leaderboard.find((b) => !b.you && b.domain);
   if (!leader?.domain || !(await isSafeHost(leader.domain))) return null;
   const scan = await scanWebsite(leader.domain, 5, { deadlineMs: 15_000, reach: "online" }).catch(() => null);
   return { name: leader.name, domain: leader.domain, facts: facts(scan) };

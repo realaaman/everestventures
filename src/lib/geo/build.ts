@@ -2,7 +2,7 @@ import { ENGINE_LABELS, type EngineId } from "@/lib/scan/types";
 import { KIND_LABEL } from "@/lib/report/metrics";
 import type { SourceKind } from "@/lib/report/types";
 import { ENGINE_OPTIONS } from "./config";
-import { FOCUSED, METHOD, competition, difficulty, funnel, isValid, leaderboard, ownsDomain, rates, sourceTable, topicCoverage, visibility } from "./metrics";
+import { FOCUSED, METHOD, cleanUrl, competition, meanScored, difficulty, funnel, isValid, leaderboard, ownsDomain, rates, sourceTable, topicCoverage, visibility } from "./metrics";
 import type { Action, Authority, CrawlerRow, GapRow, GeoAnswer, GeoConfig, GeoResult, PromptStats } from "./types";
 import type { Insights } from "./ai";
 
@@ -77,6 +77,9 @@ function rulesSummary(brand: string, res: Pick<GeoResult, "overall" | "leaderboa
   return { text, opportunity };
 }
 
+/** The prompt where the brand is strongest (ties: the first one asked). */
+export const corePrompt = (prompts: PromptStats[]) => [...prompts].sort((a, b) => b.rates.mention - a.rates.mention || a.index - b.index)[0];
+
 export function buildResult(input: {
   cfg: GeoConfig;
   brand: string;
@@ -87,7 +90,8 @@ export function buildResult(input: {
   sample?: boolean;
   createdAt?: string;
 }): GeoResult {
-  const { cfg, brand, answers, site } = input;
+  const { cfg, brand, site } = input;
+  const answers = input.answers.map((a) => ({ ...a, citations: a.citations.map((c) => ({ ...c, url: cleanUrl(c.url) })) }));
   const domain = cfg.domain;
   const given = [...cfg.competitors, ...(input.rival ? [input.rival.domain] : [])];
   // Competitors' own sites: the ones we were given plus any the leaderboard recognises.
@@ -126,12 +130,16 @@ export function buildResult(input: {
   const total = sources.reduce((s, x) => s + x.count, 0);
   const youRow = board.findIndex((b) => b.you);
 
-  const rivalRow = board.find((b) => !b.you);
+  // The rival to compare against: the leader on the prompt where you're strongest (your core
+  // topic), so an unrelated prompt's leader isn't presented as your main competitor.
+  const core = corePrompt(prompts);
+  const rivalRow = (input.rival && board.find((b) => b.name === input.rival!.name)) || core.leaderboard.find((b) => !b.you) || board.find((b) => !b.you);
   const valid = answers.filter(isValid);
   const rivalCited = rivalRow?.domain ? valid.filter((a) => a.citations.some((c) => ownsDomain(c.domain, rivalRow.domain!))).length : 0;
 
   const authority: Authority[] = sources
-    .filter((s) => s.kind !== "own" && s.kind !== "competitor" && s.competitors.length && s.withYou < s.count)
+    // Government and university pages don't take outreach.
+    .filter((s) => s.kind !== "own" && s.kind !== "competitor" && s.competitors.length && s.withYou < s.count && !/\.(gov|edu|mil)(\.[a-z]{2})?$/i.test(s.domain))
     .slice(0, 10)
     .map((s) => ({
       domain: s.domain,
@@ -147,7 +155,7 @@ export function buildResult(input: {
     overall: {
       rates: overallRates,
       visibility: visibility(answers, domain),
-      competition: competition(answers, brand),
+      competition: meanScored(prompts.map((p) => p.competition)),
       difficulty: difficulty(answers, { domain, brand, competitorDomains, pages: pagesFor, technical: tech, prompt: cfg.prompts.join(" ") }),
       rank: youRow >= 0 && board[youRow].mentions > 0 ? youRow + 1 : null,
       of: board.length,
@@ -192,7 +200,7 @@ export function buildResult(input: {
       domains: [...domains.entries()].map(([d, count]) => ({ domain: d, count })).sort((a, b) => b.count - a.count).slice(0, 15),
       sources: sources.slice(0, 40),
     },
-    gaps: gaps(site, input.rival, cfg.prompts[0], valid.filter((a) => a.named).length, rivalRow?.mentions ?? 0, valid.filter((a) => a.citations.some((c) => ownsDomain(c.domain, domain))).length, rivalCited),
+    gaps: gaps(site, input.rival, core.text, valid.filter((a) => a.named).length, rivalRow?.mentions ?? 0, valid.filter((a) => a.citations.some((c) => ownsDomain(c.domain, domain))).length, rivalCited),
     technical: {
       read: site.read,
       error: site.error,

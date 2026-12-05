@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GeoWaitExtras } from "@/components/geo/geo-extras";
 import { GeoReport } from "@/components/geo/geo-report";
 import { GeoShell } from "@/components/geo/geo-shell";
 import { GEO_SAMPLE_LABEL, geoSample } from "@/lib/geo/sample";
@@ -17,6 +18,7 @@ export default function GeoSamplePage() {
       note={<p className="mt-3 inline-block rounded-full bg-warn/10 px-4 py-2 text-sm font-semibold text-warn">{GEO_SAMPLE_LABEL}</p>}
     >
       <GeoReport r={geoSample()} />
+      <GeoWaitExtras />
     </GeoShell>
   );
 }

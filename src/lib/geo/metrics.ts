@@ -189,6 +189,24 @@ function withBand(score: number, range: { low: number; high: number }, lowConfid
   return { score: Math.round(score), range: r, band: !lowConfidence && spread <= 1 ? bandOf(score) : null, lowConfidence };
 }
 
+/** Several prompts' scores as one: their mean (pooling unrelated prompts would dilute concentration). */
+export function meanScored(list: Scored[]): Scored {
+  if (list.length === 1) return list[0];
+  const avg = (f: (x: Scored) => number) => list.reduce((s, x) => s + f(x), 0) / list.length;
+  return withBand(avg((x) => x.score), { low: avg((x) => x.range.low), high: avg((x) => x.range.high) }, list.some((x) => x.lowConfidence));
+}
+
+/** A cited URL without tracking parameters the engines add (utm_source=openai etc.). */
+export function cleanUrl(u: string) {
+  try {
+    const x = new URL(u);
+    [...x.searchParams.keys()].filter((k) => /^(utm_|ref$|ref_src$|srsltid$|gclid$|fbclid$)/i.test(k)).forEach((k) => x.searchParams.delete(k));
+    return x.toString().replace(/\?$/, "");
+  } catch {
+    return u;
+  }
+}
+
 export function competition(answers: GeoAnswer[], brand: string): Scored {
   const v = answers.filter(isValid);
   return withBand(competitionOf(v, brand), bootstrap(v, (s) => competitionOf(s, brand)), v.length < METHOD.minValid);
