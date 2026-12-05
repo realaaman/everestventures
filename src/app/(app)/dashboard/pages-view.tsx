@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { toHtml, toText } from "@/lib/sites/page-html";
 import type { TopicPage } from "@/lib/sites/types";
+import { PushButtons, SiteConnections, type SiteLinks } from "./site-connections";
 import { approveDraft, rejectDraft, saveDraft, setAutopublish, startOwnerPage, writeOwnerPage } from "./pages-actions";
 
 export type PagesData = {
@@ -15,6 +17,9 @@ export type PagesData = {
   /** A live Visibloom website: approved pages go straight onto it. */
   siteUrl: string | null;
   business: string;
+  /** The owner's connected WordPress, WooCommerce and Shopify sites. */
+  links: SiteLinks;
+  paid: boolean;
 };
 
 const card = "rounded-[22px] border border-white/70 bg-white/80 p-6 shadow-sm";
@@ -41,7 +46,7 @@ export function PagesView({ data, locationId }: { data: PagesData; locationId: s
             <h2 className="font-display text-xl font-bold">{own ? "Pages for your website" : "New pages for your website"}</h2>
             <p className="mt-1 text-sm text-muted">
               {own
-                ? "Each page answers one question your customers ask AI and Google, written from your facts and reviews. Check it, edit anything, approve it, then copy it onto your website."
+                ? "Each page answers one question your customers ask AI and Google, written from your facts and reviews. Check it, edit anything, approve it, then post it to your WordPress, WooCommerce or Shopify site, or copy it onto any website."
                 : "Autopilot writes a page for each question your customers ask AI and Google. Nothing goes live until you approve it, so you stay in control of what’s on your site."}
             </p>
           </div>
@@ -58,6 +63,8 @@ export function PagesView({ data, locationId }: { data: PagesData; locationId: s
 
       <OwnerPage locationId={locationId} left={Math.max(0, data.limit - data.used)} />
 
+      <SiteConnections locationId={locationId} links={data.links} paid={data.paid} />
+
       <section className={card}>
         <div className="flex gap-2">
           <button onClick={() => setTab("pending")} className={`${pill} ${tab === "pending" ? "bg-black text-white" : "border border-black/10 bg-white"}`}>
@@ -69,7 +76,7 @@ export function PagesView({ data, locationId }: { data: PagesData; locationId: s
         </div>
         <ul className="mt-5 grid gap-4">
           {(tab === "pending" ? pending : done).map((d) => (
-            <Draft key={d.id} draft={d} siteUrl={data.siteUrl} />
+            <Draft key={d.id} draft={d} siteUrl={data.siteUrl} links={data.links} />
           ))}
           {(tab === "pending" ? pending : done).length === 0 && (
             <li className="rounded-2xl bg-cream2 p-4 text-sm text-muted">
@@ -191,7 +198,7 @@ function OwnerPage({ locationId, left }: { locationId: string; left: number }) {
   );
 }
 
-function Draft({ draft, siteUrl }: { draft: PagesData["drafts"][number]; siteUrl: string | null }) {
+function Draft({ draft, siteUrl, links }: { draft: PagesData["drafts"][number]; siteUrl: string | null; links: SiteLinks }) {
   const router = useRouter();
   const [open, setOpen] = useState(draft.status === "pending");
   const [editing, setEditing] = useState(false);
@@ -302,6 +309,7 @@ function Draft({ draft, siteUrl }: { draft: PagesData["drafts"][number]; siteUrl
                 </button>
               </>
             )}
+            {draft.status !== "pending" && !editing && <PushButtons draftId={draft.id} links={links} />}
             {live && (
               <a href={live} target="_blank" rel="noopener noreferrer" className={`${pill} border border-black/10 bg-white hover:border-accent`}>
                 View live ↗
@@ -338,27 +346,4 @@ function Editor({ page, onChange }: { page: TopicPage; onChange: (p: TopicPage) 
       ))}
     </div>
   );
-}
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-
-/** Clean HTML for the owner's own website, with FAQPage markup AI and search engines read. */
-function toHtml(p: TopicPage) {
-  const faq = p.faqs.length
-    ? `\n<script type="application/ld+json">${JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: p.faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-      }).replace(/</g, "\\u003c")}</script>`
-    : "";
-  return `<article>
-<h1>${esc(p.title)}</h1>
-<p><strong>${esc(p.answer)}</strong></p>
-${p.sections.map((s) => `<h2>${esc(s.heading)}</h2>\n${s.body.split(/\n\s*\n/).map((x) => `<p>${esc(x.trim())}</p>`).join("\n")}`).join("\n")}
-${p.faqs.length ? `<h2>Frequently asked questions</h2>\n${p.faqs.map((f) => `<h3>${esc(f.q)}</h3>\n<p>${esc(f.a)}</p>`).join("\n")}` : ""}
-</article>${faq}`;
-}
-
-function toText(p: TopicPage) {
-  return [p.title, "", p.answer, "", ...p.sections.flatMap((s) => [s.heading, s.body, ""]), ...(p.faqs.length ? ["Frequently asked questions", ...p.faqs.flatMap((f) => [f.q, f.a, ""])] : [])].join("\n").trim();
 }

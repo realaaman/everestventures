@@ -30,6 +30,13 @@ export async function approveDraft(id: string): Promise<Result<{ status: string 
   const live = await publishToSite(d.location_id, [d.page]);
   const status = live ? "published" : "approved";
   await supabaseAdmin().from("page_drafts").update({ status, decided_at: new Date().toISOString() }).eq("id", id);
+  // Websites set to receive articles automatically (WordPress, WooCommerce, Shopify).
+  const { orgPlan } = await import("@/lib/billing/org-plan");
+  if ((await orgPlan(d.org_id)) !== "free") {
+    const { autoPush } = await import("@/lib/integrations");
+    const { data: loc } = await supabaseAdmin().from("locations").select("name").eq("id", d.location_id).maybeSingle();
+    await autoPush({ draftId: id, locationId: d.location_id, page: d.page, author: (loc?.name as string) || "Team" }).catch((e) => console.error("auto push failed", e));
+  }
   return { ok: true, status };
 }
 

@@ -427,3 +427,5 @@ footer{background:var(--black);color:#C9C5BC;margin-top:70px}
 .faq-group{font-family:var(--disp);font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:34px 0 8px}
 .faq-group:first-child{margin-top:0}
 .faq details p a{color:var(--accent);font-weight:600;text-decoration:underline}
+
+.pv-include-grid p:last-child:nth-child(odd){grid-column:1/-1}

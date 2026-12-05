@@ -44,6 +44,7 @@ const ALL_PLANS = [
   ["A fix list in plain English", "ranked by impact, so you always know what to do next."],
   ["Schema markup", "for your business, services, reviews and FAQs, so AI can quote you correctly."],
   ["A review-built website", "made from your real Google reviews, on our subdomain or your own domain."],
+  ["Publish to WordPress, WooCommerce and Shopify", "connect your site once and approved articles post straight to your blog."],
   ["Google review link and QR code", "so happy customers can leave a review in one tap."],
   ["AI review replies", "drafted in your voice from each review, ready to paste."],
   ["Nothing goes live without you.", "Every change to your site waits for your OK and can be undone."],

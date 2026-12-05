@@ -3,7 +3,7 @@ import { LogoMark, Spark } from "@/components/app/logo";
 import { TOOL_PAGES } from "@/lib/tools";
 
 // The public site footer for app-rendered pages (the homepage has its own copy in
-// landing/markup.html). Free tools are listed from TOOL_PAGES, so new tools appear here.
+// landing/markup.html). The footer shows the first 7 free tools; /free-tools lists them all.
 
 export function SiteFooter() {
   const tools = [{ href: "/free-ai-audit", label: "Free AI visibility audit" }, ...TOOL_PAGES.map((t) => ({ href: `/${t.slug}`, label: t.label }))];
@@ -20,7 +20,7 @@ export function SiteFooter() {
         { href: "/geo-glossary", label: "GEO glossary" },
       ],
     ],
-    ["Free tools", [...tools, { href: "/free-tools", label: "All free tools →" }]],
+    ["Free tools", [...tools.slice(0, 7), { href: "/free-tools", label: "All free tools →" }]],
     [
       "For agencies",
       [

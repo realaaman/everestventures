@@ -133,7 +133,11 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
     const { allowance, usage } = await import("@/lib/billing/usage");
     const [allow, use] = org?.id ? await Promise.all([allowance(org.id), usage(org.id)]) : [null, null];
     const site = website?.site;
+    const { connectionsFor } = await import("@/lib/integrations");
+    const links = await connectionsFor(loc.id);
     pages = {
+      links,
+      paid: tierOf(loc.plan) !== "free",
       ready: !draftsError,
       drafts: (drafts ?? []) as PagesData["drafts"],
       autopublish: Boolean((flag as { autopublish_pages?: boolean } | null)?.autopublish_pages),
