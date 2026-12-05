@@ -37,7 +37,8 @@ export async function POST(req: NextRequest) {
       position: site ? domains.indexOf(site) + 1 || null : null,
       checkedAt: new Date().toISOString(),
     });
-  } catch {
+  } catch (e) {
+    console.error("ai-overview tool failed:", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "Google didn’t respond just now. Please try again in a minute." }, { status: 502 });
   }
 }
