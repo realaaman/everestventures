@@ -30,6 +30,9 @@ export type Business = {
   audience?: string;         // who their customers are, in the owner's words
   reach?: "local" | "online"; // confirmed by the owner: customers in one area, or online anywhere
   market?: string;           // online businesses: where their customers are, e.g. "Worldwide", "United States"
+  language?: string;         // answer language when not English, e.g. "Spanish" (GEO Rank Tracker)
+  languageCode?: string;     // ISO 639-1 for Google results, e.g. "es"
+  searchCountry?: string;    // country name for Google results when there are no coordinates, e.g. "Germany"
   confirmed?: boolean;       // the owner checked these facts before any question was written
   research?: PromptResearch; // how this scan's questions were found
   competitors?: Rival[];     // competitors the owner chose to track (AI-found and their own)

@@ -4,6 +4,8 @@ import { buildReport } from "@/lib/scan/score";
 import { failScan, finishScan, loadScan, markRunning, saveAnswer } from "@/lib/scan/store";
 import { automateSite } from "@/lib/sites/automation";
 import { draftPagesForLocation } from "@/lib/sites/drafts";
+import { ask as geoAsk, classify as geoClassify, finish as geoFinish, prepare as geoPrepare, rival as geoRival } from "@/lib/geo/run";
+import { failAnalysis, loadById as loadGeo } from "@/lib/geo/store";
 import { inngest } from "./client";
 
 // Smoke-test job: proves the queue is wired end to end (send "system/ping").
@@ -82,4 +84,28 @@ export const draftPagesJob = inngest.createFunction(
   },
 );
 
-export const functions = [ping, runScanJob, automateSiteJob, draftPagesJob];
+// GEO Rank Tracker: read the site, ask every wording on every engine (each a
+// durable step), read the answers, check the leader's site, then score.
+export const geoAnalysisJob = inngest.createFunction(
+  {
+    id: "geo-analysis",
+    triggers: [{ event: "geo/requested" }],
+    retries: 2,
+    concurrency: { limit: 10 },
+    onFailure: async ({ event }) => {
+      const id = (event.data.event.data as { id: string }).id;
+      await failAnalysis(id, "The analysis couldn’t finish. Please try again.");
+    },
+  },
+  async ({ event, step }) => {
+    const id = (event.data as { id: string }).id;
+    const plan = await step.run("prepare", () => geoPrepare(id));
+    const cfg = await step.run("config", async () => (await loadGeo(id)).config);
+    await Promise.all(plan.jobs.map((job) => step.run(`ask-${job.engine}-${job.promptIndex}-${job.variant}-${job.run}`, () => geoAsk(id, plan, job, cfg, plan.jobs.length))));
+    await step.run("classify", () => geoClassify(id, plan.brand));
+    const rival = await step.run("rival", () => geoRival(id, plan.brand).catch(() => null));
+    return step.run("finish", () => geoFinish(id, plan.brand, rival));
+  },
+);
+
+export const functions = [ping, runScanJob, automateSiteJob, draftPagesJob, geoAnalysisJob];

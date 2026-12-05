@@ -27,6 +27,7 @@ export type ToolPage = {
   engine?: EngineId; // one platform's tracker; omit for cross-platform tools
   name: string; // short name used in copy, e.g. "Perplexity"
   label: string; // tool name, e.g. "Perplexity Visibility Tracker"
+  badge?: string; // short mark on the free tools hub for cross-platform tools (default "vs")
   h1: [string, string]; // [plain, accent]
   source: string; // lead tag saved with the email
   title: string; // <title> without the brand

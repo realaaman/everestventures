@@ -8,6 +8,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/scan`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/free-ai-audit`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${base}/geo-rank-tracker`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${base}/geo-rank-tracker/sample`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/chatgpt-visibility-tracker`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/perplexity-visibility-tracker`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/gemini-visibility-tracker`, changeFrequency: "monthly", priority: 0.9 },

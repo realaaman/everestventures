@@ -11,7 +11,7 @@ export const googleAiModeEngine: Engine = {
     const started = Date.now();
     const res = await postJson<DfsRes>(
       "https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced",
-      [{ keyword: prompt, language_code: "en", device: "mobile", ...dfsLocation(b) }],
+      [{ keyword: prompt, language_code: b.languageCode ?? "en", device: "mobile", ...dfsLocation(b) }],
       { Authorization: dfsAuth() },
       120_000,
     );

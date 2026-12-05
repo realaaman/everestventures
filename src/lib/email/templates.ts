@@ -202,3 +202,48 @@ This ${o.url ? "link" : "code"} works once and expires in an hour. If you didn't
     text,
   };
 }
+
+export type GeoReportEmail = {
+  site: string;
+  url: string;
+  brand: string;
+  prompts: string[];
+  visibility: number;
+  mention: number; // 0–1
+  valid: number;
+  leader?: string;
+  opportunity: string;
+};
+
+/** GEO Rank Tracker: the report link, sent when the analysis finishes. */
+export function geoReportEmail(r: GeoReportEmail) {
+  const pct = Math.round(r.mention * 100);
+  const list = r.prompts.slice(0, 5).map((q) => `<li style="margin:0 0 6px">${esc(q)}</li>`).join("");
+  const body = `
+${h1("Your AI search visibility report is ready")}
+${p(`We asked AI engines the prompts you chose for <b>${esc(r.brand)}</b> and read every answer.`)}
+<ul style="margin:0 0 18px;padding-left:20px;font-size:14px;line-height:1.5;color:#3D3A33">${list}</ul>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;background:#FBF7F2;border-radius:18px"><tr>
+<td style="padding:22px 24px" width="50%"><div style="font-family:'Space Grotesk',Arial,sans-serif;font-size:48px;font-weight:700;line-height:1;color:#15130F">${r.visibility}<span style="font-size:18px;color:#8A867C">/100</span></div><div style="margin-top:8px;font-size:13px;color:#6C695F">AI visibility score</div></td>
+<td style="padding:22px 24px;font-size:14px;line-height:1.6;color:#3D3A33" width="50%">Named in <b>${pct}%</b> of ${r.valid} answers.${r.leader ? `<br>Most named instead: <b>${esc(r.leader)}</b>.` : ""}</td>
+</tr></table>
+${p(`<b>Biggest opportunity:</b> ${esc(r.opportunity)}`)}
+<div style="margin:24px 0 6px">${btn(r.url, "Open my report")}</div>
+${p(`<span style="font-size:13px;color:#8A867C">Measured through each provider&rsquo;s API at one point in time. AI answers change, so treat it as a snapshot. Your report stays at this link for 90 days.</span>`)}`;
+  const text = `Your AI search visibility report is ready
+
+${r.brand}: AI visibility score ${r.visibility}/100. Named in ${pct}% of ${r.valid} answers.${r.leader ? `\nMost named instead: ${r.leader}.` : ""}
+
+Prompts checked:
+${r.prompts.slice(0, 5).map((q) => `- ${q}`).join("\n")}
+
+Biggest opportunity: ${r.opportunity}
+
+Open your report: ${r.url}
+`;
+  return {
+    subject: `Your AI search visibility report is ready: ${r.brand}`,
+    html: layout({ site: r.site, preheader: `Visibility ${r.visibility}/100. Named in ${pct}% of AI answers.`, body, footer: "You’re getting this because you ran the free GEO Rank Tracker on Visibloom." }),
+    text,
+  };
+}

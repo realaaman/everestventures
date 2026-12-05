@@ -200,7 +200,7 @@ function Toc({ t }: { t: ToolPage }) {
   );
 }
 
-export function ToolPageView({ t }: { t: ToolPage }) {
+export function ToolPageView({ t, form }: { t: ToolPage; form?: ReactNode }) {
   const others = TOOL_PAGES.filter((o) => o.slug !== t.slug);
 
   return (
@@ -276,7 +276,7 @@ export function ToolPageView({ t }: { t: ToolPage }) {
             <div id="check" className="scroll-mt-24 rounded-[28px] border border-white/70 bg-white p-6 shadow-[0_30px_80px_-35px_rgba(21,19,15,.35)] sm:p-8">
               <h2 className="font-display text-2xl font-bold">{t.formTitle}</h2>
               <p className="mt-1 text-sm text-muted">{t.formLead}</p>
-              <AuditForm cta="Run my free check" source={t.source} />
+              {form ?? <AuditForm cta="Run my free check" source={t.source} />}
               <p className="mt-4 text-center text-xs font-semibold text-ink/70">100% free · No credit card · No signup required</p>
             </div>
           </div>

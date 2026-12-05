@@ -63,7 +63,7 @@ export default function FreeToolsPage() {
           </Link>
           {TOOL_PAGES.map((t) => (
             <Link key={t.slug} href={`/${t.slug}`} className="group rounded-[24px] bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md">
-              <div className="flex items-center gap-2">{t.engine ? <EngineLogo engine={t.engine} className="size-6" /> : <span className="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-white">vs</span>}</div>
+              <div className="flex items-center gap-2">{t.engine ? <EngineLogo engine={t.engine} className="size-6" /> : <span className="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-white">{t.badge ?? "vs"}</span>}</div>
               <h2 className="mt-3 font-display text-xl font-bold group-hover:text-accent">{t.label}</h2>
               <p className="mt-2 text-[15px] leading-relaxed text-muted">{t.lead}</p>
               <span className="mt-4 inline-block text-sm font-semibold text-accent">Open the tool →</span>

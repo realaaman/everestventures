@@ -26,15 +26,15 @@ export function collectRefs(item: AioItem): Citation[] {
 }
 
 export const dfsAuth = () => `Basic ${Buffer.from(`${process.env.DATAFORSEO_LOGIN}:${process.env.DATAFORSEO_PASSWORD}`).toString("base64")}`;
-export const dfsLocation = (b: { lat?: number; lng?: number }) =>
-  b.lat !== undefined && b.lng !== undefined ? { location_coordinate: `${b.lat},${b.lng}` } : { location_name: "United States" };
+export const dfsLocation = (b: { lat?: number; lng?: number; searchCountry?: string }) =>
+  b.lat !== undefined && b.lng !== undefined ? { location_coordinate: `${b.lat},${b.lng}` } : { location_name: b.searchCountry ?? "United States" };
 
 export const googleAioEngine: Engine = {
   id: "google_aio",
   available: () => Boolean(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD),
   async ask(prompt, b) {
     const started = Date.now();
-    const task = { keyword: prompt, language_code: "en", device: "mobile", load_async_ai_overview: true, ...dfsLocation(b) };
+    const task = { keyword: prompt, language_code: b.languageCode ?? "en", device: "mobile", load_async_ai_overview: true, ...dfsLocation(b) };
 
     const res = await postJson<DfsRes>(
       "https://api.dataforseo.com/v3/serp/google/organic/live/advanced",
