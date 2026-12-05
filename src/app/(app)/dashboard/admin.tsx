@@ -64,8 +64,8 @@ export function AdminView() {
             <select className={field} value={plan} onChange={(e) => setPlan(e.target.value)}>
               <option value="starter">Starter (1,500 credits/mo)</option>
               <option value="pro">Pro (5,000 credits/mo)</option>
-              <option value="growth">Growth (12,000 credits/mo)</option>
-              <option value="agency">Agency (30,000 credits/mo)</option>
+              <option value="growth">Growth (20,000 credits/mo)</option>
+              <option value="agency">Agency (30,000 credits/mo, no longer sold)</option>
               <option value="free">Back to Free</option>
             </select>
             <button onClick={comp} disabled={!email || !!busy} className="h-11 rounded-xl bg-ink px-4 text-sm font-bold text-white disabled:opacity-50">{busy === "plan" ? "Saving…" : "Set plan"}</button>

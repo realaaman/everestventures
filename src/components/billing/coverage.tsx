@@ -1,7 +1,7 @@
 "use client";
 
 import { EngineLogo } from "@/components/app/engine-logo";
-import { CADENCES, PLAN_ORDER, PLANS, TRIAL_DAYS, monthlyCredits, planFor, scanCredits, trialCredits, type Interval, type PaidPlan } from "@/lib/billing/plans";
+import { CADENCES, PLANS, SALE_PLANS, TRIAL_DAYS, monthlyCredits, planFor, scanCredits, trialCredits, type Interval, type PaidPlan } from "@/lib/billing/plans";
 import { ENGINE_LABELS, type EngineId } from "@/lib/scan/types";
 
 // Choose your AI coverage: which AIs, how many questions, how many businesses,
@@ -142,7 +142,7 @@ export function PlanTable({ value, current, trial, onInterval, onPick, busy }: {
           <thead>
             <tr>
               <th className="w-[26%]" />
-              {PLAN_ORDER.map((p) => (
+              {SALE_PLANS.map((p) => (
                 <th key={p} className={`rounded-t-2xl px-2 pt-4 pb-3 align-top ${p === fit ? "bg-accent text-white" : ""}`}>
                   <span className="block font-display text-lg">{PLANS[p].name}</span>
                   <span className="block font-display text-xl">
@@ -159,13 +159,13 @@ export function PlanTable({ value, current, trial, onInterval, onPick, busy }: {
             </tr>
           </thead>
           <tbody>
-            <Row label="Businesses" sub="Brands, locations or clients" cells={PLAN_ORDER.map(() => "∞ Unlimited")} fit={fit} accent />
-            <Row label="Credits / month" sub="One shared pool" cells={PLAN_ORDER.map((p) => PLANS[p].credits.toLocaleString("en-US"))} fit={fit} />
-            {trial && <Row label={`First ${TRIAL_DAYS} days`} sub="$0 today, cancel any time" cells={PLAN_ORDER.map((p) => `Free · ${trialCredits(p).toLocaleString("en-US")} cr`)} fit={fit} />}
+            <Row label="Businesses" sub="Brands, locations or clients" cells={SALE_PLANS.map(() => "∞ Unlimited")} fit={fit} accent />
+            <Row label="Credits / month" sub="One shared pool" cells={SALE_PLANS.map((p) => PLANS[p].credits.toLocaleString("en-US"))} fit={fit} />
+            {trial && <Row label={`First ${TRIAL_DAYS} days`} sub="$0 today, cancel any time" cells={SALE_PLANS.map((p) => `Free · ${trialCredits(p).toLocaleString("en-US")} cr`)} fit={fit} />}
             <Row
               label="Left after your setup"
               sub={`Your setup uses ${need.toLocaleString("en-US")}`}
-              cells={PLAN_ORDER.map((p) => {
+              cells={SALE_PLANS.map((p) => {
                 const left = PLANS[p].credits - need;
                 return left >= 0 ? left.toLocaleString("en-US") : "Not enough";
               })}
@@ -175,7 +175,7 @@ export function PlanTable({ value, current, trial, onInterval, onPick, busy }: {
             {onPick && (
               <tr>
                 <td />
-                {PLAN_ORDER.map((p) => (
+                {SALE_PLANS.map((p) => (
                   <td key={p} className={`rounded-b-2xl px-2 pt-3 pb-4 ${p === fit ? "bg-accent/[.08]" : ""}`}>
                     <button
                       onClick={() => onPick(p)}
@@ -227,7 +227,7 @@ function Row({ label, sub, cells, fit, accent, last }: { label: string; sub: str
         <span className="text-xs text-muted">{sub}</span>
       </td>
       {cells.map((c, i) => {
-        const p = PLAN_ORDER[i];
+        const p = SALE_PLANS[i];
         return (
           <td key={p} className={`border-t border-line px-2 py-4 font-semibold tabular-nums ${p === fit ? "bg-accent/[.08]" : ""} ${last && p === fit ? "rounded-b-2xl" : ""} ${accent ? "text-accent" : c === "Not enough" ? "text-faint font-normal" : ""}`}>
             {c}

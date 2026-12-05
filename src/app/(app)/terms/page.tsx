@@ -29,6 +29,10 @@ export default function TermsPage() {
       <ul>
         <li>Paid plans are billed in advance, monthly or yearly, per location, through Stripe, and renew until you cancel.</li>
         <li>You can cancel any time in the billing portal. You keep access until the end of the period you paid for.</li>
+        <li>Every paid plan starts with a 3-day free trial. We check your card with a small hold that is released straight away. Cancel before the trial ends and you pay nothing.</li>
+        <li>
+          <b>90-day money-back guarantee.</b> If your organic traffic doesn&rsquo;t grow within 90 days of your first payment, email us and we&rsquo;ll refund what you paid, in full.
+        </li>
         <li>We will tell you before any price change applies to you.</li>
       </ul>
 

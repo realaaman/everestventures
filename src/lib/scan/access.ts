@@ -61,7 +61,7 @@ export async function scanCharge(r: Requester, business: Business, placeId?: str
   if (tier === "free" && (locationId || (await orgLocationCount(r.orgId)) >= PLAN_LOCATIONS.free)) {
     return {
       response: NextResponse.json(
-        { error: "Free accounts include one scan. Start a 7-day free trial to keep tracking, with unlimited businesses.", needCredits: true, upgrade: true, buyUrl: "/plans" },
+        { error: "Free accounts include one scan. Start a 3-day free trial to keep tracking, with unlimited businesses.", needCredits: true, upgrade: true, buyUrl: "/plans" },
         { status: 402 },
       ),
     };

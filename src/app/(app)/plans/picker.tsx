@@ -57,6 +57,15 @@ export function PlansPicker() {
             Start {TRIAL_DAYS}-day free trial · {p.name} ${price}/mo
           </Link>
           <p className="mt-3 text-center text-sm text-muted">$0 today · cancel any time before day {TRIAL_DAYS} and pay nothing</p>
+          <p className="mt-5 flex items-start gap-2.5 rounded-2xl bg-white/70 p-4 text-sm text-muted">
+            <svg viewBox="0 0 24 24" className="mt-0.5 size-5 shrink-0 text-good" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z" />
+              <path d="m8.5 12 2.5 2.5 4.5-5" />
+            </svg>
+            <span>
+              <b className="text-ink">90-day money-back guarantee.</b> If your organic traffic doesn&rsquo;t grow within 90 days, you get a full refund.
+            </span>
+          </p>
         </div>
       </section>
       <section

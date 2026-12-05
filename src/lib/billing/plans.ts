@@ -5,6 +5,8 @@ export type Interval = "month" | "year";
 // they include: a monthly pool of credits, where 1 credit = one answer from one AI
 // (a question asked on one platform, once). Annual ≈ 2 months free.
 export const PLAN_ORDER: PaidPlan[] = ["starter", "pro", "growth", "agency"];
+/** The plans on sale: three. Agency is no longer sold but still works for anyone already on it. */
+export const SALE_PLANS: PaidPlan[] = ["starter", "pro", "growth"];
 
 export const PLANS: Record<PaidPlan, { name: string; month: number; year: number; credits: number; blurb: string; features: string[] }> = {
   starter: {
@@ -17,19 +19,19 @@ export const PLANS: Record<PaidPlan, { name: string; month: number; year: number
   },
   pro: {
     name: "Pro",
-    month: 149,
-    year: 124,
+    month: 129,
+    year: 108,
     credits: 5_000,
     blurb: "Track daily and get fixed for you.",
     features: ["5,000 credits a month", "Everything in Starter", "Website on your own domain", "20 SEO & AI answer pages a month", "Weekly Google review & hours sync"],
   },
   growth: {
     name: "Growth",
-    month: 299,
-    year: 249,
-    credits: 12_000,
+    month: 399,
+    year: 333,
+    credits: 20_000,
     blurb: "Several businesses, checked often.",
-    features: ["12,000 credits a month", "Everything in Pro", "40 SEO & AI answer pages a month", "FAQ re-tuned to what customers ask AI", "No Visibloom badge · priority support"],
+    features: ["20,000 credits a month", "Everything in Pro", "40 SEO & AI answer pages a month", "FAQ re-tuned to what customers ask AI", "No Visibloom badge · priority support"],
   },
   agency: {
     name: "Agency",
@@ -42,6 +44,7 @@ export const PLANS: Record<PaidPlan, { name: string; month: number; year: number
 };
 
 export const isPaidPlan = (p: unknown): p is PaidPlan => typeof p === "string" && (PLAN_ORDER as string[]).includes(p);
+export const isSalePlan = (p: unknown): p is PaidPlan => typeof p === "string" && (SALE_PLANS as string[]).includes(p);
 export const planRank = (p: string | null | undefined) => (isPaidPlan(p) ? PLAN_ORDER.indexOf(p) + 1 : 0);
 
 /** What one charge costs: a month, or a full year up front. */
@@ -54,10 +57,10 @@ export const STARTER_CREDITS = 0;
 /** How many businesses each plan covers (paid plans: unlimited). */
 export const PLAN_LOCATIONS = { free: 1, starter: 10_000, pro: 10_000, growth: 10_000, agency: 10_000 } as const;
 /** Credits included each month (yearly plans get 12 months' worth up front). */
-export const PLAN_CREDITS: Record<PaidPlan, number> = { starter: 1_500, pro: 5_000, growth: 12_000, agency: 30_000 };
+export const PLAN_CREDITS: Record<PaidPlan, number> = { starter: 1_500, pro: 5_000, growth: 20_000, agency: 30_000 };
 
-/** Free trial: card saved today, first charge after this many days, with a week's worth of credits. */
-export const TRIAL_DAYS = 7;
+/** Free trial: card saved today, first charge after this many days, with that many days' worth of credits. */
+export const TRIAL_DAYS = 3;
 export const trialCredits = (plan: PaidPlan) => Math.round((PLAN_CREDITS[plan] * TRIAL_DAYS) / 30 / 10) * 10;
 /** A small hold that proves the card works; released straight away. */
 export const TRIAL_HOLD = 1;
@@ -91,5 +94,5 @@ export const scanCredits = (questions: number, engines: number) => Math.max(1, q
 export const monthlyCredits = (o: { questions: number; engines: number; businesses: number; everyDays: number }) =>
   scanCredits(o.questions, o.engines) * Math.max(1, o.businesses) * checksPerMonth(o.everyDays);
 
-/** The smallest plan whose pool covers this need (Agency if none does). */
-export const planFor = (credits: number): PaidPlan => PLAN_ORDER.find((p) => PLAN_CREDITS[p] >= credits) ?? "agency";
+/** The smallest plan on sale whose pool covers this need (the biggest if none does). */
+export const planFor = (credits: number): PaidPlan => SALE_PLANS.find((p) => PLAN_CREDITS[p] >= credits) ?? SALE_PLANS[SALE_PLANS.length - 1];

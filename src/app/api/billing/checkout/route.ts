@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AnetError, isBillingConfigured } from "@/lib/billing/authorize-net";
-import { CREDIT_PACKS, isPaidPlan, type PackId } from "@/lib/billing/plans";
+import { CREDIT_PACKS, isSalePlan, type PackId } from "@/lib/billing/plans";
 import { startCheckout, startPackCheckout } from "@/lib/billing/service";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (!isPaidPlan(body.plan)) return NextResponse.json({ error: "Pick a plan." }, { status: 400 });
+  if (!isSalePlan(body.plan)) return NextResponse.json({ error: "Pick a plan." }, { status: 400 });
   const plan = body.plan;
   // RLS: only the user's own org comes back.
   const { data: m } = await supabase.from("org_members").select("org_id").eq("user_id", userId).limit(1).maybeSingle();

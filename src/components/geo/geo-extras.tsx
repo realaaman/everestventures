@@ -18,7 +18,7 @@ export function GeoWaitExtras() {
             <p className="mt-3 max-w-[54ch] text-white/70">Visibloom tracks your prompts on every major AI engine, then does the fixing for you: answer pages, listings, FAQ content and a fast, AI-readable website built from your reviews.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/plans" className="inline-flex h-12 items-center rounded-full bg-accent px-6 font-semibold hover:bg-accent2">
-                Start your 7-day free trial
+                Start your 3-day free trial
               </Link>
               <Link href="/report/sample" className="inline-flex h-12 items-center rounded-full bg-white/10 px-6 font-semibold hover:bg-white/20">
                 See a full sample report
