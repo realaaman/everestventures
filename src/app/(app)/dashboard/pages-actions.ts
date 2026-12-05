@@ -67,12 +67,12 @@ export async function setAutopublish(locationId: string, on: boolean): Promise<R
 }
 
 async function pageAllowance(locationId: string) {
-  const { locationPlan, pagesThisMonth } = await import("@/lib/sites/drafts");
-  const { SITE_TIERS } = await import("@/lib/sites/tiers");
+  const { locationPlan } = await import("@/lib/sites/drafts");
   const plan = await locationPlan(locationId);
-  const limit = plan ? SITE_TIERS[plan.tier].pagesPerMonth : 0;
-  const used = await pagesThisMonth(locationId);
-  return { limit, used };
+  if (!plan) return { limit: 0, used: 0 };
+  const { allowance, usage } = await import("@/lib/billing/usage");
+  const [a, u] = await Promise.all([allowance(plan.orgId), usage(plan.orgId)]);
+  return { limit: a.articles, used: u.articles };
 }
 
 /** Step 1 of a page the owner asks for: the questions we need answered. */
@@ -83,7 +83,7 @@ export async function startOwnerPage(locationId: string, topic: string): Promise
   const { aiConfigured } = await import("@/lib/sites/ai");
   if (!aiConfigured()) return { ok: false, error: "Page writing isn't switched on yet." };
   const { limit, used } = await pageAllowance(locationId);
-  if (used >= limit) return { ok: false, error: limit ? `You've used this month's ${limit} pages. More pages come with a bigger plan.` : "Writing pages comes with a paid plan." };
+  if (used >= limit) return { ok: false, error: limit ? `You've used this month's ${limit} articles. Add 30 more from Billing, or move to a bigger plan.` : "Writing pages comes with a paid plan." };
   const { locationFacts } = await import("@/lib/sites/store");
   const facts = await locationFacts(locationId);
   if (!facts) return { ok: false, error: "Run a scan first, so we know the business." };
@@ -103,7 +103,7 @@ export async function writeOwnerPage(locationId: string, topic: string, answers:
   if (!l || t.length < 4) return { ok: false, error: "Tell us what the page should be about." };
   const notes = (Array.isArray(answers) ? answers : []).slice(0, 8).map((x) => ({ q: clip(x.q, 300), a: clip(x.a, 1200) }));
   const { limit, used } = await pageAllowance(locationId);
-  if (used >= limit) return { ok: false, error: `You've used this month's ${limit} pages.` };
+  if (used >= limit) return { ok: false, error: `You've used this month's ${limit} articles.` };
   const { locationFacts } = await import("@/lib/sites/store");
   const facts = await locationFacts(locationId);
   if (!facts) return { ok: false, error: "Run a scan first, so we know the business." };

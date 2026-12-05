@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ENGINE_LABELS, type EngineId } from "@/lib/scan/types";
+import { PricingEditor } from "./pricing-editor";
 import { card } from "./executive";
 
 type User = { id: string; email: string; createdAt: string; lastSignIn: string | null; orgId: string | null; credits: number; locations: { name: string; plan: string }[] };
@@ -52,6 +53,7 @@ export function AdminView() {
 
   return (
     <div className="space-y-5">
+      <PricingEditor />
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={`${card} p-6`}>
           <h2 className="font-display text-lg font-bold">Send credits or a plan</h2>
@@ -62,10 +64,10 @@ export function AdminView() {
             <button onClick={send} disabled={!email || !amount || !!busy} className="h-11 rounded-xl bg-accent px-4 text-sm font-bold text-white disabled:opacity-50">{busy === "credits" ? "Sending…" : "Send credits"}</button>
             <span className="mx-1 self-center text-muted">or</span>
             <select className={field} value={plan} onChange={(e) => setPlan(e.target.value)}>
-              <option value="starter">Starter (1,500 credits/mo)</option>
-              <option value="pro">Pro (5,000 credits/mo)</option>
-              <option value="growth">Growth (20,000 credits/mo)</option>
-              <option value="agency">Agency (30,000 credits/mo, no longer sold)</option>
+              <option value="starter">Starter</option>
+              <option value="pro">Pro</option>
+              <option value="growth">Growth</option>
+              <option value="agency">Agency (legacy, Growth limits)</option>
               <option value="free">Back to Free</option>
             </select>
             <button onClick={comp} disabled={!email || !!busy} className="h-11 rounded-xl bg-ink px-4 text-sm font-bold text-white disabled:opacity-50">{busy === "plan" ? "Saving…" : "Set plan"}</button>

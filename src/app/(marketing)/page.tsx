@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import Script from "next/script";
+import { getPricing } from "@/lib/billing/pricing";
+import { pricingHtml } from "@/components/landing/pricing-html";
 import "@/components/landing/landing.css";
 import "@/components/landing/film.css";
 import "@/components/landing/lively.css";
@@ -16,10 +18,12 @@ const read = (f: string) =>
 const withBooking = (html: string) => html.replace("{{BOOK_URL}}", "/book");
 const markup = withBooking(read("markup.html").replace("<!--FILM-->", read("film.html") + read("sample-report.html")));
 
-export default function Home() {
+export default async function Home() {
+  // Pricing comes from the live pricing settings (admin-editable).
+  const html = markup.replace("<!--PRICING-->", pricingHtml(await getPricing()));
   return (
     <>
-      <div dangerouslySetInnerHTML={{ __html: markup }} />
+      <div dangerouslySetInnerHTML={{ __html: html }} />
       <Script src="/landing.js" strategy="afterInteractive" />
       <Script src="/ad-film.js" strategy="afterInteractive" />
       <Script src="/lively.js" strategy="afterInteractive" />

@@ -74,12 +74,18 @@ export async function autopilotPages(o: {
   livePages: TopicPage[];
   queue: string[];
 }): Promise<{ pages: TopicPage[]; queue: string[]; note?: string }> {
-  const T = SITE_TIERS[o.tier];
-  if (!aiConfigured() || T.pagesPerMonth <= 0) return { pages: [], queue: o.queue };
-  const used = await pagesThisMonth(o.locationId);
+  if (!aiConfigured() || o.tier === "free") return { pages: [], queue: o.queue };
+  // Articles are an account-wide monthly allowance (plan + add-ons).
+  const lp = await locationPlan(o.locationId);
+  if (!lp) return { pages: [], queue: o.queue };
+  const { allowance, usage } = await import("@/lib/billing/usage");
+  const [a, u] = await Promise.all([allowance(lp.orgId), usage(lp.orgId)]);
+  const T = { pagesPerMonth: a.articles };
+  if (T.pagesPerMonth <= 0) return { pages: [], queue: o.queue };
+  const used = u.articles;
   const { count: pending } = await supabaseAdmin().from("page_drafts").select("id", { count: "exact", head: true }).eq("location_id", o.locationId).eq("status", "pending");
   if ((pending ?? 0) >= MAX_PENDING) return { pages: [], queue: o.queue, note: `${pending} pages are waiting for your approval, so no new ones were drafted` };
-  const due = Math.min(T.pagesPerMonth - used, Math.max(1, Math.ceil(T.pagesPerMonth / 25)), 3);
+  const due = Math.min(T.pagesPerMonth - used, Math.max(1, Math.ceil(T.pagesPerMonth / 25)), 5);
   if (due <= 0) return { pages: [], queue: o.queue };
 
   const covered = await coveredPrompts(o.locationId, o.livePages);

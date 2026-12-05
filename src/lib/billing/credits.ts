@@ -4,7 +4,7 @@ import { STARTER_CREDITS } from "./plans";
 
 export class InsufficientCredits extends Error {
   constructor(public need: number, public have: number) {
-    super(`Not enough credits: this needs ${need} and you have ${have}.`);
+    super("You’ve reached this month’s AI usage on your plan. Upgrade your plan to keep going.");
   }
 }
 

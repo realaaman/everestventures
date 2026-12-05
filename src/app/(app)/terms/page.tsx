@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Terms of Service · Visibloom" };
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="December 4, 2026">
+    <LegalPage title="Terms of Service" updated="December 5, 2026">
       <p>These terms cover your use of Visibloom. By creating an account or running a scan you agree to them. Questions: <Contact />.</p>
 
       <h2>Your account</h2>
@@ -29,9 +29,19 @@ export default function TermsPage() {
       <ul>
         <li>Paid plans are billed in advance, monthly or yearly, per location, through Stripe, and renew until you cancel.</li>
         <li>You can cancel any time in the billing portal. You keep access until the end of the period you paid for.</li>
-        <li>Every paid plan starts with a 3-day free trial. We check your card with a small hold that is released straight away. Cancel before the trial ends and you pay nothing.</li>
         <li>
-          <b>90-day money-back guarantee.</b> If your organic traffic doesn&rsquo;t grow within 90 days of your first payment, email us and we&rsquo;ll refund what you paid, in full.
+          Every paid plan starts with a 7-day free trial for new accounts. A payment method is required to start it. We check your card with a $1 hold that is released straight away.
+          Unless you cancel before the trial ends, your plan starts automatically and your card is charged the plan price, then again each month (or year) until you cancel. Trials have
+          reduced usage limits.
+        </li>
+        <li>Add-ons are billed monthly on top of your plan and renew until you cancel them. Cancelling your plan also stops its add-ons.</li>
+        <li>Plan allowances (articles, tracked AI prompts, authority credits) reset on a rolling 30-day basis and don&rsquo;t carry over.</li>
+        <li>
+          Authority credits are used for backlink opportunity discovery, publisher research, outreach preparation, and authority-building opportunities. They do not guarantee backlink
+          placements.
+        </li>
+        <li>
+          <b>90-Day Money-Back Guarantee.</b> Eligible customers are protected by our 90-day money-back guarantee, subject to our <a href="/refund-policy">refund policy</a>.
         </li>
         <li>We will tell you before any price change applies to you.</li>
       </ul>

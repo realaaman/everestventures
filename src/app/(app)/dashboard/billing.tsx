@@ -4,16 +4,27 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/app/logo";
 import { confetti, Reveal } from "@/components/app/motion";
-import { CoverageControls, PlanTable, type Coverage } from "@/components/billing/coverage";
-import { CREDIT_COSTS, CREDIT_PACKS, PLANS, TRIAL_DAYS, isPaidPlan, trialCredits, type PackId, type PaidPlan } from "@/lib/billing/plans";
-import type { EngineId } from "@/lib/scan/types";
+import { AUTHORITY_DISCLAIMER, GuaranteeNote, IntervalToggle, PricingCards, TrialNote, type SalePlan } from "@/components/billing/pricing-cards";
+import { TRIAL_DAYS, chargeFor, isPaidPlan, type Addon, type AddonId, type Interval, type PaidPlan } from "@/lib/billing/plans";
+import type { Allowance, Usage } from "@/lib/billing/usage";
 import { card } from "./executive";
 import type { Client } from "./types";
 
 type Sheet = { url: string; token: string; invoice: string; title: string; subtitle: string; amount: number; period: string; lines: readonly string[] };
 export type Credits = { balance: number; history: { delta: number; reason: string; created_at: string }[] };
 export type Sub = { location_id: string | null; plan: string; billing_interval: string | null; status: string; current_period_end: string | null; amount: number | null; trial_ends_at?: string | null };
-export type BillingSetup = { available: EngineId[]; trialOk: boolean; coverage: Coverage; want?: PaidPlan };
+export type ActiveAddon = { id: string; addon: AddonId; status: string; price: number; current_period_end: string | null };
+export type BillingSetup = {
+  trialOk: boolean;
+  want?: PaidPlan;
+  interval: Interval;
+  plans: SalePlan[];
+  addons: Addon[];
+  allowance: Allowance | null;
+  usage: Usage | null;
+  active: ActiveAddon[];
+  owner: boolean;
+};
 
 const STATUS: Record<string, [string, string]> = {
   trialing: ["Free trial", "bg-lilac text-ink"],
@@ -22,16 +33,16 @@ const STATUS: Record<string, [string, string]> = {
   suspended: ["Payment problem", "bg-bad/10 text-bad"],
 };
 
-export function BillingView({ clients, subs, checkout, ready, credits, setup }: { clients: Client[]; subs: Sub[]; checkout: string | null; ready: boolean; credits: Credits | null; setup: BillingSetup }) {
+export function BillingView({ clients, subs, checkout, ready, setup }: { clients: Client[]; subs: Sub[]; checkout: string | null; ready: boolean; setup: BillingSetup }) {
   const router = useRouter();
-  const [coverage, setCoverage] = useState<Coverage>(setup.coverage);
+  const [interval, setInterval] = useState<Interval>(setup.interval);
   const [busy, setBusy] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "bad" | "info"; text: string } | null>(checkout ? { tone: "info", text: "Confirming your payment…" } : null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
 
   const sub = subs.find((s) => STATUS[s.status]);
   const trial = setup.trialOk && !sub;
+  const planOf = (id: string | undefined | null) => setup.plans.find((p) => p.id === id)?.plan;
 
   // Confirm a payment on our side (it can take a few seconds to show up at Authorize.net).
   const confirmPayment = async (invoice: string, isStale: () => boolean = () => false) => {
@@ -40,7 +51,7 @@ export function BillingView({ clients, subs, checkout, ready, credits, setup }: 
         .then((x) => x.json() as Promise<{ status?: string; trial?: boolean }>)
         .catch(() => ({ status: "waiting" }) as { status?: string; trial?: boolean });
       if (r.status === "subscribed" || r.status === "completed") {
-        setMsg({ tone: "good", text: r.status === "completed" ? "Payment received. Your credits are added." : "You’re all set. Your plan is active and its credits are in your pool." });
+        setMsg({ tone: "good", text: r.status === "completed" ? "Payment received. Your add-on is active." : r.trial ? "Your free trial has started." : "You’re all set. Your plan is active." });
         confetti();
         router.replace("/dashboard?view=billing");
         router.refresh();
@@ -67,12 +78,6 @@ export function BillingView({ clients, subs, checkout, ready, credits, setup }: 
     };
   }, [checkout]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const saveCoverage = async () => {
-    const r = await fetch("/api/billing/coverage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ engines: coverage.engines, everyDays: coverage.everyDays }) }).catch(() => null);
-    if (r?.ok) setSaved(true);
-    return Boolean(r?.ok);
-  };
-
   const pay = async (key: string, body: object, summary: Omit<Sheet, "url" | "token" | "invoice">) => {
     setBusy(key);
     setMsg(null);
@@ -87,20 +92,21 @@ export function BillingView({ clients, subs, checkout, ready, credits, setup }: 
     setBusy(null);
   };
 
-  const choose = async (plan: PaidPlan) => {
-    if (clients.length) await saveCoverage();
-    const p = PLANS[plan];
-    const price = coverage.interval === "month" ? p.month : p.year * 12;
-    return pay(plan, { plan, interval: coverage.interval, trial, embedded: true }, {
+  const choose = async (id: PaidPlan, iv: Interval = interval) => {
+    const p = planOf(id);
+    if (!p) return;
+    const price = chargeFor(p, iv);
+    const per = iv === "month" ? "a month" : "a year";
+    return pay(id, { plan: id, interval: iv, trial, embedded: true }, {
       title: `${p.name} plan`,
-      subtitle: trial ? `${TRIAL_DAYS} days free, then $${price.toLocaleString("en-US")} ${coverage.interval === "month" ? "a month" : "a year"}` : "Unlimited businesses",
+      subtitle: trial ? `${TRIAL_DAYS} days free, then $${price.toLocaleString("en-US")} ${per}` : `$${price.toLocaleString("en-US")} ${per}`,
       amount: trial ? 0 : price,
-      period: trial ? "due today" : coverage.interval === "month" ? "per month" : "per year",
+      period: trial ? "due today" : iv === "month" ? "per month" : "per year",
       lines: [
-        `${p.credits.toLocaleString("en-US")} credits a month${trial ? ` (${trialCredits(plan).toLocaleString("en-US")} during the trial)` : ""}`,
-        "Unlimited businesses, every AI platform",
-        ...p.features.slice(2, 5),
-        ...(trial ? [`We check your card with a $1 hold, released straight away. Cancel before day ${TRIAL_DAYS} and you pay nothing.`] : sub ? ["Your current plan stops billing when this starts. Credits you have stay."] : []),
+        ...p.features.slice(0, 4),
+        ...(trial
+          ? [`A payment method is required. We check your card with a $1 hold, released straight away. Unless you cancel before day ${TRIAL_DAYS}, your card is charged $${price.toLocaleString("en-US")} ${per} automatically until you cancel.`]
+          : [`Renews automatically ${per} until you cancel.`, ...(sub ? ["Your current plan stops billing when this starts."] : [])]),
       ],
     });
   };
@@ -110,34 +116,41 @@ export function BillingView({ clients, subs, checkout, ready, credits, setup }: 
   useEffect(() => {
     if (!setup.want || opened.current || !ready || checkout) return;
     opened.current = true;
-    void choose(setup.want);
+    void choose(setup.want, setup.interval);
   }, [setup.want, ready, checkout]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const buy = (pack: PackId) => {
-    const p = CREDIT_PACKS.find((x) => x.id === pack)!;
-    return pay(pack, { pack, embedded: true }, {
-      title: `${p.credits.toLocaleString("en-US")} credits`,
-      subtitle: "One-off top up",
-      amount: p.price,
-      period: "one time",
-      lines: ["Credits never expire", `${p.credits.toLocaleString("en-US")} AI answers`, "Use them on any of your businesses"],
+  const buyAddon = (a: Addon) =>
+    pay(`addon:${a.id}`, { addon: a.id, embedded: true }, {
+      title: `${a.amount} ${a.label}`,
+      subtitle: "Monthly add-on",
+      amount: a.price,
+      period: "per month",
+      lines: [`Added to this month’s allowance as soon as you pay`, `Renews automatically each month at $${a.price} until you cancel`, "Cancel any time from Billing", ...(a.id === "authority" ? [AUTHORITY_DISCLAIMER] : [])],
     });
-  };
-  const cancel = async () => {
-    if (!confirm(sub?.status === "trialing" ? "Cancel your trial? You won’t be charged, and your plan ends when the trial does." : "Cancel your plan? You keep it until the end of the period you paid for.")) return;
-    setBusy("cancel");
-    const d = (await fetch("/api/billing/cancel", { method: "POST" })
+
+  const cancel = async (addon?: ActiveAddon) => {
+    const q = addon
+      ? "Stop this add-on? Nothing more will be charged, and it stays until the end of the month you paid for."
+      : sub?.status === "trialing"
+        ? "Cancel your trial? You won’t be charged, and your plan ends when the trial does."
+        : "Cancel your plan? You keep it until the end of the period you paid for. Any add-ons stop too.";
+    if (!confirm(q)) return;
+    setBusy(addon ? `cancel:${addon.id}` : "cancel");
+    const d = (await fetch("/api/billing/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(addon ? { addon: addon.id } : {}) })
       .then((x) => x.json())
       .catch(() => ({ error: "Couldn’t cancel just now." }))) as { ok?: boolean; error?: string };
     setBusy(null);
     if (d.ok) {
-      setMsg({ tone: "info", text: "Cancelled. Nothing more will be charged. You keep your plan until the end of the period." });
+      setMsg({ tone: "info", text: "Cancelled. Nothing more will be charged." });
       router.refresh();
     } else setMsg({ tone: "bad", text: d.error ?? "Couldn’t cancel just now." });
   };
 
   const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "—");
-  const plan = sub && isPaidPlan(sub.plan) ? PLANS[sub.plan] : null;
+  const plan = sub && isPaidPlan(sub.plan) ? planOf(sub.plan) ?? { name: sub.plan === "agency" ? "Agency" : sub.plan } : null;
+  const a = setup.allowance;
+  const u = setup.usage;
+  const paidActive = sub?.status === "active";
 
   return (
     <div className="space-y-6">
@@ -161,152 +174,131 @@ export function BillingView({ clients, subs, checkout, ready, credits, setup }: 
       )}
       {!ready && <p className="rounded-2xl bg-cream2 px-5 py-4 text-sm text-muted">Payments aren&rsquo;t switched on yet. Plans can be chosen once Authorize.net is connected.</p>}
 
-      {/* Your plan */}
-      <Reveal className={`${card} grid gap-6 p-6 sm:p-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]`}>
+      {/* Your plan + this month's usage */}
+      <Reveal className={`${card} grid gap-6 p-6 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]`}>
         <div>
           <p className="text-xs font-bold tracking-[.14em] text-muted uppercase">Your plan</p>
           <p className="mt-2 flex flex-wrap items-center gap-3 font-display text-3xl font-bold">
-            {plan?.name ?? "Free"}
+            {plan?.name ?? "No plan yet"}
             {sub && <span className={`rounded-full px-3 py-1 font-body text-xs font-semibold ${STATUS[sub.status][1]}`}>{STATUS[sub.status][0]}</span>}
           </p>
           <p className="mt-2 text-[15px] text-muted">
             {!sub
               ? trial
-                ? `Your first scan is free. Start a ${TRIAL_DAYS}-day free trial to track every business automatically.`
-                : "Your first scan is free. Pick a plan to keep tracking."
+                ? `Your first scan is free. Start a ${TRIAL_DAYS}-day free trial to keep growing.`
+                : "Your first scan is free. Pick a plan to keep growing."
               : sub.status === "trialing"
-                ? `Trial ends ${date(sub.trial_ends_at ?? sub.current_period_end)}. Then $${Number(sub.amount ?? 0).toLocaleString("en-US")} ${sub.billing_interval === "year" ? "a year" : "a month"}, unless you cancel.`
+                ? `Trial ends ${date(sub.trial_ends_at ?? sub.current_period_end)}. Then $${Number(sub.amount ?? 0).toLocaleString("en-US")} ${sub.billing_interval === "year" ? "a year" : "a month"}, charged automatically unless you cancel first.`
                 : sub.status === "canceling"
                   ? `Ends ${date(sub.current_period_end)}. No more charges.`
                   : `$${Number(sub.amount ?? 0).toLocaleString("en-US")} ${sub.billing_interval === "year" ? "a year" : "a month"} · renews ${date(sub.current_period_end)}`}
           </p>
           <p className="mt-1 text-sm text-muted">
-            {clients.length} business{clients.length === 1 ? "" : "es"} · unlimited on every paid plan
+            {clients.length} of {a?.businesses ?? 1} business{(a?.businesses ?? 1) === 1 ? "" : "es"}
           </p>
-          {sub && (sub.status === "active" || sub.status === "trialing" || sub.status === "suspended") && (
-            <button onClick={cancel} disabled={busy === "cancel"} className="mt-4 rounded-full border border-line px-4 py-2 text-sm font-semibold text-muted hover:border-bad/40 hover:text-bad disabled:opacity-50">
+          {sub && setup.owner && (sub.status === "active" || sub.status === "trialing" || sub.status === "suspended") && (
+            <button onClick={() => cancel()} disabled={busy === "cancel"} className="mt-4 rounded-full border border-line px-4 py-2 text-sm font-semibold text-muted hover:border-bad/40 hover:text-bad disabled:opacity-50">
               {busy === "cancel" ? "Cancelling…" : sub.status === "trialing" ? "Cancel trial" : "Cancel plan"}
             </button>
           )}
         </div>
-        {credits && (
+        {a && u && a.tier !== "free" && (
           <div className="rounded-2xl bg-gradient-to-br from-[#FFF1E6] to-[#FFE2CC] p-5">
-            <p className="text-xs font-bold tracking-[.14em] text-accent uppercase">Credit pool</p>
-            <p className="mt-1 font-display text-[44px] leading-none font-bold tabular-nums">{credits.balance.toLocaleString("en-US")}</p>
-            <p className="mt-1 text-sm text-muted">credits left · 1 credit = one answer from one AI</p>
-            {plan && (
-              <>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/70">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (credits.balance / plan.credits) * 100)}%` }} />
-                </div>
-                <p className="mt-1.5 text-xs text-muted">{plan.credits.toLocaleString("en-US")} added each month</p>
-              </>
-            )}
+            <p className="text-xs font-bold tracking-[.14em] text-accent uppercase">Last 30 days{a.trial ? " · trial limits" : ""}</p>
+            <div className="mt-3 space-y-3.5">
+              <Meter label="SEO articles" used={u.articles} of={a.articles} />
+              <Meter label="Tracked AI prompts" used={u.prompts} of={a.prompts} />
+              <Meter label="Authority credits" used={u.authority} of={a.authority} />
+              <Meter label="Keyword searches" used={u.keywordSearches} of={a.keywordSearches} />
+            </div>
           </div>
         )}
       </Reveal>
 
-      {/* Coverage → plan */}
+      {/* Plans */}
       <Reveal className={`${card} p-6 sm:p-7`}>
-        <h2 className="font-display text-[26px] font-bold">Choose your AI coverage</h2>
-        <p className="mt-1 text-[15px] text-muted">More platforms, more questions and more frequent checks use more credits. We&rsquo;ll recommend the plan that fits.</p>
-        <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <CoverageControls
-              value={coverage}
-              onChange={(c) => {
-                setCoverage(c);
-                setSaved(false);
-              }}
-              available={setup.available}
-            />
-            {clients.length > 0 && (
-              <button onClick={saveCoverage} disabled={saved} className="mt-3 h-11 w-full rounded-full border border-line bg-white text-sm font-semibold hover:border-ink/30 disabled:text-good">
-                {saved ? "✓ Saved for all your businesses" : "Save as my tracking settings"}
-              </button>
-            )}
+            <h2 className="font-display text-[26px] font-bold">{sub ? "Change plan" : "Choose your plan"}</h2>
+            <p className="mt-1 text-[15px] text-muted">Get discovered on Google, recommended by AI, and attract more customers.</p>
           </div>
-          <PlanTable value={coverage} current={sub?.plan} trial={trial} onInterval={(interval) => setCoverage({ ...coverage, interval })} onPick={ready ? (p) => void choose(p) : undefined} busy={busy} />
+          <IntervalToggle value={interval} onChange={setInterval} />
+        </div>
+        <div className="mt-8">
+          <PricingCards plans={setup.plans} interval={interval} current={sub?.billing_interval === interval ? sub?.plan : null} trial={trial} busy={busy} onPick={ready && setup.owner ? (p) => void choose(p) : undefined} />
+        </div>
+        <div className="mt-6 grid gap-3">
+          {trial && <TrialNote days={TRIAL_DAYS} />}
+          <GuaranteeNote className="bg-cream2" />
         </div>
       </Reveal>
 
-      {credits && <CreditsCard credits={credits} ready={ready} busy={busy} onBuy={buy} />}
+      {/* Add-ons */}
+      <Reveal className={`${card} p-6 sm:p-7`}>
+        <h2 className="font-display text-[22px] font-bold">Add-ons</h2>
+        <p className="mt-1 text-sm text-muted">Need more this month? Add to any plan. Billed monthly, cancel any time.</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          {setup.addons.map((x) => (
+            <div key={x.id} className="flex flex-col rounded-2xl border border-line bg-white p-5">
+              <b className="font-display text-2xl tabular-nums">{x.amount}</b>
+              <span className="text-sm text-muted">{x.label}</span>
+              <span className="mt-3 font-display text-lg font-bold">
+                ${x.price}
+                <span className="text-sm font-normal text-muted">/month</span>
+              </span>
+              <button
+                onClick={() => void buyAddon(x)}
+                disabled={!ready || !paidActive || !setup.owner || Boolean(busy)}
+                className="mt-4 h-10 rounded-full bg-ink text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+              >
+                {busy === `addon:${x.id}` ? "Opening…" : "Add"}
+              </button>
+            </div>
+          ))}
+        </div>
+        {!paidActive && <p className="mt-3 text-xs text-muted">{sub?.status === "trialing" ? "Add-ons can be added once your trial ends and your plan is active." : "Add-ons go on top of an active plan."}</p>}
+        {setup.active.length > 0 && (
+          <ul className="mt-5 divide-y divide-line/70 rounded-2xl border border-line text-sm">
+            {setup.active.map((x) => {
+              const def = setup.addons.find((d) => d.id === x.addon);
+              return (
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <span>
+                    <b>{def ? `${def.amount} ${def.label}` : x.addon}</b>
+                    <span className="ml-2 text-muted">
+                      ${Number(x.price)}/month · {x.status === "canceling" ? `ends ${date(x.current_period_end)}` : `renews ${date(x.current_period_end)}`}
+                    </span>
+                  </span>
+                  {x.status === "active" && setup.owner && (
+                    <button onClick={() => void cancel(x)} disabled={busy === `cancel:${x.id}`} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted hover:border-bad/40 hover:text-bad">
+                      {busy === `cancel:${x.id}` ? "Stopping…" : "Stop"}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="mt-4 text-xs text-muted">{AUTHORITY_DISCLAIMER}</p>
+      </Reveal>
     </div>
   );
 }
 
-const REASON: Record<string, string> = {
-  starter: "Welcome credits",
-  trial: "Free trial credits",
-  tracking: "Scheduled AI check",
-  plan: "Plan credits",
-  renewal: "Monthly plan credits",
-  pack: "Credit pack",
-  scan: "AI visibility scan",
-  rescan: "Re-scan",
-  new_business: "Added a business",
-  refund: "Refund (scan didn’t finish)",
-  content: "AI content",
-  gift: "Gift from Visibloom",
-  adjustment: "Adjustment",
-  site_rewrite: "Website rewrite",
-  ai_edit: "AI website edit",
-  answer_page: "AI answer page",
-};
-
-function CreditsCard({ credits, ready, busy, onBuy }: { credits: Credits; ready: boolean; busy: string | null; onBuy: (p: PackId) => void }) {
+function Meter({ label, used, of }: { label: string; used: number; of: number }) {
+  const pct = of ? Math.min(100, (used / of) * 100) : 0;
   return (
-    <Reveal className={`${card} overflow-hidden`}>
-      <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-        <div className="relative bg-gradient-to-br from-[#FFF1E6] to-[#FFE2CC] p-6 sm:p-7">
-          <p className="text-xs font-bold tracking-[.16em] text-accent uppercase">What credits buy</p>
-          <ul className="mt-4 space-y-2 text-sm">
-            <li className="flex justify-between gap-3"><span>One question on one AI</span><b>1 credit</b></li>
-            <li className="flex justify-between gap-3"><span>A check of 10 questions on 5 AIs</span><b>50 credits</b></li>
-            <li className="flex justify-between gap-3"><span>AI answer page for your site</span><b>{CREDIT_COSTS.answerPage} credits</b></li>
-            <li className="flex justify-between gap-3"><span>Website rewrite</span><b>{CREDIT_COSTS.siteRewrite} credits</b></li>
-            <li className="flex justify-between gap-3 text-muted"><span>Your first scan</span><b className="text-good">free</b></li>
-          </ul>
-        </div>
-        <div className="p-6 sm:p-7">
-          <h2 className="font-display text-[22px] font-bold">Top up</h2>
-          <p className="mt-1 text-sm text-muted">One-off purchase. Credits never expire.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {CREDIT_PACKS.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => onBuy(p.id)}
-                disabled={!ready || !!busy}
-                className={`relative rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:hover:translate-y-0 ${"popular" in p && p.popular ? "border-accent/50 bg-[#FFF7F1]" : "border-line bg-white"}`}
-              >
-                {"popular" in p && p.popular && <span className="absolute -top-2.5 right-3 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-white">Best value</span>}
-                <b className="block font-display text-2xl tabular-nums">{p.credits.toLocaleString("en-US")}</b>
-                <span className="text-xs text-muted">credits</span>
-                <span className="mt-3 block font-display text-lg font-bold">${p.price}</span>
-                <span className="text-xs text-faint">{((p.price / p.credits) * 100).toFixed(1)}¢ per credit</span>
-                <span className="mt-3 block text-sm font-semibold text-accent">{busy === p.id ? "Opening…" : "Buy →"}</span>
-              </button>
-            ))}
-          </div>
-          {credits.history.length > 0 && (
-            <>
-              <p className="mt-6 text-xs font-bold tracking-wider text-muted uppercase">Recent activity</p>
-              <ul className="mt-2 divide-y divide-line/70 text-sm">
-                {credits.history.slice(0, 6).map((h, i) => (
-                  <li key={i} className="flex items-center justify-between gap-3 py-2">
-                    <span className="truncate">{REASON[h.reason] ?? h.reason}</span>
-                    <span className="flex shrink-0 items-center gap-3">
-                      <span className="text-xs text-faint">{new Date(h.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-                      <b className={`tabular-nums ${h.delta > 0 ? "text-good" : "text-ink"}`}>{h.delta > 0 ? `+${h.delta}` : h.delta}</b>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
+    <div>
+      <p className="flex justify-between text-sm">
+        <span>{label}</span>
+        <b className="tabular-nums">
+          {used.toLocaleString("en-US")} / {of.toLocaleString("en-US")}
+        </b>
+      </p>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/70">
+        <div className={`h-full rounded-full ${pct >= 100 ? "bg-bad" : "bg-accent"}`} style={{ width: `${pct}%` }} />
       </div>
-    </Reveal>
+    </div>
   );
 }
 

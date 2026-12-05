@@ -35,6 +35,7 @@ export function SiteFooter() {
         { href: "/#faq", label: "Help" },
         { href: "/privacy", label: "Privacy" },
         { href: "/terms", label: "Terms" },
+        { href: "/refund-policy", label: "Refund policy" },
         { href: "/login", label: "Sign in" },
       ],
     ],

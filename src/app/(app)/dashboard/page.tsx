@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/env";
 import { exampleAnswer } from "@/lib/scan/store";
 import type { Business, EngineId, ScanReport } from "@/lib/scan/types";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { isBillingConfigured } from "@/lib/billing/authorize-net";
 import { creditBalance, creditHistory, ensureStarterCredits } from "@/lib/billing/credits";
 import { isAdminEmail } from "@/lib/admin";
@@ -20,9 +20,8 @@ import { setFixStatus } from "./actions";
 import type { EngineIssue } from "./types";
 import type { WebsiteData } from "./website";
 import type { BillingSetup, Sub } from "./billing";
-import { enginesForScan } from "@/lib/scan/engines";
 import { trialAvailable } from "@/lib/billing/service";
-import { CADENCES, DEFAULT_CADENCE, isPaidPlan } from "@/lib/billing/plans";
+import { SALE_PLANS, isSalePlan } from "@/lib/billing/plans";
 import { DashboardShell } from "./dashboard-shell";
 import { buildBrief, type Brief } from "@/lib/brief";
 import { summarizeTraffic, type Traffic, type ViewRow } from "@/lib/traffic";
@@ -131,15 +130,15 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
   if (loc) {
     const { data: drafts, error: draftsError } = await supabase.from("page_drafts").select("id, source, status, page, created_at").eq("location_id", loc.id).neq("status", "rejected").order("created_at", { ascending: false }).limit(200);
     const { data: flag } = await supabase.from("locations").select("autopublish_pages").eq("id", loc.id).maybeSingle();
-    const month = Date.now() - 30 * 86_400_000;
-    const { count: used } = draftsError ? { count: 0 } : await supabase.from("page_drafts").select("id", { count: "exact", head: true }).eq("location_id", loc.id).gte("created_at", new Date(month).toISOString());
+    const { allowance, usage } = await import("@/lib/billing/usage");
+    const [allow, use] = org?.id ? await Promise.all([allowance(org.id), usage(org.id)]) : [null, null];
     const site = website?.site;
     pages = {
       ready: !draftsError,
       drafts: (drafts ?? []) as PagesData["drafts"],
       autopublish: Boolean((flag as { autopublish_pages?: boolean } | null)?.autopublish_pages),
-      limit: SITE_TIERS[tierOf(loc.plan)].pagesPerMonth,
-      used: used ?? 0,
+      limit: allow?.articles ?? SITE_TIERS[tierOf(loc.plan)].pagesPerMonth,
+      used: use?.articles ?? 0,
       siteUrl: site?.published ? website?.url ?? null : null,
       business: loc.name,
     };
@@ -163,23 +162,23 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
     if (balance !== null) credits = { balance, history: await creditHistory(org.id) };
   }
 
-  // Coverage: what this account tracks now, or what the pricing page sent over.
-  const available = enginesForScan().engines.map((e) => e.id);
-  const { data: tracking } = org?.id ? await supabase.from("locations").select("track_every_days, engines").eq("org_id", org.id).limit(1).maybeSingle() : { data: null };
-  const num = (v: string | undefined, lo: number, hi: number) => (v && /^\d+$/.test(v) ? Math.min(hi, Math.max(lo, Number(v))) : undefined);
-  const askedEngines = params.e?.split(",").filter((x): x is EngineId => (available as string[]).includes(x));
-  const savedEngines = (tracking?.engines as EngineId[] | null)?.filter((x) => available.includes(x));
+  // Billing: live pricing, what the account may use and has used, and its add-ons.
+  const { getPricing } = await import("@/lib/billing/pricing");
+  const { allowance, usage } = await import("@/lib/billing/usage");
+  const pricing = await getPricing();
+  const [billAllow, billUse, addonRows] = org?.id
+    ? await Promise.all([allowance(org.id).catch(() => null), usage(org.id).catch(() => null), supabaseAdmin().from("plan_addons").select("id, addon, status, price, current_period_end").eq("org_id", org.id).neq("status", "canceled").order("created_at")])
+    : [null, null, { data: null }];
   const setup: BillingSetup = {
-    available,
     trialOk: org?.id ? await trialAvailable(org.id).catch(() => false) : false,
-    want: isPaidPlan(params.plan) ? params.plan : undefined,
-    coverage: {
-      engines: askedEngines?.length ? askedEngines : savedEngines?.length ? savedEngines : available,
-      questions: num(params.q, 3, 200) ?? Math.max(10, scans.length ? 10 : 10),
-      businesses: num(params.b, 1, 100) ?? Math.max(1, locations.length),
-      everyDays: CADENCES.find((c) => String(c.days) === params.d)?.days ?? (tracking?.track_every_days as number | null) ?? DEFAULT_CADENCE,
-      interval: params.i === "year" ? "year" : "month",
-    },
+    want: isSalePlan(params.plan) ? params.plan : undefined,
+    interval: params.i === "year" ? "year" : "month",
+    plans: SALE_PLANS.map((id) => ({ id, plan: pricing.plans[id] })),
+    addons: pricing.addons,
+    allowance: billAllow,
+    usage: billUse,
+    active: ((addonRows as { data: unknown }).data ?? []) as BillingSetup["active"],
+    owner: role === "owner",
   };
 
   // Website traffic (the last 8 weeks) and today's brief for the selected business.

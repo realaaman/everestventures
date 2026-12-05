@@ -5,7 +5,8 @@ import { siteUrl } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { cancelSubscription, createSubscription, hostedPageUrl, hostedPaymentToken, recentTransactions, transactionDetails, voidTransaction, type TxDetails } from "./authorize-net";
 import { grantCredits } from "./credits";
-import { CREDIT_PACKS, PLAN_CREDITS, PLANS, TRIAL_DAYS, TRIAL_HOLD, chargeFor, trialCredits, type Interval, type PackId, type PaidPlan } from "./plans";
+import { CREDIT_PACKS, PLAN_CREDITS, TRIAL_DAYS, TRIAL_HOLD, chargeFor, isSalePlan, trialCredits, type AddonId, type Interval, type PackId, type PaidPlan } from "./plans";
+import { getPricing } from "./pricing";
 
 const PAID_TX = new Set(["capturedPendingSettlement", "settledSuccessfully"]);
 const HELD_TX = new Set(["authorizedPendingCapture", "voided"]); // a trial's card check
@@ -30,14 +31,17 @@ export async function trialAvailable(orgId: string) {
 export async function startCheckout(o: { orgId: string; userId: string; email: string | null; plan: PaidPlan; interval: Interval; trial?: boolean; embedded?: boolean }) {
   const db = supabaseAdmin();
   const { data: live } = await db.from("subscriptions").select("plan, billing_interval").eq("org_id", o.orgId).in("status", LIVE_STATUSES).limit(1).maybeSingle();
-  if (live?.plan === o.plan && live.billing_interval === o.interval) return { error: `You’re already on ${PLANS[o.plan].name}.` } as const;
+  const { plans } = await getPricing();
+  const p = plans[o.plan];
+  if (!isSalePlan(o.plan)) return { error: "That plan isn’t available." } as const;
+  if (live?.plan === o.plan && live.billing_interval === o.interval) return { error: `You’re already on ${p.name}.` } as const;
   const trial = Boolean(o.trial) && !live && (await trialAvailable(o.orgId));
   const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`; // 12 chars: fits on one line of the payment page
-  const charge = chargeFor(o.plan, o.interval);
+  const charge = chargeFor(p, o.interval);
   const amount = trial ? TRIAL_HOLD : charge;
   await db.from("billing_checkouts").insert({ invoice, org_id: o.orgId, user_id: o.userId, plan: o.plan, billing_interval: o.interval, amount, charge_amount: charge, trial });
   const back = `${siteUrl()}/billing/cancel`;
-  const name = `Visibloom ${PLANS[o.plan].name} ${o.interval === "month" ? "monthly" : "yearly"}`;
+  const name = `Visibloom ${p.name} ${o.interval === "month" ? "monthly" : "yearly"}`;
   const token = await hostedPaymentToken({
     amount,
     invoice,
@@ -68,6 +72,33 @@ export async function startPackCheckout(o: { orgId: string; userId: string; emai
     cancelUrl: back,
     saveCard: false,
     button: "Pay now",
+    communicatorUrl: o.embedded ? `${siteUrl()}/anet/communicator.html` : undefined,
+  });
+  return { token, url: hostedPageUrl(), invoice } as const;
+}
+
+/**
+ * A monthly add-on on top of a plan: the first month is charged now and the
+ * card is saved, then it renews monthly as its own subscription.
+ */
+export async function startAddonCheckout(o: { orgId: string; userId: string; email: string | null; addon: AddonId; embedded?: boolean }) {
+  const db = supabaseAdmin();
+  const { data: live } = await db.from("subscriptions").select("status").eq("org_id", o.orgId).in("status", ["active", "trialing"]).limit(1).maybeSingle();
+  if (!live) return { error: "Add-ons go on top of a plan. Pick a plan first." } as const;
+  if (live.status === "trialing") return { error: "Add-ons can be added once your free trial ends and your plan is active." } as const;
+  const a = (await getPricing()).addons.find((x) => x.id === o.addon);
+  if (!a) return { error: "Unknown add-on." } as const;
+  const invoice = `VB${randomBytes(5).toString("hex").toUpperCase()}`;
+  const { error } = await db.from("billing_checkouts").insert({ invoice, kind: "addon", addon: a.id, org_id: o.orgId, user_id: o.userId, amount: a.price, charge_amount: a.price });
+  if (error) return { error: /addon/.test(error.message) ? "Add-ons aren’t switched on yet." : "Couldn’t start checkout." } as const;
+  const token = await hostedPaymentToken({
+    amount: a.price,
+    invoice,
+    description: `Visibloom add-on: ${a.amount} ${a.label}, ${a.price} USD a month`,
+    email: o.email,
+    returnUrl: `${siteUrl()}/billing/return/${invoice}`,
+    cancelUrl: `${siteUrl()}/billing/cancel`,
+    button: "Add to my plan",
     communicatorUrl: o.embedded ? `${siteUrl()}/anet/communicator.html` : undefined,
   });
   return { token, url: hostedPageUrl(), invoice } as const;
@@ -113,6 +144,7 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
 
   const profileId = tx.profile?.customerProfileId;
   const paymentProfileId = tx.profile?.customerPaymentProfileId;
+  if (co.kind === "addon") return completeAddon(co, tx, profileId, paymentProfileId);
   if (!profileId || !paymentProfileId) {
     await db.from("billing_checkouts").update({ status: "failed", trans_id: tx.transId, error: "no saved card profile" }).eq("id", co.id);
     console.error(`checkout ${invoice}: paid but no customer profile was created`);
@@ -124,6 +156,7 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
   if (!claimed?.length) return { status: "processing" as const };
 
   const plan = co.plan as PaidPlan;
+  const planName = (await getPricing()).plans[plan]?.name ?? plan;
   const interval = co.billing_interval as Interval;
   const months = interval === "year" ? 12 : 1;
   const trial = Boolean(co.trial);
@@ -136,12 +169,12 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
   const { data: old } = await db.from("subscriptions").select("id, subscription_ref").eq("org_id", co.org_id).in("status", LIVE_STATUSES);
   try {
     const subscriptionId = await createSubscription({
-      name: `Visibloom ${PLANS[plan].name}`,
+      name: `Visibloom ${planName}`,
       months,
       startDate: firstCharge,
       amount: charge,
       invoice,
-      description: `Visibloom ${PLANS[plan].name} ${interval === "month" ? "monthly" : "yearly"}`,
+      description: `Visibloom ${planName} ${interval === "month" ? "monthly" : "yearly"}`,
       customerProfileId: profileId,
       customerPaymentProfileId: paymentProfileId,
     });
@@ -176,13 +209,59 @@ export async function completeCheckout(by: { invoice?: string; tx?: TxDetails })
   }
 }
 
+type CheckoutRow = Record<string, unknown> & { id: string; org_id: string; invoice: string; addon: AddonId; amount: number };
+
+async function completeAddon(co: CheckoutRow, tx: TxDetails, profileId?: string, paymentProfileId?: string) {
+  const db = supabaseAdmin();
+  const { data: claimed } = await db.from("billing_checkouts").update({ status: "processing", trans_id: tx.transId }).eq("id", co.id).eq("status", "pending").select("id");
+  if (!claimed?.length) return { status: "processing" as const };
+  const price = Number(co.amount);
+  const next = addMonths(new Date(), 1);
+  let subscriptionId: string | null = null;
+  let error: string | null = null;
+  if (profileId && paymentProfileId) {
+    try {
+      subscriptionId = await createSubscription({
+        name: "Visibloom add-on",
+        months: 1,
+        startDate: next,
+        amount: price,
+        invoice: co.invoice,
+        description: `Visibloom add-on (${co.addon})`,
+        customerProfileId: profileId,
+        customerPaymentProfileId: paymentProfileId,
+      });
+    } catch (e) {
+      error = String(e).slice(0, 500);
+      console.error(`add-on ${co.invoice}: subscription create failed`, e);
+    }
+  } else error = "no saved card profile";
+  // Paid: the add-on applies now either way; a missing renewal is flagged for follow-up.
+  await db.from("plan_addons").insert({ org_id: co.org_id, addon: co.addon, quantity: 1, status: "active", price, invoice: co.invoice, current_period_end: next, subscription_ref: subscriptionId });
+  await db.from("billing_checkouts").update({ status: error ? "needs_attention" : "completed", error, subscription_ref: subscriptionId, completed_at: new Date().toISOString() }).eq("id", co.id);
+  return { status: "completed" as const };
+}
+
+/** Owner stops an add-on: no more charges, it stays until the paid month ends. */
+export async function cancelAddon(orgId: string, id: string) {
+  const db = supabaseAdmin();
+  const { data: a } = await db.from("plan_addons").select("id, subscription_ref, status").eq("org_id", orgId).eq("id", id).maybeSingle();
+  if (!a || a.status !== "active") return { error: "That add-on isn’t active." };
+  if (a.subscription_ref) await cancelSubscription(a.subscription_ref as string);
+  await db.from("plan_addons").update({ status: "canceling" }).eq("id", a.id);
+  return { ok: true as const };
+}
+
 /** A recurring charge went through: push the paid-through date forward. */
 export async function recordRenewal(tx: TxDetails) {
   const id = tx.subscription?.id;
   if (!id) return;
   const db = supabaseAdmin();
   const { data: sub } = await db.from("subscriptions").select("id, org_id, plan, billing_interval, status").eq("subscription_ref", String(id)).maybeSingle();
-  if (!sub) return;
+  if (!sub) {
+    await db.from("plan_addons").update({ current_period_end: addMonths(new Date(), 1) }).eq("subscription_ref", String(id)).in("status", ["active", "canceling"]);
+    return;
+  }
   const months = sub.billing_interval === "year" ? 12 : 1;
   await grantCredits(sub.org_id as string, (PLAN_CREDITS[sub.plan as PaidPlan] ?? 0) * months, "renewal", `renew:${tx.transId}`);
   await db
@@ -195,7 +274,10 @@ export async function recordRenewal(tx: TxDetails) {
 export async function subscriptionEvent(subscriptionRef: string, event: string) {
   const db = supabaseAdmin();
   const { data: sub } = await db.from("subscriptions").select("id, org_id, location_id, status").eq("subscription_ref", subscriptionRef).maybeSingle();
-  if (!sub) return;
+  if (!sub) {
+    if (/terminated|expired|suspended/.test(event)) await db.from("plan_addons").update({ status: "canceled" }).eq("subscription_ref", subscriptionRef).neq("status", "canceled");
+    return;
+  }
   const status = event.endsWith("suspended") ? "suspended" : event.endsWith("cancelled") && sub.status === "canceling" ? "canceling" : event.endsWith("cancelled") || event.endsWith("terminated") || event.endsWith("expired") ? "ended" : null;
   if (!status) return;
   await db.from("subscriptions").update({ status, updated_at: new Date().toISOString() }).eq("id", sub.id);
@@ -214,6 +296,9 @@ export async function cancelPlan(orgId: string) {
     await db.from("subscriptions").update({ status: sub.status }).eq("id", sub.id);
     throw e;
   }
+  // Add-ons only make sense with a plan: stop them too (they run out with their paid month).
+  const { data: addons } = await db.from("plan_addons").select("id").eq("org_id", orgId).eq("status", "active");
+  for (const a of addons ?? []) await cancelAddon(orgId, a.id as string).catch((e) => console.error("add-on cancel failed", e));
   return { ok: true };
 }
 
@@ -230,5 +315,6 @@ export async function expirePlans() {
     await db.from("subscriptions").update({ status: "ended", updated_at: now }).eq("id", s.id);
     await applyOrgPlans(s.org_id as string);
   }
-  return { ended: done?.length ?? 0 };
+  const { data: addons } = await db.from("plan_addons").update({ status: "canceled" }).eq("status", "canceling").lt("current_period_end", now.slice(0, 10)).select("id");
+  return { ended: done?.length ?? 0, addonsEnded: addons?.length ?? 0 };
 }

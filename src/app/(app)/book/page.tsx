@@ -23,7 +23,13 @@ export default function BookPage() {
         <div aria-hidden className="pointer-events-none absolute -top-40 -right-40 size-[520px] rounded-full bg-accent/10 blur-3xl" />
         <div className="relative mx-auto max-w-[1040px] px-5 py-10 sm:py-16">
           <BookingFlow />
-          <p className="mt-6 text-center text-sm text-muted">90-day money-back guarantee. If your organic traffic doesn’t grow within 90 days, you get a full refund.</p>
+          <p className="mt-6 text-center text-sm text-muted">
+            90-Day Money-Back Guarantee. Eligible customers are protected, subject to our{" "}
+            <a href="/refund-policy" className="underline">
+              refund policy
+            </a>
+            .
+          </p>
         </div>
       </main>
     </div>

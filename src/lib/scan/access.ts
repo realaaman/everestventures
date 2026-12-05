@@ -49,8 +49,8 @@ export async function overDailyLimit(r: Requester) {
 
 /**
  * Whether this account may scan this business, and where it goes. Paid plans
- * cover unlimited businesses and pay per answer from their credit pool (see
- * `scanCost`); a free account gets one scan of one business.
+ * cover as many businesses as the plan allows (Growth: several) and use the
+ * internal AI pool (see `scanCost`); a free account gets one scan of one business.
  */
 export async function scanCharge(r: Requester, business: Business, placeId?: string): Promise<{ locationId?: string; tier: OrgTier; engines?: string[] } | { response: NextResponse }> {
   if (!r.orgId || !r.paying) return { tier: "free" };
@@ -61,10 +61,22 @@ export async function scanCharge(r: Requester, business: Business, placeId?: str
   if (tier === "free" && (locationId || (await orgLocationCount(r.orgId)) >= PLAN_LOCATIONS.free)) {
     return {
       response: NextResponse.json(
-        { error: "Free accounts include one scan. Start a 3-day free trial to keep tracking, with unlimited businesses.", needCredits: true, upgrade: true, buyUrl: "/plans" },
+        { error: "Free accounts include one scan. Start a 7-day free trial to keep tracking.", needCredits: true, upgrade: true, buyUrl: "/plans" },
         { status: 402 },
       ),
     };
+  }
+  if (!locationId) {
+    const { allowance } = await import("@/lib/billing/usage");
+    const a = await allowance(r.orgId);
+    if ((await orgLocationCount(r.orgId)) >= a.businesses) {
+      return {
+        response: NextResponse.json(
+          { error: `Your plan covers ${a.businesses} business${a.businesses === 1 ? "" : "es"}. Growth lets you manage several businesses from one account.`, upgrade: true, buyUrl: "/plans" },
+          { status: 402 },
+        ),
+      };
+    }
   }
   return { locationId, tier, engines };
 }
@@ -83,7 +95,7 @@ async function locationEngines(locationId: string) {
 
 export function noCredits(need: number, have: number) {
   return NextResponse.json(
-    { error: `This scan needs ${need.toLocaleString()} credits and you have ${have.toLocaleString()}. Add credits or move to a bigger plan to keep scanning.`, needCredits: true, buyUrl: "/plans" },
+    { error: "You’ve reached this month’s AI checks on your plan. Upgrade your plan to keep scanning.", needCredits: true, buyUrl: "/plans", need, have },
     { status: 402 },
   );
 }

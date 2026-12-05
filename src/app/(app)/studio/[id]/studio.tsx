@@ -399,7 +399,7 @@ export function Studio({ initial, url, canPublish, credits: startCredits, aiCost
             <div className={`absolute top-5 left-1/2 z-30 flex max-w-[min(560px,90%)] -translate-x-1/2 items-center gap-3 rounded-2xl px-4 py-3 text-[13.5px] font-medium shadow-[0_20px_50px_-20px_rgba(21,19,15,.6)] ${toast.tone === "bad" ? "bg-bad text-white" : toast.tone === "ai" ? "bg-ink text-white" : "bg-good text-white"}`} role="status">
               {toast.tone === "ai" && <span className="text-accent" aria-hidden>✦</span>}
               <span>{toast.text}</span>
-              {toast.billing && <Link href="/dashboard?view=billing" className="shrink-0 underline">Get credits</Link>}
+              {toast.billing && <Link href="/dashboard?view=billing" className="shrink-0 underline">See plans</Link>}
               {toast.undo && (
                 <button onClick={() => (undo(), setToast(null))} className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-[12.5px] font-bold hover:bg-white/25">Undo</button>
               )}
@@ -696,7 +696,7 @@ function PagesPanel({ siteId, pages, current, onOpen, onPages, onToast }: { site
         <button onClick={write} disabled={busy || q.trim().length < 8} className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[13px] font-bold text-white disabled:opacity-40">
           {busy ? <><Spinner /> Writing the page…</> : "✦ Write it with AI"}
         </button>
-        <p className="mt-2 text-[11.5px] leading-snug text-muted">Built from your real reviews and details. Your plan includes some each month; extra pages use credits.</p>
+        <p className="mt-2 text-[11.5px] leading-snug text-muted">Built from your real reviews and details. Included in your plan each month.</p>
       </div>
     </>
   );
@@ -928,7 +928,7 @@ function CanvasHint() {
 
 /* ================================================================ AI bar */
 
-function AiBar({ busy, section, onAsk, credits, cost }: { busy: boolean; section: Sel; onAsk: (t: string) => Promise<boolean>; credits: number | null; cost: number }) {
+function AiBar({ busy, section, onAsk }: { busy: boolean; section: Sel; onAsk: (t: string) => Promise<boolean>; credits?: number | null; cost?: number }) {
   const [text, setText] = useState("");
   const ideas = ["Make the whole site sound friendlier", "Write it for families with kids", "Add a FAQ about parking", "Make it sound more premium"];
   const go = async (t: string) => {
@@ -948,7 +948,7 @@ function AiBar({ busy, section, onAsk, credits, cost }: { busy: boolean; section
             className="h-10 min-w-0 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-white/45"
             aria-label="Ask AI to change your site"
           />
-          <span className="hidden text-[11px] text-white/45 sm:block">{cost} credits{credits !== null ? ` · ${credits.toLocaleString("en-US")} left` : ""}</span>
+          
           <button onClick={() => go(text)} disabled={busy || !text.trim()} className="h-10 shrink-0 rounded-xl bg-white px-4 text-[13px] font-bold text-ink disabled:opacity-30">Go</button>
         </div>
         {!busy && !text && !section && (

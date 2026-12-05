@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSubscription, hostedPaymentToken, transactionDetails, verifyWebhook } from "@/lib/billing/authorize-net";
-import { chargeFor } from "@/lib/billing/plans";
+import { PLANS, chargeFor, perMonthYearly } from "@/lib/billing/plans";
 
 const ok = (extra: object) => new Response("﻿" + JSON.stringify({ ...extra, messages: { resultCode: "Ok", message: [{ code: "I00001", text: "Successful." }] } }));
 
@@ -48,8 +48,11 @@ describe("authorize.net client", () => {
   });
 
   it("prices per period", () => {
-    expect(chargeFor("pro", "month")).toBe(149);
-    expect(chargeFor("pro", "year")).toBe(1488);
-    expect(chargeFor("growth", "year")).toBe(2988);
+    expect(chargeFor(PLANS.starter, "month")).toBe(49);
+    expect(chargeFor(PLANS.pro, "month")).toBe(99);
+    expect(chargeFor(PLANS.pro, "year")).toBe(990);
+    expect(chargeFor(PLANS.growth, "month")).toBe(249);
+    expect(chargeFor(PLANS.growth, "year")).toBe(2490);
+    expect(perMonthYearly(PLANS.starter)).toBe(40.83);
   });
 });

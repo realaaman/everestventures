@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { TopicPage } from "@/lib/sites/types";
 import { approveDraft, rejectDraft, saveDraft, setAutopublish, startOwnerPage, writeOwnerPage } from "./pages-actions";
 
@@ -114,6 +114,14 @@ function OwnerPage({ locationId, left }: { locationId: string; left: number }) {
   const router = useRouter();
   const [topic, setTopic] = useState("");
   const [qs, setQs] = useState<string[] | null>(null);
+  // A topic handed over from the growth tools ("Write an article").
+  useEffect(() => {
+    const t = sessionStorage.getItem("vb-topic");
+    if (!t) return;
+    sessionStorage.removeItem("vb-topic");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the browser
+    setTopic(t.slice(0, 160));
+  }, []);
   const [answers, setAnswers] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();

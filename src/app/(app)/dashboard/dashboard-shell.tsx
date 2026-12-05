@@ -18,6 +18,7 @@ import { EmptyState, FixBoard, HistoryCard, LocationView } from "./location-view
 import type { Client, DashFix, DashScan, EngineIssue } from "./types";
 import { AdminView } from "./admin";
 import { CalendarView } from "./calendar";
+import { GrowthView } from "./growth";
 import { WebsiteView, type WebsiteData } from "./website";
 import { ENGINE_LABELS } from "@/lib/scan/types";
 
@@ -69,6 +70,7 @@ const VIEWS: Record<string, { eyebrow: string; title?: string }> = {
   billing: { eyebrow: "Settings", title: "Billing & plans" },
   website: { eyebrow: "Website" },
   pages: { eyebrow: "SEO autopilot", title: "SEO pages" },
+  growth: { eyebrow: "Growth tools", title: "Keywords, backlinks & Google profile" },
   admin: { eyebrow: "Visibloom team", title: "Admin" },
   calendar: { eyebrow: "Visibloom team", title: "Calendar" },
 };
@@ -90,6 +92,7 @@ export function DashboardShell(p: Props) {
         { id: "competitors", label: "Competitors", icon: <IconPeople /> },
         { id: "recommendations", label: "Recommendations", icon: <IconBulb /> },
         { id: "website", label: "Website", icon: <IconGlobe /> },
+        { id: "growth", label: "Growth tools", icon: <IconBulb /> },
         { id: "pages", label: "SEO pages", icon: <IconDoc />, badge: p.pages?.drafts.filter((d) => d.status === "pending").length || undefined, tone: "accent" },
       ],
     },
@@ -180,7 +183,7 @@ export function DashboardShell(p: Props) {
                 </svg>
               </label>
             )}
-            {(view === "visibility" || view === "website") && p.locations.length > 1 && <LocationPicker {...p} view={view} />}
+            {(view === "visibility" || view === "website" || view === "growth") && p.locations.length > 1 && <LocationPicker {...p} view={view} />}
           </div>
 
           {(view === "overview" || view === "visibility") && p.engineIssues.length > 0 && <EngineIssues issues={p.engineIssues} admin={p.admin} />}
@@ -228,10 +231,12 @@ export function DashboardShell(p: Props) {
             ) : (
               <EmptyState />
             )
+          ) : view === "growth" ? (
+            p.selected ? <GrowthView key={p.selected.id} locationId={p.selected.id} business={p.selected.name} /> : <EmptyState />
           ) : view === "pages" ? (
             p.pages && p.selected ? <PagesView key={p.selected.id} data={p.pages} locationId={p.selected.id} /> : <EmptyState />
           ) : view === "billing" ? (
-            <BillingView clients={p.clients} subs={p.subs} checkout={p.checkout} ready={p.billingReady} credits={p.credits} setup={p.billingSetup} />
+            <BillingView clients={p.clients} subs={p.subs} checkout={p.checkout} ready={p.billingReady} setup={p.billingSetup} />
           ) : (
             <TasksView clients={p.clients} />
           )}
@@ -361,7 +366,7 @@ function LocationPicker({ locations, selected, view }: Props) {
 
 /* ----------------------------------------------------------------- top bar */
 
-function TopBar({ name, email, role, clients, selected, scans, view, credits, onMenu, onSearch }: Props & { onMenu: () => void; onSearch: () => void }) {
+function TopBar({ name, email, role, clients, selected, scans, view, credits, admin, onMenu, onSearch }: Props & { onMenu: () => void; onSearch: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState<"bell" | "me" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -450,8 +455,8 @@ function TopBar({ name, email, role, clients, selected, scans, view, credits, on
             </button>
           )}
 
-          {credits && (
-            <Link href="/dashboard?view=billing" className={`${card} flex h-12 items-center gap-2 rounded-2xl px-3.5 text-sm font-semibold hover:border-accent/40`} title="Credits">
+          {credits && admin && (
+            <Link href="/dashboard?view=billing" className={`${card} flex h-12 items-center gap-2 rounded-2xl px-3.5 text-sm font-semibold hover:border-accent/40`} title="Internal AI usage pool (team only)">
               <svg viewBox="0 0 24 24" className="size-5 text-accent" fill="currentColor" aria-hidden>
                 <path d="M13 2 4.5 13.2h6.3L9.6 22 19.5 9.8h-6.6Z" />
               </svg>

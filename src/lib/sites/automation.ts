@@ -235,7 +235,8 @@ export async function dueTracking(limit: number) {
   return (data ?? [])
     .map((l) => {
       // The owner's chosen cadence, else the plan's default.
-      const every = (l.track_every_days as number | null) ?? SITE_TIERS[tierOf(l.plan as string)].trackEveryDays ?? 30;
+      // Weekly on every plan (an owner can choose less often, never more).
+      const every = Math.max(7, (l.track_every_days as number | null) ?? SITE_TIERS[tierOf(l.plan as string)].trackEveryDays ?? 7);
       const scans = (l.scans as { created_at: string; status: string }[]) ?? [];
       const busy = scans.some((s) => s.status === "queued" || s.status === "running");
       const last = scans.map((s) => s.created_at).sort().pop();
@@ -257,7 +258,9 @@ export async function trackLocation(locationId: string, orgId: string) {
   let business = facts.business;
   if (business.placeId && placesConfigured()) business = { ...(await businessProvider().details(business.placeId).catch(() => business)), services: business.services, site: business.site, competitors: business.competitors, description: business.description, audience: business.audience };
   const { data: loc } = await supabaseAdmin().from("locations").select("engines").eq("id", locationId).maybeSingle();
-  const plan = planScan(business, { runs: 1, maxPrompts: 12, prompts: (await previousPrompts(locationId)) ?? undefined, engines: (loc?.engines as string[] | null) ?? undefined });
+  const { promptsPerBusiness } = await import("@/lib/billing/usage");
+  const maxPrompts = (await promptsPerBusiness(orgId)) || 12;
+  const plan = planScan(business, { runs: 1, maxPrompts, prompts: (await previousPrompts(locationId)) ?? undefined, engines: (loc?.engines as string[] | null) ?? undefined });
   const cost = scanCredits(plan.prompts.length, plan.engines.length);
   if (((await creditBalance(orgId)) ?? 0) < cost) {
     console.warn(`tracking ${locationId}: skipped, needs ${cost} credits`);

@@ -1,66 +1,185 @@
 export type PaidPlan = "starter" | "pro" | "growth" | "agency";
 export type Interval = "month" | "year";
 
-// One plan per account, unlimited businesses. Plans differ by how much AI coverage
-// they include: a monthly pool of credits, where 1 credit = one answer from one AI
-// (a question asked on one platform, once). Annual ≈ 2 months free.
+/*
+ * Pricing v2: three plans, sold by what they deliver (articles, tracked AI
+ * prompts, authority credits), not by AI answer credits. These are the
+ * defaults; the team can override prices, allowances and feature lists from
+ * the admin dashboard (see ./pricing.ts), so read live values through
+ * getPricing() on the server and pass them down.
+ *
+ * Agency is no longer sold; anyone already on it keeps Growth's allowances.
+ */
 export const PLAN_ORDER: PaidPlan[] = ["starter", "pro", "growth", "agency"];
-/** The plans on sale: three. Agency is no longer sold but still works for anyone already on it. */
+/** The plans on sale. */
 export const SALE_PLANS: PaidPlan[] = ["starter", "pro", "growth"];
 
-export const PLANS: Record<PaidPlan, { name: string; month: number; year: number; credits: number; blurb: string; features: string[] }> = {
+export type Plan = {
+  name: string;
+  month: number;     // monthly price
+  yearTotal: number; // yearly price, paid up front
+  for: string;       // who it's for
+  button: string;
+  popular?: boolean;
+  articles: number;  // SEO articles a month (whole account)
+  prompts: number;   // AI prompts tracked every week (whole account)
+  authority: number; // authority credits a month
+  businesses: number;
+  features: string[];
+};
+
+export const PLANS: Record<PaidPlan, Plan> = {
   starter: {
     name: "Starter",
     month: 49,
-    year: 41,
-    credits: 1_500,
-    blurb: "See where you stand and track it weekly.",
-    features: ["1,500 credits a month", "Unlimited businesses", "Every AI platform", "Review-built website (Visibloom address)", "1 AI answer page a month", "Competitor & source tracking"],
+    yearTotal: 490,
+    for: "Small businesses looking to improve their online visibility and attract more customers.",
+    button: "Get Started",
+    articles: 15,
+    prompts: 25,
+    authority: 25,
+    businesses: 1,
+    features: [
+      "15 SEO-optimized articles per month",
+      "25 tracked AI prompts",
+      "Weekly AI visibility tracking",
+      "25 monthly authority credits",
+      "Automated article publishing",
+      "AI-powered keyword research",
+      "Competitor analysis",
+      "Technical SEO optimization",
+      "Professional website builder",
+      "Custom domain connectivity",
+      "Google Business Profile optimization",
+      "Customer review management",
+      "AI review response generator",
+      "Google review link and QR code generator",
+      "AI brand mention tracking",
+      "Basic business growth reports",
+      "Email support",
+    ],
   },
   pro: {
     name: "Pro",
-    month: 129,
-    year: 108,
-    credits: 5_000,
-    blurb: "Track daily and get fixed for you.",
-    features: ["5,000 credits a month", "Everything in Starter", "Website on your own domain", "20 SEO & AI answer pages a month", "Weekly Google review & hours sync"],
+    month: 99,
+    yearTotal: 990,
+    for: "Businesses looking to dominate their market and automate their online growth.",
+    button: "Start Growing My Business",
+    popular: true,
+    articles: 40,
+    prompts: 80,
+    authority: 100,
+    businesses: 1,
+    features: [
+      "40 SEO-optimized articles per month",
+      "80 tracked AI prompts",
+      "Weekly AI visibility tracking",
+      "100 monthly authority credits",
+      "Backlink opportunity discovery",
+      "Automated article publishing",
+      "Advanced AI keyword research",
+      "Advanced competitor analysis",
+      "Technical SEO optimization",
+      "Professional website builder",
+      "Custom domain connectivity",
+      "Google Business Profile optimization",
+      "Advanced customer review management",
+      "AI review response generator",
+      "Google review link and QR code generator",
+      "AI brand mention tracking",
+      "Advanced AI citation tracking",
+      "Content gap analysis",
+      "Historical visibility tracking",
+      "Monthly business growth reports",
+      "Priority customer support",
+    ],
   },
   growth: {
     name: "Growth",
-    month: 399,
-    year: 333,
-    credits: 20_000,
-    blurb: "Several businesses, checked often.",
-    features: ["20,000 credits a month", "Everything in Pro", "40 SEO & AI answer pages a month", "FAQ re-tuned to what customers ask AI", "No Visibloom badge · priority support"],
+    month: 249,
+    yearTotal: 2490,
+    for: "Established businesses, multiple brands, and marketing agencies looking to scale.",
+    button: "Scale My Business",
+    articles: 120,
+    prompts: 300,
+    authority: 350,
+    businesses: 10,
+    features: [
+      "120 SEO-optimized articles per month",
+      "300 tracked AI prompts",
+      "Weekly AI visibility tracking",
+      "350 monthly authority credits",
+      "Everything included in Pro",
+      "Advanced backlink opportunity discovery",
+      "Multiple business management",
+      "Multiple website management",
+      "Advanced competitor intelligence",
+      "Advanced AI citation intelligence",
+      "Advanced keyword and content research",
+      "Agency dashboard access",
+      "White-label reports",
+      "Custom report branding",
+      "Advanced business growth analytics",
+      "Monthly strategy consultation",
+      "Priority customer support",
+    ],
   },
+  // Legacy, not sold: same allowances as Growth.
   agency: {
     name: "Agency",
-    month: 599,
-    year: 499,
-    credits: 30_000,
-    blurb: "For agencies and multi-location brands.",
-    features: ["30,000 credits a month", "Everything in Growth", "60 SEO & AI answer pages a month per business", "Client-ready reports", "Priority support"],
+    month: 249,
+    yearTotal: 2490,
+    for: "Legacy plan.",
+    button: "Scale My Business",
+    articles: 120,
+    prompts: 300,
+    authority: 350,
+    businesses: 10,
+    features: [],
   },
 };
+
+/** Monthly add-ons on top of any plan. */
+export type AddonId = "articles" | "prompts" | "authority";
+export type Addon = { id: AddonId; label: string; amount: number; price: number };
+export const ADDONS: Addon[] = [
+  { id: "articles", label: "additional SEO articles", amount: 30, price: 29 },
+  { id: "prompts", label: "additional tracked AI prompts", amount: 80, price: 29 },
+  { id: "authority", label: "additional authority credits", amount: 100, price: 29 },
+];
+export const isAddonId = (x: unknown): x is AddonId => x === "articles" || x === "prompts" || x === "authority";
+
+/** What each plan can use in the growth tools (keyword searches and depth). */
+export const TOOL_LIMITS: Record<PaidPlan, { keywordSearches: number; keywordRows: number; contentGap: boolean; whiteLabel: boolean; agencyDashboard: boolean }> = {
+  starter: { keywordSearches: 20, keywordRows: 50, contentGap: false, whiteLabel: false, agencyDashboard: false },
+  pro: { keywordSearches: 60, keywordRows: 200, contentGap: true, whiteLabel: false, agencyDashboard: false },
+  growth: { keywordSearches: 200, keywordRows: 500, contentGap: true, whiteLabel: true, agencyDashboard: true },
+  agency: { keywordSearches: 200, keywordRows: 500, contentGap: true, whiteLabel: true, agencyDashboard: true },
+};
+
+/** Authority credits each action uses. */
+export const AUTHORITY_COSTS = { discovery: 5, research: 1, outreach: 1 } as const;
 
 export const isPaidPlan = (p: unknown): p is PaidPlan => typeof p === "string" && (PLAN_ORDER as string[]).includes(p);
 export const isSalePlan = (p: unknown): p is PaidPlan => typeof p === "string" && (SALE_PLANS as string[]).includes(p);
 export const planRank = (p: string | null | undefined) => (isPaidPlan(p) ? PLAN_ORDER.indexOf(p) + 1 : 0);
 
 /** What one charge costs: a month, or a full year up front. */
-export const chargeFor = (plan: PaidPlan, interval: Interval) => (interval === "month" ? PLANS[plan].month : PLANS[plan].year * 12);
+export const chargeFor = (plan: Pick<Plan, "month" | "yearTotal">, interval: Interval) => (interval === "month" ? plan.month : plan.yearTotal);
+/** The yearly price per month, for display. */
+export const perMonthYearly = (plan: Pick<Plan, "yearTotal">) => Math.round((plan.yearTotal / 12) * 100) / 100;
 
 /* ------------------------------------------------------------- credits */
 
 /** Free accounts get their first scan only; more scans need a plan or credits. */
 export const STARTER_CREDITS = 0;
 /** How many businesses each plan covers (paid plans: unlimited). */
-export const PLAN_LOCATIONS = { free: 1, starter: 10_000, pro: 10_000, growth: 10_000, agency: 10_000 } as const;
-/** Credits included each month (yearly plans get 12 months' worth up front). */
+export const PLAN_LOCATIONS = { free: 1, starter: PLANS.starter.businesses, pro: PLANS.pro.businesses, growth: PLANS.growth.businesses, agency: PLANS.agency.businesses } as const;
+/** Internal AI usage pool per month (not shown to customers): covers tracking, re-checks and AI edits. Yearly plans get 12 months up front. */
 export const PLAN_CREDITS: Record<PaidPlan, number> = { starter: 1_500, pro: 5_000, growth: 20_000, agency: 30_000 };
 
 /** Free trial: card saved today, first charge after this many days, with that many days' worth of credits. */
-export const TRIAL_DAYS = 3;
+export const TRIAL_DAYS = 7;
 export const trialCredits = (plan: PaidPlan) => Math.round((PLAN_CREDITS[plan] * TRIAL_DAYS) / 30 / 10) * 10;
 /** A small hold that proves the card works; released straight away. */
 export const TRIAL_HOLD = 1;

@@ -22,11 +22,12 @@ document.querySelectorAll('.tab').forEach(function(t){
 
 // pricing toggle
 var billSwitch=document.getElementById('billSwitch'),annual=false;
-billSwitch.addEventListener('click',function(){
+if(billSwitch)billSwitch.addEventListener('click',function(){
   annual=!annual;billSwitch.classList.toggle('on',annual);
-  document.querySelectorAll('.price').forEach(function(p){
-    p.textContent='$'+p.getAttribute(annual?'data-a':'data-m');
-  });
+  var k=annual?'data-a':'data-m';
+  document.querySelectorAll('.price').forEach(function(p){p.textContent='$'+p.getAttribute(k)});
+  document.querySelectorAll('.pbill').forEach(function(p){p.innerHTML=p.getAttribute(k)});
+  document.querySelectorAll('.plan-cta').forEach(function(a){a.setAttribute('href',a.getAttribute(k))});
 });
 
 // hero scan simulation
