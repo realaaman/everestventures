@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { TOOL_PAGES, toolBySlug } from "@/lib/tools";
+import { freeAudit } from "@/lib/tools/pages/free-audit";
 
 // Share image (1200×630) for each free tool page: name, promise, brand.
 
@@ -11,12 +12,12 @@ const EXTRA: Record<string, { h1: string[]; lead: string }> = {
 };
 
 export function generateStaticParams() {
-  return [...TOOL_PAGES.map((t) => ({ slug: t.slug })), ...Object.keys(EXTRA).map((slug) => ({ slug }))];
+  return [...[...TOOL_PAGES, freeAudit].map((t) => ({ slug: t.slug })), ...Object.keys(EXTRA).map((slug) => ({ slug }))];
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug;
-  const t = EXTRA[slug] ?? toolBySlug(slug);
+  const t = EXTRA[slug] ?? toolBySlug(slug) ?? (slug === freeAudit.slug ? freeAudit : undefined);
   if (!t) return new Response("Not found", { status: 404 });
   return new ImageResponse(
     (
