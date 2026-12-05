@@ -27,8 +27,8 @@ export default function TermsPage() {
 
       <h2>Plans and billing</h2>
       <ul>
-        <li>Paid plans are billed in advance, monthly or yearly, per location, through Stripe, and renew until you cancel.</li>
-        <li>You can cancel any time in the billing portal. You keep access until the end of the period you paid for.</li>
+        <li>Paid plans are billed in advance, monthly or yearly, per account, through Authorize.net, and renew until you cancel. One plan covers the number of businesses it includes.</li>
+        <li>You can cancel any time from Billing in your dashboard. You keep access until the end of the period you paid for.</li>
         <li>
           Every paid plan starts with a 7-day free trial for new accounts. A payment method is required to start it. We check your card with a $1 hold that is released straight away.
           Unless you cancel before the trial ends, your plan starts automatically and your card is charged the plan price, then again each month (or year) until you cancel. Trials have
