@@ -369,7 +369,7 @@ function AboutStep({ engines, onPick, banner }: { engines: EngineId[]; onPick: (
 
   useEffect(() => {
     const query = q.trim();
-    if (query.length < 2) return;
+    if (query.length < 3) return;
     const id = ++seq.current;
     const t = setTimeout(async () => {
       setSearching(true);
@@ -387,7 +387,7 @@ function AboutStep({ engines, onPick, banner }: { engines: EngineId[]; onPick: (
       } finally {
         if (id === seq.current) setSearching(false);
       }
-    }, 350);
+    }, 700);
     return () => clearTimeout(t);
   }, [q]);
 

@@ -65,7 +65,7 @@ async function claudeResearchOn(b: Business, model: string): Promise<Finding> {
         {
           type: webSearchType(model),
           name: "web_search",
-          max_uses: 6,
+          max_uses: 3,
           ...(b.city ? { user_location: { type: "approximate" as const, city: b.city, region: b.region ?? null, country: b.country } } : {}),
         },
       ],

@@ -33,7 +33,7 @@ async function askOn(model: string, prompt: string, b: Parameters<Engine["ask"]>
           {
             type: webSearchType(model),
             name: "web_search",
-            max_uses: 3,
+            max_uses: 1,
             user_location: { type: "approximate", city: b.city || null, region: b.region ?? null, country: b.country },
           },
         ],
