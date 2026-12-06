@@ -12,6 +12,7 @@ import { sources, sovCalc } from "./pages/sources";
 import { comparison, landingPage, metaTags, promptIdeas } from "./pages/writers-b";
 import { llms } from "./pages/llms";
 import { contentScore, seoRoi, sitemapGen } from "./pages/batch3";
+import { localKeywords, localScore } from "./pages/batch4";
 import { readiness } from "./pages/readiness";
 import { robots } from "./pages/robots";
 import { schema } from "./pages/schema";
@@ -22,7 +23,7 @@ import { perplexity } from "./pages/perplexity";
 import type { ToolPage } from "./types";
 
 /** Every public free tool page, in the order they're listed. */
-export const TOOL_PAGES: ToolPage[] = [geo, brand, aiAccuracy, aiSentiment, chatgpt, perplexity, gemini, googleAio, aioChecker, competitors, sources, readiness, crawlers, llms, schema, robots, faq, promptIdeas, reviewReply, gbpDescription, aboutUs, metaTags, comparison, landingPage, reviewRequest, ratingCalc, gbpAudit, napChecker, sovCalc, seoRoi, sitemapGen, contentScore];
+export const TOOL_PAGES: ToolPage[] = [geo, brand, aiAccuracy, aiSentiment, chatgpt, perplexity, gemini, googleAio, aioChecker, competitors, sources, readiness, crawlers, llms, schema, robots, faq, promptIdeas, reviewReply, gbpDescription, aboutUs, metaTags, comparison, landingPage, reviewRequest, ratingCalc, gbpAudit, napChecker, sovCalc, seoRoi, sitemapGen, contentScore, localScore, localKeywords];
 
 export const toolBySlug = (slug: string) => TOOL_PAGES.find((t) => t.slug === slug);
 export const TOOL_SOURCES = TOOL_PAGES.map((t) => t.source);
