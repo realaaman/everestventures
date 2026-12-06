@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { aiConfigured, arr, obj, str, structured } from "@/lib/sites/ai";
+import { aiConfigured, arr, obj, str } from "@/lib/sites/ai";
+import { scanStructured as structured } from "./claude-model";
 import { buildPrompts, isGenericCategory, isGenericQuestion } from "./prompts";
 import type { Business, Prompt } from "./types";
 

@@ -1,5 +1,6 @@
 import "server-only";
-import { aiConfigured, arr, obj, str, structured } from "@/lib/sites/ai";
+import { aiConfigured, arr, obj, str } from "@/lib/sites/ai";
+import { scanStructured as structured } from "./claude-model";
 import { isGenericCategory } from "./prompts";
 import { baseBusiness, type BusinessInput } from "./resolve";
 import { scanWebsite } from "./website";

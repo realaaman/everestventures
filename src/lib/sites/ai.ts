@@ -7,9 +7,9 @@ const anthropic = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPI
 export const aiConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
 /** One Claude call that must return JSON matching `schema`. */
-export async function structured<T>(system: string, user: string, schema: Record<string, unknown>, effort: "low" | "medium" | "high" = "medium"): Promise<T> {
+export async function structured<T>(system: string, user: string, schema: Record<string, unknown>, effort: "low" | "medium" | "high" = "medium", model?: string): Promise<T> {
   const stream = anthropic().messages.stream({
-    model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
+    model: model || process.env.CLAUDE_MODEL || "claude-opus-5-5",
     max_tokens: 16000,
     system,
     output_config: { effort, format: { type: "json_schema", schema } },

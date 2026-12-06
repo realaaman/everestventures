@@ -1,7 +1,8 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { aiConfigured, arr, obj, str, structured } from "@/lib/sites/ai";
+import { aiConfigured, arr, obj, str } from "@/lib/sites/ai";
+import { scanStructured as structured, webSearchType, withScanModel } from "./claude-model";
 import { perplexityEngine } from "./engines/perplexity";
 import { domainOf } from "./names";
 import { buildPrompts } from "./prompts";
@@ -48,17 +49,21 @@ export type Research = { by: string[]; notes: string; sources: Source[] };
 type Finding = { by: string; notes: string; sources: Source[] };
 
 async function claudeResearch(b: Business): Promise<Finding> {
+  return withScanModel("Claude research", (model) => claudeResearchOn(b, model));
+}
+
+async function claudeResearchOn(b: Business, model: string): Promise<Finding> {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: `${TASK}\n\n${brief(b)}` }];
   let notes = "";
   const sources: Source[] = [];
   for (let turn = 0; turn < 3; turn++) {
     const res = await anthropic().beta.messages.create({
-      model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
+      model,
       max_tokens: 6000,
       output_config: { effort: "low" },
       tools: [
         {
-          type: "web_search_20260209",
+          type: webSearchType(model),
           name: "web_search",
           max_uses: 6,
           ...(b.city ? { user_location: { type: "approximate" as const, city: b.city, region: b.region ?? null, country: b.country } } : {}),
