@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
       { source: "/compare/otterly", destination: "/compare/otterly-ai", permanent: true },
       { source: "/compare/peec", destination: "/compare/peec-ai", permanent: true },
       { source: "/vs/:slug", destination: "/compare/:slug", permanent: true },
+      { source: "/signup", destination: "/login?signup=1", permanent: false },
     ];
   },
   turbopack: {

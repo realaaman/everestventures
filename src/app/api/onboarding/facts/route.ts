@@ -12,7 +12,7 @@ export const maxDuration = 120;
 export async function POST(req: NextRequest) {
   if (!isSupabaseConfigured || !process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Scans aren’t switched on yet." }, { status: 503 });
   const input = businessInput((await req.json().catch(() => ({}))) as Record<string, unknown>);
-  if (!input.placeId && !input.website) return NextResponse.json({ error: "Pick your business, or enter your website." }, { status: 400 });
+  if (!input.placeId && !input.website && !input.name) return NextResponse.json({ error: "Type your business name, or pick it from the list." }, { status: 400 });
   const r = await requester(req);
   const limited = await overDailyLimit(r);
   if (limited) return limited;

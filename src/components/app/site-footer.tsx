@@ -38,6 +38,7 @@ export function SiteFooter() {
         { href: "/terms", label: "Terms" },
         { href: "/refund-policy", label: "Refund policy" },
         { href: "/login", label: "Sign in" },
+        { href: "/signup", label: "Create free account" },
       ],
     ],
   ];

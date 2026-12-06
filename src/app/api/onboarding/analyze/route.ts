@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Scans aren't switched on yet." }, { status: 503 });
   }
   const input = businessInput((await req.json().catch(() => ({}))) as Record<string, unknown>);
-  if (!input.placeId && !input.website) return NextResponse.json({ error: "Pick your business, or enter your website." }, { status: 400 });
+  if (!input.placeId && !input.website && !input.name) return NextResponse.json({ error: "Type your business name, or pick it from the list." }, { status: 400 });
   // Questions are only ever written from facts the owner confirmed.
   if (!input.reach || !input.category) return NextResponse.json({ error: "Please confirm what you sell and where your customers are first." }, { status: 400 });
   if (input.reach === "local" && !input.city?.trim()) return NextResponse.json({ error: "Tell us which city or area you serve." }, { status: 400 });

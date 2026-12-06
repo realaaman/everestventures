@@ -27,6 +27,9 @@ export function DirectoryShell({ crumbs, children }: { crumbs: [string, string?]
             <Link href="/login" className="inline-flex h-10 items-center rounded-full border border-black/10 bg-white px-4 hover:border-accent">
               Sign in
             </Link>
+            <Link href="/signup" className="inline-flex h-10 items-center rounded-full bg-black px-4 text-white hover:bg-accent">
+              Sign up
+            </Link>
           </nav>
         }
       />

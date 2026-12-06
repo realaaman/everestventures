@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
       };
     }
   } else {
-    if (!input.placeId && !input.website) return NextResponse.json({ error: "Pick your business from the list first." }, { status: 400 });
+    if (!input.placeId && !input.website && !input.name) return NextResponse.json({ error: "Type your business name, or pick it from the list." }, { status: 400 });
     // Reuse a fresh scan of the same place rather than re-asking every AI.
     if (input.placeId && !r.paying) {
       const cached = await recentScanFor(input.placeId, r.sample);

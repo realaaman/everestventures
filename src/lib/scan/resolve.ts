@@ -81,8 +81,18 @@ export async function baseBusiness(input: BusinessInput): Promise<Business> {
       phone: id?.identity.phone,
       website: id?.origin ?? input.website,
     };
+  } else if (input.name) {
+    // Not on Google and no website yet (new businesses): the owner's own details.
+    business = {
+      name: input.name,
+      category: shortCategory(input.category ?? input.description) ?? "Business",
+      city: input.city ?? "",
+      region: input.region,
+      country: "US",
+      address: [input.city, input.region].filter(Boolean).join(", ") || undefined,
+    };
   } else {
-    throw new ResolveError("Pick your business from the list first.", 400);
+    throw new ResolveError("Type your business name, or pick it from the list.", 400);
   }
   return business;
 }

@@ -49,9 +49,14 @@ export default function FreeToolsPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <BrandHeader
         right={
-          <Link href="/login" className="inline-flex h-10 items-center rounded-full border border-black/10 bg-white px-4 text-sm font-semibold hover:border-accent">
-            Sign in
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/login" className="inline-flex h-10 items-center rounded-full border border-black/10 bg-white px-4 text-sm font-semibold hover:border-accent">
+              Sign in
+            </Link>
+            <Link href="/signup" className="inline-flex h-10 items-center rounded-full bg-black px-4 text-white hover:bg-accent text-sm font-semibold">
+              Sign up
+            </Link>
+          </div>
         }
       />
       <main className="mx-auto max-w-[1180px] px-5 py-12 lg:py-20">

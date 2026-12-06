@@ -451,6 +451,21 @@ function AboutStep({ engines, onPick, banner }: { engines: EngineId[]; onPick: (
       {!searching && q.trim().length >= 2 && !shown.length && !website && !error && (
         <p className="mt-4 text-sm text-muted">No match yet. Try your name and city (&ldquo;Joe&rsquo;s Pizza Austin&rdquo;), or paste your website.</p>
       )}
+      {q.trim().length >= 2 && !/^https?:\/\/|\.[a-z]{2,}(\/|$)/i.test(q.trim()) && (
+        <button
+          onClick={() => onPick({ name: q.trim() })}
+          className="ob-rise group mt-3 flex w-full items-center gap-4 rounded-2xl border border-dashed border-ink/20 bg-card/60 p-4 text-left transition hover:-translate-y-0.5 hover:border-accent"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cream2 font-display font-bold text-accent">+</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">
+              {shown.length ? "Not in the list? " : ""}Continue with &ldquo;{q.trim()}&rdquo;
+            </span>
+            <span className="block text-sm text-muted">New, or not on Google yet? Add your details yourself on the next step.</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-accent transition group-hover:translate-x-1">Continue →</span>
+        </button>
+      )}
       {error && <p className="mt-4 rounded-xl bg-bad/10 p-3 text-sm text-bad">{error}</p>}
       {banner}
     </Shell>
@@ -771,6 +786,21 @@ function ConfirmStep({ form, setForm, facts, onBack, onDone, banner }: { form: A
             <input className={`${field} h-12 py-2.5`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} />
           </label>
         </div>
+        {!read && (
+          <div className="ob-fact" style={d(6)}>
+            <label className="block">
+              <span className={label}>Website {opt}</span>
+              <input
+                className={`${field} h-12 py-2.5`}
+                value={form.website ?? ""}
+                onChange={(e) => setForm({ ...form, website: e.target.value || undefined })}
+                placeholder="yourbusiness.com"
+                inputMode="url"
+                maxLength={200}
+              />
+            </label>
+          </div>
+        )}
       </div>
       {banner}
       <PrimaryButton type="submit" aria-disabled={!ready} className={`mt-8 ${ready ? "" : "opacity-60"}`}>
