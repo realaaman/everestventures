@@ -14,7 +14,7 @@ type GeminiRes = {
 
 // Google retires Gemini model ids often (2.5 Flash was shut down on 1 Dec 2026).
 // Try the configured model, then current ones, and remember the first that exists.
-const CANDIDATES = ["gemini-flash-latest", "gemini-3.5-flash", "gemini-3-flash", "gemini-3-flash-preview", "gemini-2.5-flash-lite"];
+const CANDIDATES = ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3-flash", "gemini-3-flash-preview", "gemini-2.5-flash-lite"];
 let workingModel: string | null = null;
 
 export const geminiEngine: Engine = {

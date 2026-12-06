@@ -9,11 +9,33 @@ import type { Engine } from "./types";
 type Annotation = { type: string; url?: string; title?: string };
 type OutputItem = { type: string; content?: { type: string; text?: string; annotations?: Annotation[] }[] };
 
+// Cheapest model with web search by default (OPENAI_SCAN_MODEL overrides);
+// if it errors or answers empty, the question goes to the full model
+// (OPENAI_MODEL, default GPT-5 mini). After a hard failure the cheap model is
+// skipped for the rest of this server instance.
+const CHEAP = process.env.OPENAI_SCAN_MODEL || "gpt-5-nano";
+const FULL = process.env.OPENAI_MODEL || "gpt-5-mini";
+let cheapBroken = false;
+
 export const openaiEngine: Engine = {
   id: "chatgpt",
   available: () => Boolean(process.env.OPENAI_API_KEY),
   async ask(prompt, b) {
-    const model = process.env.OPENAI_MODEL || "gpt-5-mini";
+    if (CHEAP !== FULL && !cheapBroken) {
+      try {
+        const a = await askOn(CHEAP, prompt, b);
+        if (a.text.trim()) return a;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (/ 400:| 404:/.test(msg)) cheapBroken = true;
+        console.error(`ChatGPT on ${CHEAP} failed, using ${FULL}:`, msg.slice(0, 200));
+      }
+    }
+    return askOn(FULL, prompt, b);
+  },
+};
+
+async function askOn(model: string, prompt: string, b: Parameters<Engine["ask"]>[1]) {
     const started = Date.now();
     const res = await postJson<{ output?: OutputItem[] }>(
       "https://api.openai.com/v1/responses",
@@ -45,6 +67,5 @@ export const openaiEngine: Engine = {
         }
       }
     }
-    return { engine: "chatgpt", model, text, citations, latencyMs: Date.now() - started };
-  },
-};
+    return { engine: "chatgpt" as const, model, text, citations, latencyMs: Date.now() - started };
+}
