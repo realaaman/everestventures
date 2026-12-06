@@ -4,8 +4,6 @@ import { isEmailConfigured, sendEmail } from "@/lib/email/postmark";
 import { answer, type Turn } from "@/lib/bloom/brain";
 import { teamOpen } from "@/lib/bloom/hours";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Per-IP limit: 20 messages per 10 minutes. In-memory, so it resets on each
 // server instance; enough to stop casual abuse, not a hard guarantee.
