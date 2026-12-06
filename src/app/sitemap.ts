@@ -5,6 +5,7 @@ import { TOOLS_UPDATED } from "@/lib/tools/types";
 import { BOTS } from "@/lib/tools/bots";
 import { TERMS } from "@/lib/tools/glossary";
 import { COMPARE_CHECKED, COMPETITORS } from "@/lib/compare";
+import { INDUSTRIES, INDUSTRY_UPDATED } from "@/lib/industries";
 
 // Public pages of visibloom.ai. Businesses' sites have their own sitemaps (s/[site]/sitemap.xml).
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -37,6 +38,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // Comparisons.
     { url: `${base}/compare`, lastModified: COMPARE_CHECKED, changeFrequency: "monthly", priority: 0.8 },
     ...COMPETITORS.map((c) => ({ url: `${base}/compare/${c.slug}`, lastModified: COMPARE_CHECKED, changeFrequency: "monthly" as const, priority: 0.8 })),
+    { url: `${base}/for`, lastModified: INDUSTRY_UPDATED, changeFrequency: "monthly", priority: 0.8 },
+    ...INDUSTRIES.map((i) => ({ url: `${base}/for/${i.slug}`, lastModified: INDUSTRY_UPDATED, changeFrequency: "monthly" as const, priority: 0.7 })),
     { url: `${base}/report/sample`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/plans`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
