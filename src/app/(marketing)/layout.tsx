@@ -1,4 +1,5 @@
 import { BookCallModal } from "@/components/booking/book-call-modal";
+import { BloomChat } from "@/components/bloom/bloom-chat";
 import type { Metadata } from "next";
 import { siteUrl } from "@/lib/env";
 import { body, display } from "@/lib/fonts";
@@ -27,6 +28,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <body>
         {children}
         <BookCallModal />
+        <BloomChat />
       </body>
     </html>
   );
