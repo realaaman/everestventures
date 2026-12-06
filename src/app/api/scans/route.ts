@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const plan = planScan(business, { runs: 1, maxPrompts: MAX_QUESTIONS, prompts, engines: charge.engines });
-  // Paid plans: one credit per question per AI (each is asked twice; you pay once).
+  // Paid plans: one credit per question per AI (each is asked once).
   const cost = scanCost(r, tier, plan.prompts.length, plan.engines.length);
   const reason = locationId ? "rescan" : "scan";
   if (cost > (r.balance ?? 0)) return noCredits(cost, r.balance ?? 0);

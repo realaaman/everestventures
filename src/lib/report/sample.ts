@@ -198,7 +198,7 @@ export function sampleReport(): Report {
     slides: SLIDE_ORDER.map((id) => ({ id })),
     limitations: [
       "Illustrative sample: the business, competitors, websites and answers are fictional.",
-      "Each question was asked twice on each measured platform.",
+      "Each question was asked on each measured platform.",
       "Microsoft Copilot was not measured.",
     ],
   };

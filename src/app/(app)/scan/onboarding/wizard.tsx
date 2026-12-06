@@ -1170,7 +1170,7 @@ function QuestionsStep({ topics, setTopics, onNext }: { topics: Topic[]; setTopi
 
   return (
     <div>
-      <StepHead step={3} title="Review your questions" sub="These are the exact questions we’ll ask every AI, twice each. Edit them, switch them on or off, or write your own in your customers’ words." />
+      <StepHead step={3} title="Review your questions" sub="These are the exact questions we’ll ask every AI. Edit them, switch them on or off, or write your own in your customers’ words." />
       <div className="sticky top-3 z-10 mt-6 flex items-center justify-between rounded-2xl border border-line bg-card/95 px-4 py-3 backdrop-blur">
         <span className="text-sm font-semibold">
           <span className={full ? "text-accent" : ""}>{total}</span> of {MAX_QUESTIONS} questions selected
@@ -1354,7 +1354,7 @@ function QuestionsAside({ topics, rivals, you, engines }: { topics: Topic[]; riv
 
 function NextStep({ analysis, questions, engines, rivals, starting, onStart, banner }: { analysis: Analysis; questions: number; engines: EngineId[]; rivals: number; starting: boolean; onStart: () => void; banner: React.ReactNode }) {
   const steps = [
-    { when: "Right now", title: `${questions} questions go live on ${engines.length} AIs`, body: `We ask ${engines.map((e) => ENGINE_SHORT[e]).join(", ")} every question twice, and log every business they name and every source they cite.`, tone: "bg-accent" },
+    { when: "Right now", title: `${questions} questions go live on ${engines.length} AIs`, body: `We ask ${engines.map((e) => ENGINE_SHORT[e]).join(", ")} every question, and log every business they name and every source they cite.`, tone: "bg-accent" },
     { when: "In about 2 minutes", title: "Your AI Visibility Score", body: `Where you rank against ${rivals ? `your ${rivals} competitors` : "your competitors"}, which questions you win and lose, and which websites AI trusts in your market.`, tone: "bg-good" },
     { when: "Then", title: "Your fix list, done for you", body: "The exact changes that get you recommended: website fixes, a review-built site AI can quote, and the pages to get listed on. Pro does them for you, and re-checks every week.", tone: "bg-[#7b5cd6]" },
   ];

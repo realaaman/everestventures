@@ -11,7 +11,7 @@ import type { Business } from "./types";
 /** What onboarding carries between steps. */
 export type Draft = { business: Business; research: Research };
 
-/** Most questions one scan asks (each goes to every AI, twice). */
+/** Most questions one scan asks (each goes to every AI once). */
 export const MAX_QUESTIONS = 12;
 
 const TTL_MS = 3 * 60 * 60_000;

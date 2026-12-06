@@ -152,7 +152,7 @@ export function EngineRow({ engine, state }: { engine: EngineId; state?: "wait" 
 export const FACTS = [
   "AI assistants usually name only a handful of businesses in an answer. If you’re not one of them, that customer never hears your name.",
   "ChatGPT, Gemini and Perplexity often recommend different businesses for the very same question. That’s why we check every one of them.",
-  "Ask the same AI the same question twice and the answer can change. We ask every question twice to see who AI recommends consistently.",
+  "Every question goes to every AI with live web search, the way your customers ask it, so you see who AI recommends today.",
   "AI reads your reviews. The words your customers use about you shape how AI describes you, and whether it trusts you.",
   "If your website blocks AI crawlers, AI can’t read it, and it’s far less likely to recommend you.",
   "Schema markup tells AI your hours, services and service area in a format it reads instantly. Most small business sites don’t have it.",
