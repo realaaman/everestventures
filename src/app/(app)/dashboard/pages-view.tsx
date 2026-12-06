@@ -5,7 +5,8 @@ import { useEffect, useState, useTransition } from "react";
 import { toHtml, toText } from "@/lib/sites/page-html";
 import type { TopicPage } from "@/lib/sites/types";
 import { PushButtons, SiteConnections, type SiteLinks } from "./site-connections";
-import { approveDraft, rejectDraft, saveDraft, setAutopublish, startOwnerPage, writeOwnerPage } from "./pages-actions";
+import { approveDraft, getPublishKit, rejectDraft, saveDraft, setAutopublish, startOwnerPage, writeOwnerPage } from "./pages-actions";
+import type { KitItem } from "@/lib/sites/publish-kit";
 
 export type PagesData = {
   /** False until the page_drafts table exists in the database. */
@@ -259,6 +260,7 @@ function Draft({ draft, siteUrl, links }: { draft: PagesData["drafts"][number]; 
               )}
             </article>
           )}
+          {!editing && <PublishPanel draftId={draft.id} siteUrl={siteUrl} />}
           <div className="mt-3 flex flex-wrap gap-2">
             {draft.status === "pending" && !editing && (
               <>
@@ -344,6 +346,58 @@ function Editor({ page, onChange }: { page: TopicPage; onChange: (p: TopicPage) 
           <textarea className={field} rows={2} value={f.a} onChange={(e) => onChange({ ...page, faqs: page.faqs.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)) })} aria-label="FAQ answer" />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Where and how to publish this page: copy-ready text for each platform. The owner posts it themselves. */
+function PublishPanel({ draftId, siteUrl }: { draftId: string; siteUrl: string | null }) {
+  const [items, setItems] = useState<KitItem[] | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState("");
+  const load = async () => {
+    setBusy(true);
+    setErr("");
+    const r = await getPublishKit(draftId, siteUrl);
+    setBusy(false);
+    if (r.ok) setItems(r.items);
+    else setErr(r.error);
+  };
+  const copy = async (key: string, text: string) => {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    setCopied(key);
+    setTimeout(() => setCopied(""), 1400);
+  };
+  return (
+    <div className="mt-5 rounded-xl border border-black/5 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">Where and how to publish this</p>
+          <p className="text-xs text-muted">Copy each post and publish it from your own account. Check each community’s rules first.</p>
+        </div>
+        {!items && (
+          <button onClick={load} disabled={busy} className="h-9 rounded-full bg-black px-4 text-xs font-semibold text-white hover:bg-accent disabled:opacity-60">
+            {busy ? "Preparing…" : "Show posts"}
+          </button>
+        )}
+      </div>
+      {err && <p role="alert" className="mt-3 text-sm text-bad">{err}</p>}
+      {items && (
+        <ul className="mt-4 grid gap-3">
+          {items.map((it, i) => (
+            <li key={it.platform} className="rounded-xl bg-cream2 p-4">
+              <p className="font-semibold">{it.platform}</p>
+              <p className="mt-1 text-sm text-ink/80">{it.where}</p>
+              <p className="mt-3 whitespace-pre-wrap rounded-lg bg-white p-3 text-sm leading-relaxed">{it.text}</p>
+              <p className="mt-2 text-xs text-muted">{it.disclosure}</p>
+              <button onClick={() => copy(`${i}`, it.text)} className="mt-3 h-8 rounded-full border border-black/10 bg-white px-3 text-xs font-semibold hover:text-accent">
+                {copied === `${i}` ? "Copied" : "Copy post"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -125,3 +125,18 @@ export async function writeOwnerPage(locationId: string, topic: string, answers:
     return { ok: false, error: "We couldn't write the page just now. Please try again." };
   }
 }
+
+/** Where and how to publish an approved page: ready-to-post text per platform. Nothing is posted for them. */
+export async function getPublishKit(draftId: string, siteUrl: string | null): Promise<Result<{ items: import("@/lib/sites/publish-kit").KitItem[] }>> {
+  const d = await ownDraft(draftId);
+  if (!d) return { ok: false, error: "This page could not be found." };
+  const { data: loc } = await supabaseAdmin().from("locations").select("name").eq("id", d.location_id).maybeSingle();
+  const { publishKit } = await import("@/lib/sites/publish-kit");
+  const url = siteUrl && /^https?:\/\//.test(siteUrl) ? siteUrl : null;
+  const kit = await publishKit(d.page, { name: (loc?.name as string) || "our business", city: "", url }).catch((e) => {
+    console.error("publish kit failed", e);
+    return null;
+  });
+  if (!kit) return { ok: false, error: "Couldn't prepare the posts just now. Try again in a minute." };
+  return { ok: true, items: kit.items };
+}
