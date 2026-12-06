@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { esc } from "@/lib/email/templates";
 import { isEmailConfigured, sendEmail } from "@/lib/email/postmark";
 import { answer, type Turn } from "@/lib/bloom/brain";
-import { teamOpen } from "@/lib/bloom/hours";
-
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { addMessage, createConversation, messagesAfter, ownConversation, recentMessages, setEmail, setStatus, teamAvailability, type Msg } from "@/lib/bloom/store";
 
 // Per-IP limit: 20 messages per 10 minutes. In-memory, so it resets on each
 // server instance; enough to stop casual abuse, not a hard guarantee.
@@ -18,64 +18,90 @@ function limited(ip: string) {
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
-function parse(body: unknown): { turns: Turn[]; email: string; wantsHuman: boolean } | null {
-  if (!body || typeof body !== "object") return null;
-  const b = body as Record<string, unknown>;
-  if (!Array.isArray(b.messages) || b.messages.length < 1 || b.messages.length > 20) return null;
-  const turns: Turn[] = [];
-  for (const m of b.messages) {
-    if (!m || typeof m !== "object") return null;
-    const r = m as Record<string, unknown>;
-    if ((r.role !== "visitor" && r.role !== "bloom") || typeof r.text !== "string" || r.text.length > 600) return null;
-    turns.push({ role: r.role, text: r.text.trim() });
-  }
-  if (turns[turns.length - 1].role !== "visitor" || !turns[turns.length - 1].text) return null;
-  const email = typeof b.email === "string" && EMAIL.test(b.email.trim()) ? b.email.trim() : "";
-  return { turns, email, wantsHuman: b.wantsHuman === true };
-}
-
-async function notifyTeam(turns: Turn[], email: string, reason: string, open: boolean) {
+async function notifyTeam(history: Msg[], email: string, reason: string, online: boolean) {
   const to = process.env.BLOOM_TEAM_EMAIL || process.env.EMAIL_FROM;
   if (!to || !isEmailConfigured()) return false;
-  const transcript = turns.map((t) => `${t.role === "visitor" ? "Visitor" : "Bloom"}: ${t.text}`).join("\n");
-  const subject = `Bloom handoff${email ? ` from ${email}` : ""}: ${open ? "team online" : "team away"}`;
-  const html = `<p><b>Reason:</b> ${esc(reason || "visitor asked")}</p><p><b>Visitor email:</b> ${esc(email || "not given")}</p><pre style="white-space:pre-wrap;font-family:Arial,sans-serif">${esc(transcript)}</pre>`;
-  const text = `Reason: ${reason || "visitor asked"}\nVisitor email: ${email || "not given"}\n\n${transcript}`;
+  const transcript = history.map((m) => `${m.role === "visitor" ? "Visitor" : m.role === "staff" ? "Team" : "Bloom"}: ${m.text}`).join("\n");
+  const subject = `Bloom handoff${email ? ` from ${email}` : ""}: ${online ? "team online" : "team away"}`;
+  const html = `<p><b>Reason:</b> ${esc(reason || "visitor asked")}</p><p><b>Visitor email:</b> ${esc(email || "not given")}</p><p>Open the team console to reply live.</p><pre style="white-space:pre-wrap;font-family:Arial,sans-serif">${esc(transcript)}</pre>`;
+  const text = `Reason: ${reason || "visitor asked"}\nVisitor email: ${email || "not given"}\nOpen the team console to reply live.\n\n${transcript}`;
   const r = await sendEmail({ to, subject, html, text, tag: "bloom-handoff" }).catch(() => ({ ok: false as const }));
   return r.ok === true;
 }
 
+/** Send a visitor message. Bloom answers while no person has joined; after a handoff, the team answers. */
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (limited(ip)) return NextResponse.json({ error: "You're sending messages quickly. Please wait a few minutes and try again." }, { status: 429 });
 
-  const body = parse(await req.json().catch(() => null));
-  if (!body) return NextResponse.json({ error: "Invalid message." }, { status: 400 });
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!body || !text || text.length > 600) return NextResponse.json({ error: "Invalid message." }, { status: 400 });
+  const email = typeof body.email === "string" && EMAIL.test(body.email.trim()) ? body.email.trim() : "";
+  const wantsHuman = body.wantsHuman === true;
 
-  let out;
+  // Continue an open conversation, or start a new one.
+  let conv = typeof body.conversationId === "string" && typeof body.token === "string" ? await ownConversation(body.conversationId, body.token) : null;
+  if (!conv || conv.status === "closed") {
+    const created = await createConversation();
+    conv = await ownConversation(created.id, created.token);
+    if (!conv) return NextResponse.json({ error: "Couldn't start the chat. Please try again." }, { status: 500 });
+    return handle(conv, created.token, text, email, wantsHuman);
+  }
+  return handle(conv, String(body.token), text, email, wantsHuman);
+}
+
+async function handle(conv: { id: string; status: string }, token: string, text: string, email: string, wantsHuman: boolean) {
+  if (email) await setEmail(conv.id, email);
+  const visitorMsg = await addMessage(conv.id, "visitor", text);
+  const out: Msg[] = [visitorMsg];
+  const respond = async () => NextResponse.json({ conversationId: conv.id, token, status: (await ownStatus(conv.id)), messages: out });
+
+  // A person is in the conversation: Bloom stays quiet.
+  if (conv.status === "waiting" || conv.status === "live") return respond();
+
+  // Bloom answers from the conversation so far.
+  const history = await recentMessages(conv.id);
+  const turns: Turn[] = history.map((m) => ({ role: m.role === "visitor" ? "visitor" : "bloom", text: m.text }));
+  let res;
   try {
-    out = await answer(body.turns, body.wantsHuman);
+    res = await answer(turns, wantsHuman);
   } catch (e) {
     console.error("bloom answer failed", e);
-    out = { reply: "", handoff: true, reason: "assistant error" };
+    res = { reply: "", handoff: true, reason: "assistant error" };
   }
 
-  if (!out.handoff) return NextResponse.json({ reply: out.reply, handedOff: false });
-
-  const open = teamOpen();
-  const sent = await notifyTeam(body.turns, body.email, out.reason, open);
-  if (!sent) {
-    return NextResponse.json({
-      reply: "Sorry, I couldn't reach our team just now. Please try again in a few minutes.",
-      handedOff: false,
-    });
+  if (!res.handoff) {
+    out.push(await addMessage(conv.id, "bloom", res.reply));
+    return respond();
   }
-  const tail = open
-    ? body.email
-      ? `I've passed this to our team and they'll reply to ${body.email}.`
-      : "I've passed this to our team. Leave your email below so they can reply."
-    : body.email
-      ? `Our team is away right now. They'll email you at ${body.email} within 24 business hours.`
-      : "Our team is away right now. Leave your email below and they'll email you within 24 business hours.";
-  return NextResponse.json({ reply: [out.reply, tail].filter(Boolean).join("\n\n"), handedOff: true, teamOpen: open });
+
+  // Hand over to the team. The console shows it; an email goes out too.
+  const { online } = await teamAvailability();
+  await setStatus(conv.id, "waiting");
+  const sent = await notifyTeam([...history, visitorMsg], email, res.reason, online);
+  const tail = online
+    ? email
+      ? `I've passed this to our team. A person will join this chat shortly, and can reply to ${email}.`
+      : "I've passed this to our team. A person will join this chat shortly."
+    : email
+      ? `Our team is away right now. They'll email you at ${email} within 24 business hours.`
+      : "Our team is away right now. Leave your email and they'll reply within 24 business hours.";
+  out.push(await addMessage(conv.id, "bloom", [res.reply, tail].filter(Boolean).join("\n\n") + (sent ? "" : "\n\n(Our team alert couldn't be sent just now, but your message is saved.)")));
+  return respond();
+}
+
+async function ownStatus(id: string) {
+  const { data } = await supabaseAdmin().from("bloom_conversations").select("status").eq("id", id).maybeSingle();
+  return (data?.status as string) ?? "bot";
+}
+
+/** Poll for new messages (Bloom, the team). Needs the conversation id and its token. */
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const conv = await ownConversation(url.searchParams.get("conversationId") ?? "", url.searchParams.get("token") ?? "");
+  if (!conv) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const after = Number(url.searchParams.get("after") ?? 0) || 0;
+  const [messages, avail] = await Promise.all([messagesAfter(conv.id, after), teamAvailability()]);
+  return NextResponse.json({ status: conv.status, online: avail.online, messages });
 }
