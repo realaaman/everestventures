@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ENGINE_LABELS, type EngineId } from "@/lib/scan/types";
 import { PricingEditor } from "./pricing-editor";
+import { BloomInbox } from "./bloom-inbox";
 import { card } from "./executive";
 
 type User = { id: string; email: string; createdAt: string; lastSignIn: string | null; orgId: string | null; credits: number; locations: { name: string; plan: string }[] };
@@ -53,6 +54,7 @@ export function AdminView() {
 
   return (
     <div className="space-y-5">
+      <BloomInbox />
       <PricingEditor />
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={`${card} p-6`}>
