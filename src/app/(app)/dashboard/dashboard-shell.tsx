@@ -106,6 +106,13 @@ export function DashboardShell(p: Props) {
       ],
     },
     {
+      title: "Coming soon",
+      items: [
+        { id: "social", label: "Social Media Automation", icon: <IconPlug />, soon: true },
+        { id: "email-sms", label: "Email & SMS Marketing Automation", icon: <IconCal />, soon: true },
+      ],
+    },
+    {
       title: "Settings",
       items: [
         { id: "billing", label: "Billing", icon: <IconCard /> },
