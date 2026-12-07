@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { currentAdmin } from "@/lib/admin";
-import { addMessage, messagesAfter, openConversations, setAvailability, setStatus, teamAvailability, type Status } from "@/lib/bloom/store";
+import { addMessage, messagesAfter, openConversations, setAvailability, setStatus, teamAvailability, visitorEmail, type Status } from "@/lib/bloom/store";
+import { isEmailConfigured, sendEmail } from "@/lib/email/postmark";
+import { esc } from "@/lib/email/templates";
 
 // Team console API. Only signed-in admins (ADMIN_EMAILS) get through.
 
@@ -34,7 +36,20 @@ export async function POST(req: NextRequest) {
     if (!text || text.length > 2000) return NextResponse.json({ error: "Write a reply first (2000 characters at most)." }, { status: 400 });
     const msg = await addMessage(id, "staff", text);
     await setStatus(id, "live");
-    return NextResponse.json({ ok: true, message: msg });
+    // Visitors who left an email get the reply by email too, so they see it even after closing the chat.
+    const to = await visitorEmail(id);
+    let emailed = false;
+    if (to && isEmailConfigured()) {
+      const r = await sendEmail({
+        to,
+        subject: "A reply from the Visibloom team",
+        html: `<p>Hi, a person from the Visibloom team replied to your question:</p><blockquote style="border-left:3px solid #F2641E;padding-left:12px;margin-left:0;white-space:pre-wrap">${esc(text)}</blockquote><p>You can keep the conversation going in the chat on <a href="https://visibloom.ai">visibloom.ai</a>, or just reply to this email.</p>`,
+        text: `Hi, a person from the Visibloom team replied to your question:\n\n${text}\n\nKeep the conversation going in the chat on visibloom.ai, or reply to this email.`,
+        tag: "bloom-reply",
+      }).catch(() => ({ ok: false }));
+      emailed = r.ok === true;
+    }
+    return NextResponse.json({ ok: true, message: msg, emailed });
   }
 
   const next: Record<string, Status> = { handback: "bot", close: "closed" };

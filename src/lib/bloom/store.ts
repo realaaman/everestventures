@@ -78,6 +78,12 @@ export async function setAvailability(online: boolean | null) {
   await supabaseAdmin().from("bloom_settings").upsert({ key: "availability", value: { online }, updated_at: new Date().toISOString() });
 }
 
+/** The visitor's email for a conversation, if they gave one. */
+export async function visitorEmail(conversationId: string): Promise<string | null> {
+  const { data } = await supabaseAdmin().from("bloom_conversations").select("email").eq("id", conversationId).maybeSingle();
+  return (data?.email as string | null) ?? null;
+}
+
 /** Open conversations for the team console, most recent first. */
 export async function openConversations(): Promise<Conv[]> {
   const { data } = await supabaseAdmin()
