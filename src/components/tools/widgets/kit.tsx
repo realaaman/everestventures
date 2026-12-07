@@ -41,9 +41,12 @@ export function Err({ children }: { children?: ReactNode }) {
 export function Results({ children, title, sub, actions }: { children: ReactNode; title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    const target = document.getElementById("tool-results");
-    setEl(target);
-    setTimeout(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    const t = setTimeout(() => {
+      const target = document.getElementById("tool-results");
+      setEl(target);
+      setTimeout(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
   if (!el) return null;
   return createPortal(

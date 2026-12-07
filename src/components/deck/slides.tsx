@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { BloomMascot } from "@/components/app/bloom-mascot";
 import { Logo } from "@/components/app/logo";
 import { EngineLogo } from "@/components/app/engine-logo";
@@ -855,9 +856,9 @@ function Close({ r, n, title, body }: P) {
             {body ?? `${r.prospect.name} already has what customers value. The work now is making sure AI can see it: fix what AI gets wrong, answer the questions customers ask, and earn a place on the sources AI trusts. Visibloom does that work and re-checks every week.`}
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <a href="/scan" className="inline-flex h-12 items-center rounded-full bg-accent px-6 font-semibold text-white hover:bg-accent2">
+            <Link href="/scan" className="inline-flex h-12 items-center rounded-full bg-accent px-6 font-semibold text-white hover:bg-accent2">
               Start growing with Visibloom
-            </a>
+            </Link>
             <a href="/plans" className="inline-flex h-12 items-center rounded-full border border-white/25 px-6 font-semibold text-white hover:border-white">
               Unlock your full growth roadmap
             </a>

@@ -24,10 +24,13 @@ export function BloomChat() {
 
   // Restore an earlier conversation from this browser.
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-      if (saved?.id && saved?.token) setConv(saved);
-    } catch {}
+    const t = setTimeout(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+        if (saved?.id && saved?.token) setConv(saved);
+      } catch {}
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
 
   // While a conversation is open, pull new messages every 3 seconds.

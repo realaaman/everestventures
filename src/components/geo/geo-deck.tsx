@@ -49,7 +49,11 @@ export function GeoDeck({ r, token }: { r: GeoResult; token?: string }) {
     if (!linked.current) {
       linked.current = true;
       const m = /^#slide-(\d+)$/.exec(window.location.hash);
-      if (m && Number(m[1]) - 1 !== i) return go(Number(m[1]) - 1);
+      if (m && Number(m[1]) - 1 !== i) {
+        const n = Number(m[1]) - 1;
+        setTimeout(() => go(n), 0);
+        return;
+      }
     }
     history.replaceState(null, "", `#slide-${i + 1}`);
   }, [i, go]);

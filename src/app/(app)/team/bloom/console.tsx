@@ -30,16 +30,20 @@ export function BloomConsole() {
 
   // Conversation list every 4 seconds.
   useEffect(() => {
-    refresh();
+    const first = setTimeout(() => {
+      refresh();
+    }, 0);
     const t = setInterval(refresh, 4000);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
   }, [refresh]);
 
   // Open thread: load all messages, then poll for new ones.
   useEffect(() => {
     if (!active) return;
     let last = 0;
-    setThread([]);
     const load = async () => {
       const r = await fetch(`/api/team/bloom?id=${active}&after=${last}`, { cache: "no-store" });
       if (!r.ok) return;
@@ -49,9 +53,15 @@ export function BloomConsole() {
         setThread((t) => [...t, ...d.messages]);
       }
     };
-    load();
+    const first = setTimeout(() => {
+      setThread([]);
+      load();
+    }, 0);
     const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
   }, [active]);
 
   useEffect(() => {

@@ -33,8 +33,11 @@ export function GeoForm({ live, maxPrompts }: { live: EngineId[]; maxPrompts: nu
 
   // "Check this prompt" links from a report pass the prompt in the URL.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("prompt");
-    if (q) setPrompts([q.slice(0, 200)]);
+    const t = setTimeout(() => {
+      const q = new URLSearchParams(window.location.search).get("prompt");
+      if (q) setPrompts([q.slice(0, 200)]);
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
 
   const filled = prompts.map((p) => p.trim()).filter(Boolean);
