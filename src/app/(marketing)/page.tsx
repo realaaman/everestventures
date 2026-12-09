@@ -35,7 +35,7 @@ export default async function Home() {
       <Script src="/lively.js" strategy="afterInteractive" />
       {/* Signed-in visitors see Dashboard instead of Sign in / Sign up, so the logo and nav never look like a logout. */}
       <Script id="vb-session-nav" strategy="afterInteractive">
-        {`(function(){try{if(!/sb-[^=]+-auth-token/.test(document.cookie))return;document.querySelectorAll('a[href="/login"],a[href="/signup"]').forEach(function(a){a.setAttribute('href','/dashboard');a.textContent='Dashboard';});}catch(e){}})();`}
+        {`(function(){try{if(!/sb-[^=]+-auth-token/.test(document.cookie))return;document.querySelectorAll('a[href="/login"]').forEach(function(a){a.setAttribute('href','/dashboard');a.textContent='Dashboard';});document.querySelectorAll('a[href="/signup"]').forEach(function(a){a.style.display='none';});}catch(e){}})();`}
       </Script>
     </>
   );
