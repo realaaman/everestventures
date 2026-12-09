@@ -169,12 +169,17 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
   // Billing: live pricing, what the account may use and has used, and its add-ons.
   const { getPricing } = await import("@/lib/billing/pricing");
   const { allowance, usage } = await import("@/lib/billing/usage");
-  const pricing = await getPricing();
-  const [billAllow, billUse, addonRows] = org?.id
-    ? await Promise.all([allowance(org.id).catch(() => null), usage(org.id).catch(() => null), supabaseAdmin().from("plan_addons").select("id, addon, status, price, current_period_end").eq("org_id", org.id).neq("status", "canceled").order("created_at")])
-    : [null, null, { data: null }];
+  // These don't depend on each other, so they run together (one round trip, not four).
+  const [pricing, [billAllow, billUse, addonRows], trialOk, accountPlan] = await Promise.all([
+    getPricing(),
+    org?.id
+      ? Promise.all([allowance(org.id).catch(() => null), usage(org.id).catch(() => null), supabaseAdmin().from("plan_addons").select("id, addon, status, price, current_period_end").eq("org_id", org.id).neq("status", "canceled").order("created_at")])
+      : Promise.resolve([null, null, { data: null }] as [null, null, { data: null }]),
+    org?.id ? trialAvailable(org.id).catch(() => false) : Promise.resolve(false),
+    org?.id ? orgPlan(org.id).catch(() => "free" as const) : Promise.resolve("free" as const),
+  ]);
   const setup: BillingSetup = {
-    trialOk: org?.id ? await trialAvailable(org.id).catch(() => false) : false,
+    trialOk,
     want: isSalePlan(params.plan) ? params.plan : undefined,
     interval: params.i === "year" ? "year" : "month",
     plans: SALE_PLANS.map((id) => ({ id, plan: pricing.plans[id] })),
@@ -210,7 +215,6 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Params> }) {
   }
 
   const admin = isAdminEmail(user.email);
-  const accountPlan = org?.id ? await orgPlan(org.id).catch(() => "free" as const) : "free";
   const fullName = meta.full_name || meta.name || "";
   return (
     <DashboardShell

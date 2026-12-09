@@ -282,7 +282,7 @@ function EngineIssues({ issues, admin }: { issues: EngineIssue[]; admin: boolean
 function Sidebar({ view, nav, selected, onNavigate }: Props & { view: string; nav: { title: string; items: NavItem[] }[]; onNavigate: () => void }) {
   return (
     <nav className="flex h-full flex-col overflow-y-auto border-r border-[#F0E6DB] bg-white/80 px-4 py-6 backdrop-blur">
-      <Link href="/" className="px-3" onClick={onNavigate}>
+      <Link href="/dashboard" className="px-3" onClick={onNavigate}>
         <Logo />
       </Link>
 

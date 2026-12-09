@@ -403,7 +403,16 @@ function CheckoutSheet({ sheet, onClose, onPaid }: { sheet: Sheet; onClose: () =
 
             {/* Authorize.net's secure form */}
             <section className="relative p-3 sm:p-5">
-              <p className="px-3 pt-3 font-display text-lg font-bold sm:px-4">Payment details</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-4">
+                <p className="font-display text-lg font-bold">Payment details</p>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-good/10 px-2.5 py-1 text-xs font-semibold text-good">
+                  <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+                    <rect x="5" y="11" width="14" height="9" rx="2" />
+                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                  </svg>
+                  Encrypted checkout
+                </span>
+              </div>
               {state === "loading" && (
                 <div className="absolute inset-x-0 top-24 flex flex-col items-center gap-3 text-sm text-muted">
                   <span className="size-8 animate-spin rounded-full border-[3px] border-accent/25 border-t-accent" />
@@ -424,13 +433,15 @@ function CheckoutSheet({ sheet, onClose, onPaid }: { sheet: Sheet; onClose: () =
                   <form ref={form} method="post" action={sheet.url} target="anet-frame" className="hidden">
                     <input type="hidden" name="token" value={sheet.token} />
                   </form>
-                  <iframe
-                    name="anet-frame"
-                    title="Secure payment form"
-                    onLoad={() => setState((s) => (s === "loading" ? "ready" : s))}
-                    className="w-full border-0 transition-[height]"
-                    style={{ height }}
-                  />
+                  <div className="mx-2 mt-3 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_18px_40px_-24px_rgba(21,19,15,.35)] sm:mx-3">
+                    <iframe
+                      name="anet-frame"
+                      title="Secure payment form"
+                      onLoad={() => setState((s) => (s === "loading" ? "ready" : s))}
+                      className="w-full border-0 transition-[height]"
+                      style={{ height }}
+                    />
+                  </div>
                 </>
               )}
             </section>
