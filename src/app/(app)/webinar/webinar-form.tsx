@@ -5,7 +5,7 @@ import { useState } from "react";
 const input = "h-11 w-full rounded-xl border border-line bg-white px-3.5 text-[15px] outline-none transition focus:border-accent";
 
 export function WebinarForm() {
-  const [form, setForm] = useState({ name: "", email: "", business: "", city: "" });
+  const [form, setForm] = useState({ name: "", email: "", business: "", city: "", business_type: "dentist" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);
