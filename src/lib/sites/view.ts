@@ -123,6 +123,7 @@ export function llmsTxt(site: SiteRow, url: string) {
     "",
     `> ${c.subheadline}`,
     "",
+    `- Text-only version (same facts and pages, plain text): ${url}/text`,
     `- Category: ${c.category}`,
     `- Location: ${[c.address, c.city, c.region].filter(Boolean).join(", ")}`,
     c.phone && `- Phone: ${c.phone}`,
