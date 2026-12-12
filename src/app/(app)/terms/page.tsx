@@ -46,6 +46,13 @@ export default function TermsPage() {
         <li>We will tell you before any price change applies to you.</li>
       </ul>
 
+      <h2>Visibloom for Shopify</h2>
+      <ul>
+        <li>If you install Visibloom from the Shopify App Store, your subscription is billed by Shopify on your Shopify invoice, at the price shown in the app, and renews monthly until you cancel.</li>
+        <li>You can cancel any time from the Visibloom app page in your Shopify admin. Shopify&rsquo;s own billing and refund rules then apply to that charge.</li>
+        <li>The app requests no access to your store data in this version. Uninstalling it stops all access; you can also contact us to delete your data.</li>
+      </ul>
+
       <h2>Fair use</h2>
       <p>Don&rsquo;t misuse the service: no scraping, reselling it without an agency agreement, trying to break or overload it, or using it to mislead customers.</p>
 
