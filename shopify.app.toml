@@ -1,0 +1,28 @@
+# Visibloom for Shopify. Fill client_id from the Partner dashboard (Apps → Visibloom → Client credentials).
+# Set the secret in Vercel as SHOPIFY_API_SECRET, never here.
+client_id = "REPLACE_WITH_CLIENT_ID"
+name = "Visibloom"
+application_url = "https://visibloom.ai/shopify/app"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = false
+
+[access_scopes]
+# No store data is read or written in this version. Add scopes only with the features that use them.
+scopes = ""
+
+[auth]
+redirect_urls = ["https://visibloom.ai/api/shopify/callback"]
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/uninstalled"]
+  uri = "/api/shopify/webhooks"
+
+  [webhooks.privacy_compliance]
+  customer_deletion_url = "https://visibloom.ai/api/shopify/webhooks"
+  customer_data_request_url = "https://visibloom.ai/api/shopify/webhooks"
+  shop_deletion_url = "https://visibloom.ai/api/shopify/webhooks"

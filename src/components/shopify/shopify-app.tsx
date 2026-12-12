@@ -1,0 +1,95 @@
+"use client";
+
+import Script from "next/script";
+import { useEffect, useState } from "react";
+
+declare global {
+  interface Window {
+    shopify?: { idToken: () => Promise<string> };
+  }
+}
+
+type Me = { shop: string; subscribed: boolean; plan: string; price: number };
+
+// Embedded admin page. App Bridge gives a session token; the server checks it.
+export function ShopifyApp() {
+  const [ready, setReady] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    (async () => {
+      const token = await window.shopify!.idToken();
+      const shop = new URLSearchParams(window.location.search).get("shop");
+      if (!shop) {
+        if (alive) setMsg("Open Visibloom from your Shopify admin.");
+        return;
+      }
+      const r = await fetch("/api/shopify/me", { headers: { Authorization: `Bearer ${token}` } });
+      if (r.status === 401) {
+        // Not installed yet: send the merchant through Shopify's approval page.
+        window.top!.location.href = `/api/shopify/install?shop=${encodeURIComponent(shop)}`;
+        return;
+      }
+      const data = (await r.json()) as Me & { error?: string };
+      if (!r.ok) {
+        if (alive) setMsg(data.error ?? "We couldn’t load your app status. Refresh to try again.");
+        return;
+      }
+      if (alive) setMe(data);
+    })().catch(() => {
+      if (alive) setMsg("Something went wrong. Refresh the page to try again.");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
+
+  async function subscribe() {
+    setBusy(true);
+    setMsg(null);
+    const token = await window.shopify!.idToken();
+    const r = await fetch("/api/shopify/billing", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    const data = (await r.json()) as { url?: string; error?: string };
+    if (!r.ok || !data.url) setMsg(data.error ?? "Couldn’t start the subscription.");
+    else window.open(data.url, "_top");
+    setBusy(false);
+  }
+
+  return (
+    <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 640 }}>
+      <Script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" strategy="afterInteractive" onReady={() => setReady(true)} />
+      <h1 style={{ fontSize: 22, marginBottom: 8 }}>Visibloom</h1>
+      <p style={{ color: "#555" }}>Get your store recommended by ChatGPT, Gemini, Perplexity and Google AI.</p>
+
+      {!me && !msg && <p>Loading…</p>}
+      {msg && <p role="alert" style={{ color: "#b00020" }}>{msg}</p>}
+
+      {me?.subscribed && (
+        <p>
+          Visibloom is active on <b>{me.shop}</b> ({me.plan}, ${me.price}/month).{" "}
+          <a href="https://visibloom.ai/dashboard" target="_blank" rel="noreferrer">Open your Visibloom dashboard</a>
+        </p>
+      )}
+
+      {me && !me.subscribed && (
+        <div>
+          <p>
+            {me.plan}: ${me.price} a month, billed by Shopify. Cancel any time from your Shopify admin.
+          </p>
+          <button
+            type="button"
+            onClick={subscribe}
+            disabled={busy}
+            style={{ background: "#F2641E", color: "#fff", border: 0, borderRadius: 8, padding: "10px 18px", fontWeight: 600, cursor: "pointer" }}
+          >
+            {busy ? "Opening Shopify…" : `Start ${me.plan} for $${me.price}/month`}
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}

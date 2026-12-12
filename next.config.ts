@@ -14,6 +14,15 @@ const nextConfig: NextConfig = {
       { source: "/signup", destination: "/login?signup=1", permanent: false },
     ];
   },
+  // The embedded Shopify app loads inside the merchant's Shopify admin, so only that may frame it.
+  async headers() {
+    return [
+      {
+        source: "/shopify/:path*",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors https://admin.shopify.com https://*.myshopify.com" }],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
