@@ -23,6 +23,14 @@ function waitForShopify(ms = 8000): Promise<NonNullable<Window["shopify"]>> {
   });
 }
 
+// App Bridge can take a while, or never answer, when the page isn't set up right. Don't wait forever.
+function withTimeout<T>(p: Promise<T>, ms = 10000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("Shopify didn’t return a session in time")), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
 // Embedded admin page. App Bridge gives a session token; the server checks it.
 export function ShopifyApp() {
   const [me, setMe] = useState<Me | null>(null);
@@ -37,7 +45,7 @@ export function ShopifyApp() {
         return;
       }
       const app = await waitForShopify();
-      const token = await app.idToken();
+      const token = await withTimeout(app.idToken());
       const shop = new URLSearchParams(window.location.search).get("shop");
       if (!shop) {
         if (alive) setMsg("Open Visibloom from your Shopify admin.");
@@ -68,7 +76,7 @@ export function ShopifyApp() {
     setBusy(true);
     setMsg(null);
     const app = await waitForShopify();
-    const token = await app.idToken();
+    const token = await withTimeout(app.idToken());
     const r = await fetch("/api/shopify/billing", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
     const data = (await r.json()) as { url?: string; error?: string };
     if (!r.ok || !data.url) setMsg(data.error ?? "Couldn’t start the subscription.");
