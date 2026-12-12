@@ -22,7 +22,15 @@ export function ShopifyApp() {
     if (!ready) return;
     let alive = true;
     (async () => {
-      const token = await window.shopify!.idToken();
+      if (window.top === window) {
+        if (alive) setMsg("Open Visibloom from your Shopify admin.");
+        return;
+      }
+      if (!window.shopify) {
+        if (alive) setMsg("Shopify admin didn’t connect to Visibloom. Refresh the page.");
+        return;
+      }
+      const token = await window.shopify.idToken();
       const shop = new URLSearchParams(window.location.search).get("shop");
       if (!shop) {
         if (alive) setMsg("Open Visibloom from your Shopify admin.");
@@ -40,8 +48,9 @@ export function ShopifyApp() {
         return;
       }
       if (alive) setMe(data);
-    })().catch(() => {
-      if (alive) setMsg("Something went wrong. Refresh the page to try again.");
+    })().catch((e: unknown) => {
+      // Shows the real reason while we test the install; replace with a plain message before launch.
+      if (alive) setMsg(`Something went wrong: ${e instanceof Error ? e.message : String(e)}`);
     });
     return () => {
       alive = false;
