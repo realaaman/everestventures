@@ -1,6 +1,5 @@
 "use client";
 
-import Script from "next/script";
 import { useEffect, useState } from "react";
 
 declare global {
@@ -79,7 +78,6 @@ export function ShopifyApp() {
 
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 640 }}>
-      <Script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" strategy="afterInteractive" />
       <h1 style={{ fontSize: 22, marginBottom: 8 }}>Visibloom</h1>
       <p style={{ color: "#555" }}>Get your store recommended by ChatGPT, Gemini, Perplexity and Google AI.</p>
 
