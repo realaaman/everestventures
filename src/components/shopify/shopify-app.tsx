@@ -31,6 +31,17 @@ function withTimeout<T>(p: Promise<T>, ms = 10000): Promise<T> {
   });
 }
 
+// The store is in the session token's "dest" claim; the URL doesn't always carry a shop parameter.
+function shopFromToken(token: string): string | null {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(part)) as { dest?: string };
+    return claims.dest ? new URL(claims.dest).hostname : null;
+  } catch {
+    return null;
+  }
+}
+
 // Embedded admin page. App Bridge gives a session token; the server checks it.
 export function ShopifyApp() {
   const [me, setMe] = useState<Me | null>(null);
@@ -46,7 +57,7 @@ export function ShopifyApp() {
       }
       const app = await waitForShopify();
       const token = await withTimeout(app.idToken());
-      const shop = new URLSearchParams(window.location.search).get("shop");
+      const shop = new URLSearchParams(window.location.search).get("shop") ?? shopFromToken(token);
       if (!shop) {
         if (alive) setMsg("Open Visibloom from your Shopify admin.");
         return;
