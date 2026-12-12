@@ -11,26 +11,34 @@ declare global {
 
 type Me = { shop: string; subscribed: boolean; plan: string; price: number };
 
+// App Bridge sets window.shopify once its script runs. Wait for it rather than relying on the script's load event.
+function waitForShopify(ms = 8000): Promise<NonNullable<Window["shopify"]>> {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const tick = () => {
+      if (window.shopify) return resolve(window.shopify);
+      if (Date.now() - start > ms) return reject(new Error("App Bridge didn’t load"));
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
 // Embedded admin page. App Bridge gives a session token; the server checks it.
 export function ShopifyApp() {
-  const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!ready) return;
     let alive = true;
     (async () => {
       if (window.top === window) {
         if (alive) setMsg("Open Visibloom from your Shopify admin.");
         return;
       }
-      if (!window.shopify) {
-        if (alive) setMsg("Shopify admin didn’t connect to Visibloom. Refresh the page.");
-        return;
-      }
-      const token = await window.shopify.idToken();
+      const app = await waitForShopify();
+      const token = await app.idToken();
       const shop = new URLSearchParams(window.location.search).get("shop");
       if (!shop) {
         if (alive) setMsg("Open Visibloom from your Shopify admin.");
@@ -55,12 +63,13 @@ export function ShopifyApp() {
     return () => {
       alive = false;
     };
-  }, [ready]);
+  }, []);
 
   async function subscribe() {
     setBusy(true);
     setMsg(null);
-    const token = await window.shopify!.idToken();
+    const app = await waitForShopify();
+    const token = await app.idToken();
     const r = await fetch("/api/shopify/billing", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
     const data = (await r.json()) as { url?: string; error?: string };
     if (!r.ok || !data.url) setMsg(data.error ?? "Couldn’t start the subscription.");
@@ -70,7 +79,7 @@ export function ShopifyApp() {
 
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 640 }}>
-      <Script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" strategy="afterInteractive" onReady={() => setReady(true)} />
+      <Script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" strategy="afterInteractive" />
       <h1 style={{ fontSize: 22, marginBottom: 8 }}>Visibloom</h1>
       <p style={{ color: "#555" }}>Get your store recommended by ChatGPT, Gemini, Perplexity and Google AI.</p>
 
