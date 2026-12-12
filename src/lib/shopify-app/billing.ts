@@ -14,7 +14,10 @@ async function graphql<T>(shop: string, token: string, query: string, variables:
   });
   const body = await readJson<{ data?: T; errors?: { message: string }[] }>(res);
   if (res.status === 401) throw new IntegrationError("The store needs to reinstall Visibloom.");
-  if (!res.ok || !body?.data) throw new IntegrationError(body?.errors?.[0]?.message ? `Shopify said: ${body.errors[0].message}` : "Shopify didn’t answer. Try again.");
+  if (!res.ok || !body?.data) {
+    const reason = body?.errors?.[0]?.message ?? (body ? JSON.stringify(body).slice(0, 200) : "no reply");
+    throw new IntegrationError(`Shopify didn’t answer (status ${res.status}): ${reason}`);
+  }
   return body.data;
 }
 
