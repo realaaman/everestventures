@@ -2,7 +2,7 @@
 # Set the secret in Vercel as SHOPIFY_API_SECRET, never here.
 client_id = "05daf568a0ed5ab328e0334c19fcbf26"
 name = "Visibloom"
-application_url = "https://visibloom.ai/shopify/app"
+application_url = "https://www.visibloom.ai/shopify/app"
 embedded = true
 
 [build]
@@ -13,7 +13,7 @@ automatically_update_urls_on_dev = false
 scopes = ""
 
 [auth]
-redirect_urls = ["https://visibloom.ai/api/shopify/callback"]
+redirect_urls = ["https://www.visibloom.ai/api/shopify/callback"]
 
 [webhooks]
 api_version = "2026-10"
@@ -23,6 +23,6 @@ api_version = "2026-10"
   uri = "/api/shopify/webhooks"
 
   [webhooks.privacy_compliance]
-  customer_deletion_url = "https://visibloom.ai/api/shopify/webhooks"
-  customer_data_request_url = "https://visibloom.ai/api/shopify/webhooks"
-  shop_deletion_url = "https://visibloom.ai/api/shopify/webhooks"
+  customer_deletion_url = "https://www.visibloom.ai/api/shopify/webhooks"
+  customer_data_request_url = "https://www.visibloom.ai/api/shopify/webhooks"
+  shop_deletion_url = "https://www.visibloom.ai/api/shopify/webhooks"
