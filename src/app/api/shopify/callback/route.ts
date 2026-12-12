@@ -22,11 +22,12 @@ export async function GET(req: NextRequest) {
   const res = await safeFetch(`https://${shop}/admin/oauth/access_token`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ client_id: keys.apiKey, client_secret: keys.apiSecret, code }),
+    // expiring=1 asks for an expiring offline token (with a refresh token), which Shopify requires.
+    body: JSON.stringify({ client_id: keys.apiKey, client_secret: keys.apiSecret, code, expiring: 1 }),
   });
-  const body = await readJson<{ access_token?: string; scope?: string }>(res);
+  const body = await readJson<{ access_token?: string; refresh_token?: string; expires_in?: number; scope?: string }>(res);
   if (!res.ok || !body?.access_token) return new NextResponse("Shopify didn’t finish the install. Try again.", { status: 502 });
-  await saveInstall(shop, body.access_token, body.scope ?? "");
+  await saveInstall(shop, { access_token: body.access_token, refresh_token: body.refresh_token, expires_in: body.expires_in }, body.scope ?? "");
 
   const out = NextResponse.redirect(`${siteUrl()}/shopify/app?shop=${encodeURIComponent(shop)}`);
   out.cookies.set("vb_shopify_state", "", { path: "/api/shopify", maxAge: 0 });
