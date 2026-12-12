@@ -75,8 +75,8 @@ export function ShopifyApp() {
       }
       if (alive) setMe(data);
     })().catch((e: unknown) => {
-      // Shows the real reason while we test the install; replace with a plain message before launch.
-      if (alive) setMsg(`Something went wrong: ${e instanceof Error ? e.message : String(e)}`);
+      console.error("Visibloom app load failed:", e);
+      if (alive) setMsg("We couldn’t load Visibloom right now. Refresh the page to try again.");
     });
     return () => {
       alive = false;
