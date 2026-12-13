@@ -121,3 +121,36 @@ export async function updateSeo(shop: string, token: string, id: string, seo: { 
   const errs = d.productUpdate.userErrors;
   if (errs.length) throw new IntegrationError(`Shopify said: ${errs.map((e) => e.message).join("; ")}`);
 }
+
+/** The product's images that have no alt text yet. */
+export async function imagesWithoutAlt(shop: string, token: string, id: string): Promise<{ title: string; productType: string; images: { id: string; url: string }[] }> {
+  const d = await adminGraphql<{ product: { title: string; productType: string; media: { nodes: Img[] } } | null }>(
+    shop,
+    token,
+    `query($id: ID!) { product(id: $id) { title productType media(first: 20) { nodes { ... on MediaImage { id alt image { url } } } } } }`,
+    { id },
+  );
+  const p = d.product;
+  if (!p) throw new IntegrationError("That product wasn’t found in your store.");
+  return {
+    title: p.title,
+    productType: p.productType ?? "",
+    images: p.media.nodes.filter((m) => m.id && m.image?.url && !(m.alt ?? "").trim()).map((m) => ({ id: m.id!, url: m.image!.url })),
+  };
+}
+
+export function isMediaGid(v: unknown): v is string {
+  return typeof v === "string" && /^gid:\/\/shopify\/MediaImage\/\d+$/.test(v);
+}
+
+/** Set alt text on a product's images (only ones that were empty; nothing the merchant wrote is replaced). */
+export async function updateAlt(shop: string, token: string, productId: string, media: { id: string; alt: string }[]) {
+  const d = await adminGraphql<{ productUpdateMedia: { mediaUserErrors: { message: string }[] } }>(
+    shop,
+    token,
+    `mutation($productId: ID!, $media: [UpdateMediaInput!]!) { productUpdateMedia(productId: $productId, media: $media) { mediaUserErrors { field message } } }`,
+    { productId, media },
+  );
+  const errs = d.productUpdateMedia.mediaUserErrors;
+  if (errs.length) throw new IntegrationError(`Shopify said: ${errs.map((e) => e.message).join("; ")}`);
+}

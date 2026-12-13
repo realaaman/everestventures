@@ -71,3 +71,28 @@ export async function writeSeo(p: ProductSnap & { seoTitle: string; seoDescripti
   const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
   return { title: clip(out.title, 70), description: clip(out.description, 160), why: clip(out.why, 240) };
 }
+
+/** Alt text for product images: the AI looks at each image. Returns one line per image, in order. */
+export async function writeAltText(product: { title: string; productType: string }, imageUrls: string[]): Promise<string[]> {
+  if (!aiConfigured()) throw new IntegrationError("AI writing isn’t switched on yet. Please try again later.");
+  const urls = imageUrls.slice(0, 10).map((u) => {
+    try {
+      const x = new URL(u);
+      x.searchParams.set("width", "800");
+      return x.toString();
+    } catch {
+      return u;
+    }
+  });
+  const out = await structured<{ alts: string[] }>(
+    `You write image alt text for a Shopify store, for shoppers using screen readers and for search engines and AI assistants.
+Describe what is actually visible in each image: the product, its colour, angle or setting. Start with the product name when it helps.
+Under 125 characters each. No "image of" or "picture of". No claims that aren't visible. Same language as the product name.`,
+    `Product: ${product.title}${product.productType ? ` (${product.productType})` : ""}\nThere are ${urls.length} images above, in order. Write one alt text per image, in the same order.`,
+    obj({ alts: arr(str("Alt text for one image"), "Exactly one per image, in order") }),
+    "low",
+    undefined,
+    urls,
+  );
+  return urls.map((_, i) => (typeof out.alts?.[i] === "string" ? out.alts[i].replace(/\s+/g, " ").trim().slice(0, 125) : ""));
+}
