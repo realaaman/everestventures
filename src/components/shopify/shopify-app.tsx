@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { api, currentShop, NeedsInstall } from "./client";
+import { PagesTab } from "./pages-tab";
 import { ScoreSection } from "./score-section";
+import { SeoTab } from "./seo-tab";
+import { Alert, Button, C } from "./ui";
 
 declare global {
   interface Window {
@@ -10,44 +14,20 @@ declare global {
 }
 
 type Me = { shop: string; subscribed: boolean; plan: string; price: number };
+type Tab = "pages" | "seo" | "visibility";
 
-// App Bridge sets window.shopify once its script runs. Wait for it rather than relying on the script's load event.
-function waitForShopify(ms = 8000): Promise<NonNullable<Window["shopify"]>> {
-  return new Promise((resolve, reject) => {
-    const start = Date.now();
-    const tick = () => {
-      if (window.shopify) return resolve(window.shopify);
-      if (Date.now() - start > ms) return reject(new Error("App Bridge didn’t load"));
-      setTimeout(tick, 100);
-    };
-    tick();
-  });
-}
+const TABS: { id: Tab; label: string }[] = [
+  { id: "pages", label: "Landing pages" },
+  { id: "seo", label: "AI SEO" },
+  { id: "visibility", label: "AI visibility" },
+];
 
-// App Bridge can take a while, or never answer, when the page isn't set up right. Don't wait forever.
-function withTimeout<T>(p: Promise<T>, ms = 10000): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("Shopify didn’t return a session in time")), ms);
-    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
-  });
-}
-
-// The store is in the session token's "dest" claim; the URL doesn't always carry a shop parameter.
-function shopFromToken(token: string): string | null {
-  try {
-    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(part)) as { dest?: string };
-    return claims.dest ? new URL(claims.dest).hostname : null;
-  } catch {
-    return null;
-  }
-}
-
-// Embedded admin page. App Bridge gives a session token; the server checks it.
+// Embedded admin page. App Bridge gives a session token; the server checks it on every call.
 export function ShopifyApp() {
   const [me, setMe] = useState<Me | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>("pages");
 
   useEffect(() => {
     let alive = true;
@@ -56,28 +36,17 @@ export function ShopifyApp() {
         if (alive) setMsg("Open Visibloom from your Shopify admin.");
         return;
       }
-      const app = await waitForShopify();
-      const token = await withTimeout(app.idToken());
-      const shop = new URLSearchParams(window.location.search).get("shop") ?? shopFromToken(token);
-      if (!shop) {
+      if (!(await currentShop())) {
         if (alive) setMsg("Open Visibloom from your Shopify admin.");
         return;
       }
-      const r = await fetch("/api/shopify/me", { headers: { Authorization: `Bearer ${token}` } });
-      if (r.status === 401) {
-        // Not installed yet: send the merchant through Shopify's approval page.
-        window.top!.location.href = `/api/shopify/install?shop=${encodeURIComponent(shop)}`;
-        return;
-      }
-      const data = (await r.json()) as Me & { error?: string };
-      if (!r.ok) {
-        if (alive) setMsg(data.error ?? "We couldn’t load your app status. Refresh to try again.");
-        return;
-      }
+      const data = await api<Me>("/api/shopify/me");
       if (alive) setMe(data);
     })().catch((e: unknown) => {
+      if (!alive) return;
+      if (e instanceof NeedsInstall) return setMsg(e.message);
       console.error("Visibloom app load failed:", e);
-      if (alive) setMsg("We couldn’t load Visibloom right now. Refresh the page to try again.");
+      setMsg("We couldn’t load Visibloom right now. Refresh the page to try again.");
     });
     return () => {
       alive = false;
@@ -87,47 +56,61 @@ export function ShopifyApp() {
   async function subscribe() {
     setBusy(true);
     setMsg(null);
-    const app = await waitForShopify();
-    const token = await withTimeout(app.idToken());
-    const r = await fetch("/api/shopify/billing", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-    const data = (await r.json()) as { url?: string; error?: string };
-    if (!r.ok || !data.url) setMsg(data.error ?? "Couldn’t start the subscription.");
-    else window.open(data.url, "_top");
-    setBusy(false);
+    try {
+      const d = await api<{ url: string }>("/api/shopify/billing", { method: "POST" });
+      window.open(d.url, "_top");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Couldn’t start the subscription.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 640 }}>
-      <h1 style={{ fontSize: 22, marginBottom: 8 }}>Visibloom</h1>
-      <p style={{ color: "#555" }}>Get your store recommended by ChatGPT, Gemini, Perplexity and Google AI.</p>
+    <main style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif", padding: "20px 24px 48px", maxWidth: 1200, margin: "0 auto", color: C.ink, fontSize: 14 }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+        <div>
+          <h1 style={{ fontSize: 22, margin: 0 }}>Visibloom</h1>
+          <p style={{ color: C.muted, margin: "2px 0 0" }}>Get your store recommended by ChatGPT, Gemini, Perplexity and Google AI.</p>
+        </div>
+        {me && !me.subscribed && (
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <span style={{ color: C.muted, fontSize: 13 }}>
+              {me.plan}: ${me.price}/month, billed by Shopify
+            </span>
+            <Button onClick={subscribe} disabled={busy}>
+              {busy ? "Opening Shopify…" : "Subscribe"}
+            </Button>
+          </div>
+        )}
+        {me?.subscribed && <span style={{ color: C.good, fontWeight: 600 }}>✓ {me.plan} is active</span>}
+      </header>
 
       {!me && !msg && <p>Loading…</p>}
-      {msg && <p role="alert" style={{ color: "#b00020" }}>{msg}</p>}
+      {msg && <Alert tone="info">{msg}</Alert>}
 
-      {me?.subscribed && (
-        <p>
-          Visibloom is active on <b>{me.shop}</b> ({me.plan}, ${me.price}/month).{" "}
-          <a href="https://visibloom.ai/dashboard" target="_blank" rel="noreferrer">Open your Visibloom dashboard</a>
-        </p>
+      {me && (
+        <>
+          <nav role="tablist" aria-label="Visibloom" style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.line}`, marginBottom: 20 }}>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                style={{ background: "none", border: 0, borderBottom: `2px solid ${tab === t.id ? C.ink : "transparent"}`, padding: "10px 14px", font: "inherit", fontWeight: 600, color: tab === t.id ? C.ink : C.muted, cursor: "pointer", marginBottom: -1 }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <div role="tabpanel">
+            {tab === "pages" && <PagesTab />}
+            {tab === "seo" && <SeoTab />}
+            {tab === "visibility" && <ScoreSection />}
+          </div>
+        </>
       )}
-
-      {me && !me.subscribed && (
-        <div>
-          <p>
-            {me.plan}: ${me.price} a month, billed by Shopify. Cancel any time from your Shopify admin.
-          </p>
-          <button
-            type="button"
-            onClick={subscribe}
-            disabled={busy}
-            style={{ background: "#F2641E", color: "#fff", border: 0, borderRadius: 8, padding: "10px 18px", fontWeight: 600, cursor: "pointer" }}
-          >
-            {busy ? "Opening Shopify…" : `Start ${me.plan} for $${me.price}/month`}
-          </button>
-        </div>
-      )}
-
-      {me && <ScoreSection />}
     </main>
   );
 }

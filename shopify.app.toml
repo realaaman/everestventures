@@ -9,11 +9,17 @@ embedded = true
 automatically_update_urls_on_dev = false
 
 [access_scopes]
-# No store data is read or written in this version. Add scopes only with the features that use them.
-scopes = ""
+# Products: read them to build landing pages and audit SEO; write only the SEO title and description the merchant approves.
+scopes = "read_products,write_products"
 
 [auth]
 redirect_urls = ["https://www.visibloom.ai/api/shopify/callback"]
+
+[app_proxy]
+# Published landing pages: https://<store>/apps/visibloom/p/<slug>
+url = "https://www.visibloom.ai/api/shopify/proxy"
+subpath = "visibloom"
+prefix = "apps"
 
 [webhooks]
 api_version = "2026-10"

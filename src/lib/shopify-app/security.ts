@@ -57,3 +57,35 @@ export function verifySessionToken(token: string, apiKey: string, secret: string
   if (dest.protocol !== "https:" || !isShopDomain(dest.hostname)) throw new Error("not a Shopify store");
   return { shop: dest.hostname, userId: claims.sub ?? "" };
 }
+
+/**
+ * App proxy requests (storefront → /apps/visibloom/...): `signature` is hex HMAC-SHA256 of the other
+ * query params, each "key=value" (repeated keys joined by ","), sorted and concatenated with no separator.
+ */
+export function verifyProxySignature(params: URLSearchParams, secret: string, now = Date.now(), maxAgeSec = 3600): boolean {
+  const given = params.get("signature");
+  if (!given || !/^[0-9a-f]{64}$/i.test(given)) return false;
+  const grouped = new Map<string, string[]>();
+  for (const [k, v] of params.entries()) {
+    if (k === "signature") continue;
+    grouped.set(k, [...(grouped.get(k) ?? []), v]);
+  }
+  const message = [...grouped.entries()]
+    .map(([k, vs]) => `${k}=${vs.join(",")}`)
+    .sort()
+    .join("");
+  const expected = createHmac("sha256", secret).update(message).digest();
+  if (!same(Buffer.from(given, "hex"), expected)) return false;
+  const ts = Number(params.get("timestamp"));
+  return Number.isFinite(ts) && Math.abs(now / 1000 - ts) <= maxAgeSec;
+}
+
+/** True when the granted scopes cover every needed one (a write scope covers its read scope). */
+export function hasScopes(granted: string, needed: string): boolean {
+  const have = new Set(granted.split(",").map((x) => x.trim()).filter(Boolean));
+  return needed
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .every((n) => have.has(n) || (n.startsWith("read_") && have.has(`write_${n.slice(5)}`)));
+}

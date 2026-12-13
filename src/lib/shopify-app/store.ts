@@ -49,6 +49,12 @@ async function renew(shop: string, refresh: string): Promise<string> {
   return body.access_token;
 }
 
+/** The scopes the store granted at its last install. */
+export async function scopesFor(shop: string): Promise<string> {
+  const { data } = await supabaseAdmin().from("shopify_shops").select("scopes").eq("shop", shop).maybeSingle();
+  return (data?.scopes as string | undefined) ?? "";
+}
+
 export async function markUninstalled(shop: string) {
   await supabaseAdmin().from("shopify_shops").update({ access_token: null, uninstalled_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("shop", shop);
 }

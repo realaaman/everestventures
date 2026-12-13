@@ -1,25 +1,11 @@
 import "server-only";
-import { IntegrationError, readJson, safeFetch } from "@/lib/integrations/http";
+import { IntegrationError } from "@/lib/integrations/http";
+import { adminGraphql as graphql } from "./admin";
 import { siteUrl } from "@/lib/env";
-import { SHOPIFY_API_VERSION, SHOPIFY_PLAN } from "./config";
+import { SHOPIFY_PLAN } from "./config";
 
 // Shopify Billing: paid features sold inside a Shopify app must be charged through
 // Shopify, so the subscription is created and checked here, not through Authorize.net.
-
-async function graphql<T>(shop: string, token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
-  const res = await safeFetch(`https://${shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
-    method: "POST",
-    headers: { "X-Shopify-Access-Token": token, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ query, variables }),
-  });
-  const body = await readJson<{ data?: T; errors?: { message: string }[] }>(res);
-  if (res.status === 401) throw new IntegrationError("The store needs to reinstall Visibloom.");
-  if (!res.ok || !body?.data) {
-    const reason = body?.errors?.[0]?.message ?? (body ? JSON.stringify(body).slice(0, 200) : "no reply");
-    throw new IntegrationError(`Shopify didn’t answer (status ${res.status}): ${reason}`);
-  }
-  return body.data;
-}
 
 export async function isSubscribed(shop: string, token: string): Promise<boolean> {
   const d = await graphql<{ currentAppInstallation: { activeSubscriptions: { status: string }[] } }>(

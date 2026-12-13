@@ -50,7 +50,9 @@ export default function TermsPage() {
       <ul>
         <li>If you install Visibloom from the Shopify App Store, your subscription is billed by Shopify on your Shopify invoice, at the price shown in the app, and renews monthly until you cancel.</li>
         <li>You can cancel any time from the Visibloom app page in your Shopify admin. Shopify&rsquo;s own billing and refund rules then apply to that charge.</li>
-        <li>The app requests no access to your store data in this version. Uninstalling it stops all access; you can also contact us to delete your data.</li>
+        <li>The app reads your products to write landing pages and SEO suggestions. It changes a product&rsquo;s search title and meta description only when you click Save, and you can undo that change. Landing pages go live on your store only when you publish them.</li>
+        <li>AI-written copy is a draft for you to check. You are responsible for what you publish on your store.</li>
+        <li>Uninstalling the app stops all access, and your published landing pages stop showing. You can also contact us to delete your data.</li>
       </ul>
 
       <h2>Fair use</h2>
