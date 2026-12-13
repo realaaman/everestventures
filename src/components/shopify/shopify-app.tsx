@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ScoreSection } from "./score-section";
 
 declare global {
   interface Window {
@@ -126,22 +127,7 @@ export function ShopifyApp() {
         </div>
       )}
 
-      {me && (
-        <section style={{ marginTop: 28, borderTop: "1px solid #e5e5e5", paddingTop: 16 }}>
-          <h2 style={{ fontSize: 16, marginBottom: 6 }}>See where AI recommends your store</h2>
-          <p style={{ color: "#555", marginTop: 0 }}>
-            Run a free AI visibility scan to see which assistants name your business, and what to fix.
-          </p>
-          <a
-            href="https://visibloom.ai/scan"
-            target="_blank"
-            rel="noreferrer"
-            style={{ color: "#F2641E", fontWeight: 600 }}
-          >
-            Run my free AI visibility scan
-          </a>
-        </section>
-      )}
+      {me && <ScoreSection />}
     </main>
   );
 }
