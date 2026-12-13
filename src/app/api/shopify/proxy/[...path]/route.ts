@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
   if (path.length === 2 && path[0] === "p" && isSlug(path[1])) {
     const page = await publishedPage(shop, path[1]);
-    if (page) return liquid(renderLive({ content: page.content, product: page.product, accent: page.accent }));
+    if (page) return liquid(renderLive({ content: page.content, product: page.product, accent: page.accent, template: page.template }));
   }
   return liquid(`<div style="max-width:640px;margin:80px auto;padding:0 24px;text-align:center"><h1>Page not found</h1><p><a href="/">Back to the store</a></p></div>`, 404);
 }

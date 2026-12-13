@@ -15,7 +15,7 @@ export async function usedThisMonth(shop: string, kind: Kind): Promise<number> {
 /** Throws when the store has used this month's AI allowance. */
 export async function assertUnderLimit(shop: string, kind: Kind) {
   if ((await usedThisMonth(shop, kind)) >= AI_LIMITS[kind]) {
-    const what = kind === "page" ? "landing pages" : "SEO fixes";
+    const what = kind === "page" ? "landing pages" : kind === "seo" ? "SEO fixes" : "page edits";
     throw new IntegrationError(`You’ve used this month’s ${AI_LIMITS[kind]} AI ${what}. More become available as the 30 days roll over.`);
   }
 }

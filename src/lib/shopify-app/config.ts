@@ -16,7 +16,7 @@ export const SHOPIFY_SCOPES = process.env.SHOPIFY_SCOPES || "read_products,write
 export const PROXY_PREFIX = "/apps/visibloom";
 
 /** AI usage per store, per rolling 30 days. Keeps AI cost bounded while billing is in test. */
-export const AI_LIMITS = { page: 20, seo: 100 } as const;
+export const AI_LIMITS = { page: 20, seo: 100, edit: 300 } as const;
 
 /** The one plan sold through the Shopify App Store. Billed by Shopify, not Authorize.net. */
 export const SHOPIFY_PLAN = { name: "Visibloom", price: 49, currency: "USD", interval: "EVERY_30_DAYS" as const };

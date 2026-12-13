@@ -4,6 +4,11 @@
 export const ICONS = ["spark", "leaf", "shield", "bolt", "heart", "star", "truck", "globe", "clock", "check"] as const;
 export type Icon = (typeof ICONS)[number];
 
+/** Page designs. Atlas calls these Product pages, Advertorials and Listicles; Showcase is our 3D landing page. */
+export const TEMPLATES = ["showcase", "product", "advertorial", "listicle"] as const;
+export type Template = (typeof TEMPLATES)[number];
+export const isTemplate = (v: unknown): v is Template => (TEMPLATES as readonly unknown[]).includes(v);
+
 export type PageContent = {
   eyebrow: string;
   headline: string;
@@ -83,4 +88,48 @@ export function makeSlug(handle: string, suffix: string): string {
 
 export function isSlug(v: string): boolean {
   return /^[a-z0-9][a-z0-9-]{0,80}$/.test(v);
+}
+
+/** Editable text slots in the page, as "headline", "story.body", "highlights.2.title", "faq.0.a"... */
+const FIELD_RE = /^(eyebrow|headline|subheadline|cta|metaDescription|story\.(title|body)|closing\.(title|body)|highlights\.[0-5]\.(title|body)|faq\.[0-7]\.(q|a)|specs\.([0-9]|1[01])\.(label|value))$/;
+export const isFieldPath = (v: unknown): v is string => typeof v === "string" && FIELD_RE.test(v);
+
+/** Read one text slot. */
+export function getField(c: PageContent, path: string): string {
+  let cur: unknown = c;
+  for (const k of path.split(".")) cur = cur && typeof cur === "object" ? (cur as Record<string, unknown>)[k] : undefined;
+  return typeof cur === "string" ? cur : "";
+}
+
+/** Write one text slot, returning cleaned copy (limits re-applied). */
+export function setField(c: PageContent, path: string, value: string): PageContent {
+  const next = JSON.parse(JSON.stringify(c)) as Record<string, unknown>;
+  const keys = path.split(".");
+  let cur: Record<string, unknown> | unknown[] = next;
+  for (const k of keys.slice(0, -1)) {
+    const v = (cur as Record<string, unknown>)[k];
+    if (!v || typeof v !== "object") return cleanContent(next);
+    cur = v as Record<string, unknown>;
+  }
+  (cur as Record<string, unknown>)[keys[keys.length - 1]] = value;
+  return cleanContent(next);
+}
+
+const FIELD_MAX: Record<string, number> = {
+  eyebrow: 60, headline: 90, subheadline: 240, cta: 30, metaDescription: 160,
+  "story.title": 90, "story.body": 900, "closing.title": 90, "closing.body": 240,
+  "highlights.title": 60, "highlights.body": 220, "faq.q": 160, "faq.a": 600, "specs.label": 40, "specs.value": 120,
+};
+/** The length limit for one text slot. */
+export function fieldMax(path: string): number {
+  return FIELD_MAX[path.replace(/\.\d+\./, ".")] ?? 200;
+}
+
+/** The product handle from a store product link (".../products/<handle>"), or a bare handle. */
+export function handleFromInput(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  const m = s.match(/\/products\/([a-z0-9][a-z0-9-]{0,254})/i);
+  if (m) return m[1].toLowerCase();
+  return /^[a-z0-9][a-z0-9-]{0,254}$/i.test(s) ? s.toLowerCase() : null;
 }

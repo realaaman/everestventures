@@ -59,3 +59,37 @@ export async function apiHtml(path: string, body: unknown): Promise<string> {
   if (!r.ok) throw new Error("Preview failed.");
   return r.text();
 }
+
+/** Streaming JSON-lines call: `onEvent` gets each line as it arrives. Returns the last line. */
+export async function apiStream<T extends { error?: string }>(path: string, body: unknown, onEvent: (e: T) => void): Promise<T> {
+  const token = await sessionToken();
+  const r = await fetch(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 401) {
+    await reinstall();
+    throw new NeedsInstall("Opening Shopify to approve Visibloom’s permissions…");
+  }
+  if (!r.ok || !r.body) {
+    const data = (await r.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error ?? "Something went wrong. Try again.");
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let last: T | null = null;
+  for (;;) {
+    const { done, value } = await reader.read();
+    buf += dec.decode(value ?? new Uint8Array(), { stream: !done });
+    const lines = buf.split("\n");
+    buf = done ? "" : lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const e = JSON.parse(line) as T;
+      last = e;
+      onEvent(e);
+    }
+    if (done) break;
+  }
+  if (!last) throw new Error("The connection dropped. Try again.");
+  if (last.error) throw new Error(last.error);
+  return last;
+}

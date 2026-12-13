@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { cleanContent, isAccent, makeSlug, type PageContent, type ProductSnap } from "./page-content";
+import { cleanContent, isAccent, isTemplate, makeSlug, type PageContent, type ProductSnap, type Template } from "./page-content";
 
 export type PageRow = {
   id: string;
@@ -11,15 +11,16 @@ export type PageRow = {
   product: ProductSnap;
   content: PageContent;
   accent: string;
+  template: Template;
   status: "draft" | "published";
   created_at: string;
   updated_at: string;
   published_at: string | null;
 };
 
-const COLS = "id, shop, slug, product_id, product, content, accent, status, created_at, updated_at, published_at";
+const COLS = "id, shop, slug, product_id, product, content, accent, template, status, created_at, updated_at, published_at";
 
-export async function createPage(shop: string, product: ProductSnap, content: PageContent, accent: string): Promise<PageRow> {
+export async function createPage(shop: string, product: ProductSnap, content: PageContent, accent: string, template: Template = "showcase"): Promise<PageRow> {
   const { data, error } = await supabaseAdmin()
     .from("shopify_pages")
     .insert({
@@ -29,6 +30,7 @@ export async function createPage(shop: string, product: ProductSnap, content: Pa
       product,
       content,
       accent: isAccent(accent) ? accent : "#F2641E",
+      template,
     })
     .select(COLS)
     .single();
@@ -45,6 +47,7 @@ export async function listPages(shop: string) {
     productTitle: p.product.title,
     image: p.product.images[0]?.url ?? null,
     status: p.status,
+    template: p.template,
     updatedAt: p.updated_at,
   }));
 }
@@ -56,10 +59,11 @@ export async function getPage(shop: string, id: string): Promise<PageRow | null>
 }
 
 /** Save editor changes. Only copy, accent and status can change. */
-export async function updatePage(shop: string, id: string, patch: { content?: unknown; accent?: unknown; status?: unknown }): Promise<PageRow | null> {
+export async function updatePage(shop: string, id: string, patch: { content?: unknown; accent?: unknown; status?: unknown; template?: unknown }): Promise<PageRow | null> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.content !== undefined) row.content = cleanContent(patch.content);
   if (isAccent(patch.accent)) row.accent = patch.accent;
+  if (isTemplate(patch.template)) row.template = patch.template;
   if (patch.status === "draft" || patch.status === "published") {
     row.status = patch.status;
     if (patch.status === "published") row.published_at = new Date().toISOString();

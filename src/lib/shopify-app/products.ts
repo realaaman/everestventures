@@ -81,6 +81,17 @@ export function isProductGid(v: unknown): v is string {
   return typeof v === "string" && /^gid:\/\/shopify\/Product\/\d+$/.test(v);
 }
 
+/** A product's id from its handle (the part of its link after /products/), or null if the store has none. */
+export async function productIdByHandle(shop: string, token: string, handle: string): Promise<string | null> {
+  const d = await adminGraphql<{ productByIdentifier: { id: string } | null }>(
+    shop,
+    token,
+    `query($h: String!) { productByIdentifier(identifier: { handle: $h }) { id } }`,
+    { h: handle },
+  );
+  return d.productByIdentifier?.id ?? null;
+}
+
 /** Everything a landing page needs about one product. */
 export async function productSnap(shop: string, token: string, id: string): Promise<ProductSnap & { seoTitle: string; seoDescription: string; descriptionHtml: string }> {
   const d = await adminGraphql<{

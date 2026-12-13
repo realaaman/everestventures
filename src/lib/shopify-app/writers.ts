@@ -1,7 +1,7 @@
 import "server-only";
 import { IntegrationError } from "@/lib/integrations/http";
 import { aiConfigured, arr, obj, str, structured } from "@/lib/sites/ai";
-import { ICONS, cleanContent, type PageContent, type ProductSnap } from "./page-content";
+import { ICONS, cleanContent, type PageContent, type ProductSnap, type Template } from "./page-content";
 
 const FACT_RULES = `Rules you must follow:
 - Use only facts in the product data. Never invent materials, sizes, certifications, awards, numbers, results, guarantees, shipping times or prices.
@@ -41,12 +41,45 @@ const PAGE_SCHEMA = obj({
   metaDescription: str("Search snippet, 120-155 characters"),
 });
 
-/** AI-written landing page copy for one product. */
-export async function writePage(p: ProductSnap, notes: string): Promise<PageContent> {
+const TEMPLATE_GUIDE: Record<Template, string> = {
+  showcase: "Format: a bold landing page. Headline is a short, vivid promise (not the product name). Highlights are the key benefits.",
+  product: "Format: a product page. Headline is the product's name with a short descriptor if useful. Subheadline is a crisp 1-2 sentence summary. Highlights are scannable selling points (3-5). Specs carry the concrete facts.",
+  advertorial:
+    "Format: an editorial-style article that leads to the product. Headline reads like an article title about the shopper's problem or desire. Subheadline is the article's opening hook. Story body is 3-4 sentences that tell the story. Highlights are the article's sections (3-5), each a reason with a short paragraph.",
+  listicle:
+    "Format: a numbered list article. Headline says how many reasons and is specific, e.g. '5 reasons hikers switch to the Thermo Bottle', using exactly the number of highlights you write (4-6). Each highlight is one reason with a one-sentence explanation.",
+};
+
+/** AI-written landing page copy for one product, shaped for the chosen template. */
+export async function writePage(p: ProductSnap, notes: string, template: Template = "showcase"): Promise<PageContent> {
   if (!aiConfigured()) throw new IntegrationError("AI writing isn’t switched on yet. Please try again later.");
   const raw = await structured<unknown>(
-    `You write high-converting, honest product landing pages for Shopify stores, built so AI assistants and search engines can understand and recommend the product.\n${FACT_RULES}`,
+    `You write high-converting, honest product pages for Shopify stores, built so AI assistants and search engines can understand and recommend the product.\n${TEMPLATE_GUIDE[template]}\n${FACT_RULES}`,
     productBrief(p, notes.slice(0, 500)),
+    PAGE_SCHEMA,
+    "medium",
+  );
+  return cleanContent(raw);
+}
+
+/** Rewrite one piece of text the merchant clicked, following their instruction. */
+export async function rewriteField(p: ProductSnap, content: PageContent, path: string, current: string, instruction: string, maxLen: number): Promise<string> {
+  if (!aiConfigured()) throw new IntegrationError("AI writing isn’t switched on yet. Please try again later.");
+  const out = await structured<{ text: string }>(
+    `You edit one piece of text on a Shopify product page, exactly as the merchant asks. Keep it under ${maxLen} characters. Return only the new text for that one piece.\n${FACT_RULES}`,
+    `${productBrief(p, "")}\n\nThe page headline: ${content.headline}\nThe piece being edited (${path}): ${current || "(empty)"}\nThe merchant's instruction: ${instruction}`,
+    obj({ text: str("The rewritten text") }),
+    "low",
+  );
+  return typeof out.text === "string" ? out.text.replace(/\s+/g, " ").trim().slice(0, maxLen) : current;
+}
+
+/** Apply a free-form change to the whole page ("make it more playful", "add a question about sizing"). */
+export async function editPage(p: ProductSnap, content: PageContent, instruction: string, template: Template): Promise<PageContent> {
+  if (!aiConfigured()) throw new IntegrationError("AI writing isn’t switched on yet. Please try again later.");
+  const raw = await structured<unknown>(
+    `You edit a Shopify product page's copy, exactly as the merchant asks. Change only what the instruction calls for; keep everything else word for word. Return the whole page.\n${TEMPLATE_GUIDE[template]}\n${FACT_RULES}`,
+    `${productBrief(p, "")}\n\nThe page now (JSON):\n${JSON.stringify(content)}\n\nThe merchant's instruction: ${instruction}`,
     PAGE_SCHEMA,
     "medium",
   );

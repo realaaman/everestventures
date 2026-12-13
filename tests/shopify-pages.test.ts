@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { cleanContent, isSlug, makeSlug, type ProductSnap } from "../src/lib/shopify-app/page-content";
+import { cleanContent, fieldMax, getField, handleFromInput, isFieldPath, isSlug, makeSlug, setField, TEMPLATES, type ProductSnap } from "../src/lib/shopify-app/page-content";
 import { renderLive, renderPreview } from "../src/lib/shopify-app/page-render";
 import { hasScopes, verifyProxySignature } from "../src/lib/shopify-app/security";
 import { auditSeo } from "../src/lib/shopify-app/seo-audit";
@@ -119,5 +119,87 @@ describe("SEO audit", () => {
       images: [{ alt: "Mug on a table" }],
     });
     expect(good.score).toBe(100);
+  });
+});
+
+describe("page templates", () => {
+  const multi: ProductSnap = {
+    ...product,
+    images: [product.images[0], { url: "https://cdn.shopify.com/b.jpg", alt: "Side" }, { url: "https://cdn.shopify.com/c.jpg", alt: "" }],
+    variants: [
+      { id: "11", title: "Small", price: "12.00", available: true },
+      { id: "12", title: "Large {{x}}", price: "15.00", available: false },
+    ],
+  };
+  const content = cleanContent({
+    headline: "5 reasons {{ shop.secret }}",
+    subheadline: "Sub",
+    story: { title: "Why", body: "Because." },
+    highlights: [1, 2, 3, 4, 5].map((n) => ({ icon: "star", title: `Reason ${n}`, body: `Body ${n} {% x %}` })),
+    specs: [{ label: "Size", value: "350 ml" }],
+    faq: [{ q: "Q?", a: "A." }],
+    closing: { title: "Get yours", body: "Now." },
+  });
+
+  for (const template of TEMPLATES) {
+    it(`${template}: escapes copy, keeps live prices, and only marks text editable in the editor preview`, () => {
+      const live = renderLive({ content, product: multi, accent: "#123456", template });
+      expect(live).not.toMatch(/\{\{ shop\.secret|\{% x %\}|Large \{\{x\}\}/);
+      expect(live).toContain("all_products['cozy-mug']");
+      expect(live).toContain('action="/cart/add"');
+      expect(live).not.toContain("data-vb=");
+      for (let n = 1; n <= 5; n++) expect(live).toContain(`Reason ${n}`);
+
+      const preview = renderPreview({ content, product: multi, accent: "#123456", template, editable: true });
+      expect(preview).toContain('data-vb="headline"');
+      expect(preview).toContain('data-vb="highlights.4.title"');
+      expect(preview).toContain("vb-pick");
+      expect(preview).toContain("$12.00");
+
+      const plain = renderPreview({ content, product: multi, accent: "#123456", template });
+      expect(plain).not.toContain("data-vb=");
+      expect(plain).not.toContain("vb-pick");
+    });
+  }
+
+  it("product page shows options as buttons with their prices", () => {
+    const live = renderLive({ content, product: multi, accent: "#123456", template: "product" });
+    expect(live).toContain('type="radio" name="id"');
+    expect(live).toContain('data-price="{{ v.price | money | strip_html | escape }}"');
+    expect(renderPreview({ content, product: multi, accent: "#123456", template: "product" })).toContain('data-price="$15.00"');
+  });
+
+  it("advertorial gives an honest reading time and no invented author", () => {
+    const html = renderPreview({ content, product: multi, accent: "#123456", template: "advertorial" });
+    expect(html).toContain("By the Acme team · 1 min read");
+  });
+});
+
+describe("page fields", () => {
+  const c = cleanContent({ headline: "H", highlights: [{ title: "A", body: "a" }], faq: [{ q: "Q", a: "A" }] });
+
+  it("accepts only real text slots", () => {
+    expect(isFieldPath("headline")).toBe(true);
+    expect(isFieldPath("highlights.5.body")).toBe(true);
+    expect(isFieldPath("highlights.6.body")).toBe(false);
+    expect(isFieldPath("__proto__.x")).toBe(false);
+    expect(isFieldPath("faq.0.icon")).toBe(false);
+  });
+
+  it("reads, writes and clamps one slot", () => {
+    expect(getField(c, "highlights.0.title")).toBe("A");
+    const next = setField(c, "headline", "x".repeat(500));
+    expect(next.headline.length).toBe(fieldMax("headline"));
+    expect(setField(c, "faq.0.a", "New").faq[0].a).toBe("New");
+    expect(c.faq[0].a).toBe("A");
+    expect(fieldMax("highlights.3.body")).toBe(220);
+  });
+
+  it("finds the product handle in a store link", () => {
+    expect(handleFromInput("https://shop.example.com/products/blue-bottle?variant=1")).toBe("blue-bottle");
+    expect(handleFromInput("https://x.myshopify.com/collections/all/products/Mug-2")).toBe("mug-2");
+    expect(handleFromInput("cozy-mug")).toBe("cozy-mug");
+    expect(handleFromInput("https://amazon.com/dp/B000")).toBeNull();
+    expect(handleFromInput(42)).toBeNull();
   });
 });
